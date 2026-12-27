@@ -7,12 +7,14 @@ export function Learn() {
 
   return (
     <>
-      <p className="kicker">Educational visualizers</p>
-      <h1>Learn</h1>
-      <p className="lede">
-        Animated maps of the same faults the triage kit classifies: topology
-        rails, thermal slowdown, rack power caps, and PWR_BRK#.
-      </p>
+      <div className="learn-hero">
+        <p className="kicker">Educational visualizers</p>
+        <h1>Learn</h1>
+        <p className="lede">
+          Interactive maps of NVLink versus PCIe topology, then thermal
+          slowdown, rack power caps, and PWR_BRK#.
+        </p>
+      </div>
       <div className="learn-nav">
         {learnModules.map((mod) => (
           <button
@@ -21,7 +23,8 @@ export function Learn() {
             className={active === mod.id ? 'active' : undefined}
             onClick={() => setActive(mod.id)}
           >
-            {mod.title}
+            <strong>{mod.title}</strong>
+            <span className="muted">{mod.blurb}</span>
           </button>
         ))}
       </div>

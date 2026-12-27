@@ -1,42 +1,62 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion'
 import { FloorTriageTable, PowerCalculator } from './PowerCalculator'
 import { scenarios, type ScenarioId } from './scenarios'
 
 function gpuFill(state: string): string {
   switch (state) {
     case 'slow':
-      return 'color-mix(in srgb, var(--amber) 35%, var(--bg-card))'
+      return 'color-mix(in srgb, var(--amber) 32%, var(--svg-chip))'
     case 'cap':
-      return 'color-mix(in srgb, var(--accent-2) 28%, var(--bg-card))'
+      return 'color-mix(in srgb, var(--accent-2) 26%, var(--svg-chip))'
     case 'brake':
-      return 'color-mix(in srgb, var(--red) 30%, var(--bg-card))'
+      return 'color-mix(in srgb, var(--red) 28%, var(--svg-chip))'
     case 'wait':
-      return 'color-mix(in srgb, var(--red) 16%, var(--bg-card))'
+      return 'color-mix(in srgb, var(--red) 14%, var(--svg-chip))'
     default:
-      return 'var(--bg-card)'
+      return 'var(--svg-chip)'
   }
 }
 
 export function ThrottleSimulator() {
   const [scenarioId, setScenarioId] = useState<ScenarioId>('healthy')
   const [playing, setPlaying] = useState(true)
-  const [t, setT] = useState(0)
+  const [playMs, setPlayMs] = useState(0)
+  const reduced = usePrefersReducedMotion()
   const scenario = scenarios.find((item) => item.id === scenarioId) ?? scenarios[0]
+  const playRef = useRef(0)
 
   useEffect(() => {
-    if (!playing) return
-    const id = window.setInterval(() => {
-      setT((current) => (current + 1) % (scenario.stepMs + 8))
-    }, 40)
-    return () => window.clearInterval(id)
-  }, [playing, scenario.stepMs])
+    playRef.current = 0
+    setPlayMs(0)
+  }, [scenarioId])
 
-  const playMs = Math.min(t, scenario.stepMs)
+  useEffect(() => {
+    if (!playing || reduced) return
+    let raf = 0
+    let last = performance.now()
+    const loopMs = scenario.stepMs + 16
+    const tick = (now: number) => {
+      const dt = now - last
+      last = now
+      const step = Math.max(0, dt) / 18
+      playRef.current = (playRef.current + step) % loopMs
+      setPlayMs(Math.max(0, playRef.current))
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [playing, reduced, scenario.stepMs])
+
   const maxCompute = Math.max(...scenario.computeMs)
+  const sync = 18
+  const windowMs = maxCompute + sync + 8
+  const head = Math.min(playMs, windowMs)
+  const atBarrier = head >= maxCompute
 
-  const fanSpin = useMemo(
-    () => scenario.fans.map((ok) => (ok ? '2.4s' : '0s')),
-    [scenario],
+  const fanClass = useMemo(
+    () => (playing && !reduced ? 'fan-rotor spin' : 'fan-rotor'),
+    [playing, reduced],
   )
 
   return (
@@ -44,15 +64,18 @@ export function ThrottleSimulator() {
       <p className="kicker">Module 02</p>
       <h2>8-GPU H100/H200 power and thermal throttling tray</h2>
       <p className="muted">
-        HGX compute tray: 6 front intake fans, SXM5 baseboard, rear N+1 PSU
-        shelf, PDB → 54V/12V rails → VRM, BMC/CPLD, Fleet Power Manager, and a
-        live 8-GPU training-step timeline with the straggler sync barrier.
+        HGX compute tray with six front intake fans, SXM5 baseboard, rear N+1
+        PSU shelf, PDB → 54V/12V rails → VRM, BMC/CPLD, Fleet Power Manager, and
+        a synchronized All-Reduce straggler barrier.
       </p>
 
       <div className="toolbar">
         <button className="btn" type="button" onClick={() => setPlaying((value) => !value)}>
           {playing ? 'Pause' : 'Play'}
         </button>
+        <span className="metric muted">
+          t = {head.toFixed(0)} ms · {atBarrier ? 'All-Reduce barrier' : 'compute'}
+        </span>
       </div>
       <div className="scenario-row">
         {scenarios.map((item) => (
@@ -60,10 +83,7 @@ export function ThrottleSimulator() {
             key={item.id}
             type="button"
             className={scenarioId === item.id ? 'active' : undefined}
-            onClick={() => {
-              setScenarioId(item.id)
-              setT(0)
-            }}
+            onClick={() => setScenarioId(item.id)}
           >
             {item.label}
           </button>
@@ -73,37 +93,27 @@ export function ThrottleSimulator() {
       <p className="viz-hint">Swipe sideways to see the full HGX tray, including the power shelf.</p>
       <div className="viz-wrap">
         <svg
-          viewBox="0 0 980 430"
+          viewBox="0 0 980 470"
           role="img"
           aria-label="HGX H100 compute tray simulator"
           style={{ width: '100%', height: 'auto', display: 'block' }}
         >
-          <rect x="16" y="16" width="948" height="398" rx="16" fill="var(--bg-card)" stroke="var(--line)" />
-          <text x="32" y="40" fill="var(--muted)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
+          <rect x="16" y="16" width="948" height="438" rx="18" fill="var(--svg-panel)" stroke="var(--line)" />
+          <text x="32" y="42" fill="var(--muted)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
             FRONT INTAKE
           </text>
           {scenario.fans.map((ok, index) => {
-            const x = 70 + index * 70
+            const x = 78 + index * 78
             return (
               <g key={`fan-${index}`}>
-                <circle cx={x} cy="78" r="22" fill="var(--bg-inset)" stroke={ok ? 'var(--accent)' : 'var(--red)'} />
-                <g transform={`translate(${x} 78)`}>
-                  <g>
-                    {ok && playing ? (
-                      <animateTransform
-                        attributeName="transform"
-                        type="rotate"
-                        from="0"
-                        to="360"
-                        dur={fanSpin[index]}
-                        repeatCount="indefinite"
-                      />
-                    ) : null}
-                    <path d="M0 -14 L4 0 L0 14 L-4 0 Z" fill={ok ? 'var(--accent)' : 'var(--red)'} />
-                    <path d="M-14 0 L0 4 L14 0 L0 -4 Z" fill={ok ? 'var(--accent)' : 'var(--red)'} />
+                <circle cx={x} cy="84" r="24" fill="var(--bg-inset)" stroke={ok ? 'var(--accent)' : 'var(--red)'} />
+                <g transform={`translate(${x} 84)`}>
+                  <g className={ok ? fanClass : 'fan-rotor'}>
+                    <path d="M0 -15 L5 0 L0 15 L-5 0 Z" fill={ok ? 'var(--accent)' : 'var(--red)'} />
+                    <path d="M-15 0 L0 5 L15 0 L0 -5 Z" fill={ok ? 'var(--accent)' : 'var(--red)'} />
                   </g>
                 </g>
-                <text x={x} y="114" textAnchor="middle" fill={ok ? 'var(--muted)' : 'var(--red)'} fontSize="10" fontFamily="IBM Plex Mono, monospace">
+                <text x={x} y="122" textAnchor="middle" fill={ok ? 'var(--muted)' : 'var(--red)'} fontSize="10" fontFamily="IBM Plex Mono, monospace">
                   FAN {index + 1}
                   {ok ? '' : ' STALL'}
                 </text>
@@ -111,52 +121,86 @@ export function ThrottleSimulator() {
             )
           })}
 
-          <rect x="40" y="132" width="620" height="168" rx="12" fill="var(--bg-inset)" stroke="var(--line-strong)" />
-          <text x="52" y="152" fill="var(--muted)" fontSize="11" fontFamily="IBM Plex Mono, monospace">
+          <rect x="40" y="140" width="620" height="184" rx="12" fill="var(--bg-inset)" stroke="var(--line-strong)" />
+          <text x="52" y="160" fill="var(--muted)" fontSize="11" fontFamily="IBM Plex Mono, monospace">
             HGX SXM5 BASEBOARD
           </text>
           {scenario.gpus.map((gpu, index) => {
             const col = index % 4
             const row = Math.floor(index / 4)
             const x = 58 + col * 148
-            const y = 164 + row * 64
+            const y = 172 + row * 72
+            const compute = scenario.computeMs[index]
+            const progress = Math.max(0, Math.min(1, compute > 0 ? head / compute : 0))
+            const waiting = head > compute && head < maxCompute
+            const syncing = head >= maxCompute
             return (
               <g key={`tray-gpu-${index}`}>
-                <rect x={x} y={y} width="136" height="54" rx="8" fill={gpuFill(gpu.state)} stroke="var(--line-strong)" />
-                <text x={x + 8} y={y + 18} fill="var(--text)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
+                <rect
+                  x={x}
+                  y={y}
+                  width="136"
+                  height="64"
+                  rx="8"
+                  fill={waiting ? gpuFill('wait') : gpuFill(gpu.state)}
+                  stroke={waiting ? 'var(--red)' : 'var(--line-strong)'}
+                />
+                <text x={x + 8} y={y + 16} fill="var(--text)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
                   GPU {index}
                 </text>
-                <text x={x + 8} y={y + 36} fill="var(--muted)" fontSize="11" fontFamily="IBM Plex Mono, monospace">
+                <text x={x + 8} y={y + 30} fill="var(--muted)" fontSize="10" fontFamily="IBM Plex Mono, monospace">
                   {gpu.temp}°C · {gpu.power}/{gpu.limit}W
                 </text>
-                <text x={x + 8} y={y + 50} fill="var(--muted)" fontSize="11" fontFamily="IBM Plex Mono, monospace">
+                <text x={x + 8} y={y + 42} fill="var(--muted)" fontSize="10" fontFamily="IBM Plex Mono, monospace">
                   {gpu.clock} MHz
                 </text>
+                <rect x={x + 8} y={y + 48} width="120" height="6" rx="3" fill="var(--chip)" />
+                <rect
+                  x={x + 8}
+                  y={y + 48}
+                  width={Math.max(0, 120 * (syncing ? 1 : progress))}
+                  height="6"
+                  rx="3"
+                  fill={waiting ? 'var(--red)' : syncing ? 'var(--accent-2)' : 'var(--accent)'}
+                />
               </g>
             )
           })}
 
-          <rect x="676" y="132" width="268" height="168" rx="12" fill="var(--bg-inset)" stroke="var(--line-strong)" />
-          <text x="690" y="152" fill="var(--muted)" fontSize="11" fontFamily="IBM Plex Mono, monospace">
+          <rect x="676" y="140" width="268" height="184" rx="12" fill="var(--bg-inset)" stroke="var(--line-strong)" />
+          <text x="690" y="160" fill="var(--muted)" fontSize="11" fontFamily="IBM Plex Mono, monospace">
             POWER / MGMT
           </text>
-          <text x="690" y="176" fill="var(--text)" fontSize="12">
+          <text x="690" y="184" fill="var(--text)" fontSize="12">
             PDB → 54V / 12V → VRM
           </text>
-          <text x="690" y="198" fill={scenario.fleetCap ? 'var(--accent-2)' : 'var(--muted)'} fontSize="12">
+          <rect x="690" y="194" width="236" height="8" rx="4" fill="var(--chip)" />
+          <rect
+            x="690"
+            y="194"
+            width={scenario.pwrBrk ? 70 : scenario.fleetCap ? 168 : 226}
+            height="8"
+            rx="4"
+            fill={scenario.pwrBrk ? 'var(--red)' : scenario.fleetCap ? 'var(--accent-2)' : 'var(--accent)'}
+          />
+          <text x="690" y="222" fill={scenario.fleetCap ? 'var(--accent-2)' : 'var(--muted)'} fontSize="12">
             Fleet Power Manager {scenario.fleetCap ? '· 500 W cap' : '· idle'}
           </text>
-          <text x="690" y="220" fill={scenario.pwrBrk ? 'var(--red)' : 'var(--muted)'} fontSize="12">
+          <text x="690" y="244" fill={scenario.pwrBrk ? 'var(--red)' : 'var(--muted)'} fontSize="12">
             BMC / CPLD {scenario.pwrBrk ? '· PWR_BRK# LOW' : '· PWR_BRK# idle'}
           </text>
-          <text x="690" y="248" fill="var(--nv)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
-            4x NVSwitch
+          <text x="690" y="270" fill="var(--nv)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
+            4x NVSwitch · mask {scenario.mask}
           </text>
-          <text x="690" y="276" fill="var(--muted)" fontSize="12">
-            mask {scenario.mask}
+          <text x="690" y="294" fill={atBarrier ? 'var(--amber)' : 'var(--muted)'} fontSize="12">
+            {atBarrier
+              ? 'All-Reduce barrier closed'
+              : maxCompute > Math.min(...scenario.computeMs)
+                ? 'straggler still in compute'
+                : 'ranks in compute'}
           </text>
 
-          <text x="32" y="324" fill="var(--muted)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
+          <text x="32" y="344" fill="var(--muted)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
             REAR N+1 PSU SHELF
           </text>
           {[1, 2, 3, 4, 5, 6].map((psu) => {
@@ -166,14 +210,14 @@ export function ThrottleSimulator() {
               <g key={`psu-${psu}`}>
                 <rect
                   x={x}
-                  y="338"
+                  y="358"
                   width="136"
                   height="52"
                   rx="8"
                   fill={tripped ? 'color-mix(in srgb, var(--red) 28%, var(--bg-inset))' : 'var(--bg-inset)'}
                   stroke={tripped ? 'var(--red)' : 'var(--line-strong)'}
                 />
-                <text x={x + 68} y="368" textAnchor="middle" fill={tripped ? 'var(--red)' : 'var(--text)'} fontSize="13" fontFamily="IBM Plex Mono, monospace">
+                <text x={x + 68} y="389" textAnchor="middle" fill={tripped ? 'var(--red)' : 'var(--text)'} fontSize="13" fontFamily="IBM Plex Mono, monospace">
                   PSU {psu}
                   {tripped ? ' TRIP' : ''}
                 </text>
@@ -189,17 +233,16 @@ export function ThrottleSimulator() {
       </article>
 
       <section className="section">
-        <h3>8-GPU training step timeline</h3>
+        <h3>Synchronized All-Reduce straggler barrier</h3>
         <p className="muted">
-          Compute then All-Reduce. Red is straggler wait. Playhead is {playMs} ms
-          of a {scenario.stepMs} ms window. Slowest compute on this tray:{' '}
-          {maxCompute} ms.
+          Compute then All-Reduce. Red is straggler wait. The amber line is the
+          barrier: no rank enters All-Reduce until the slowest GPU finishes.
+          Slowest compute on this tray: {maxCompute} ms.
         </p>
         <div className="timeline">
           {scenario.computeMs.map((compute, index) => {
             const wait = Math.max(0, maxCompute - compute)
-            const sync = 18
-            const scale = 100 / (maxCompute + sync + 8)
+            const scale = 100 / windowMs
             return (
               <div className="tl-row" key={`tl-${index}`}>
                 <span className="mono">GPU {index}</span>
@@ -218,7 +261,8 @@ export function ThrottleSimulator() {
                       width: `${sync * scale}%`,
                     }}
                   />
-                  <span className="tl-playhead" style={{ left: `${playMs * scale}%` }} />
+                  <span className="tl-barrier" style={{ left: `${maxCompute * scale}%` }} />
+                  <span className="tl-playhead" style={{ left: `${head * scale}%` }} />
                 </div>
                 <span className="metric muted">{compute} ms</span>
               </div>
@@ -226,18 +270,10 @@ export function ThrottleSimulator() {
           })}
         </div>
         <div className="legend">
-          <span>
-            <i className="swatch" style={{ background: 'var(--accent)' }} />
-            compute
-          </span>
-          <span>
-            <i className="swatch" style={{ background: 'var(--red)' }} />
-            straggler wait
-          </span>
-          <span>
-            <i className="swatch" style={{ background: 'var(--accent-2)' }} />
-            All-Reduce
-          </span>
+          <span><i className="swatch" style={{ background: 'var(--accent)' }} />compute</span>
+          <span><i className="swatch" style={{ background: 'var(--red)' }} />straggler wait</span>
+          <span><i className="swatch" style={{ background: 'var(--accent-2)' }} />All-Reduce</span>
+          <span><i className="swatch" style={{ background: 'var(--amber)' }} />barrier</span>
         </div>
       </section>
 

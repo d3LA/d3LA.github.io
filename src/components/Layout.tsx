@@ -51,8 +51,13 @@ export function Layout() {
                 {link.label}
               </NavLink>
             ))}
-            <button className="theme-toggle" type="button" onClick={toggleTheme}>
-              {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            <button
+              className="theme-toggle"
+              type="button"
+              onClick={toggleTheme}
+              aria-pressed={theme === 'light'}
+            >
+              {theme === 'dark' ? 'Light' : 'Dark'}
             </button>
           </nav>
         </div>

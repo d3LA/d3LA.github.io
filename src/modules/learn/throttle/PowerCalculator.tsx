@@ -22,33 +22,52 @@ export function PowerCalculator() {
       <p className="kicker">Cube-law power scaling</p>
       <h2>Power shed vs clock retained</h2>
       <p className="muted">
-        Dynamic voltage-frequency scaling: P = C · V² · f. When voltage tracks
-        frequency, f_new / f_old ≈ (P_new / P_old)
-        <sup>1/3</sup>. Slide the cap from 50% to 100% of 700 W.
+        P = C · V² · f. When voltage tracks frequency, f_new / f_old ≈ (P_new /
+        P_old)<sup>1/3</sup>. Slide the cap from 50% to 100% of 700 W.
       </p>
       <article className="card">
-        <label className="field">
-          Power cap {pct}% · {result.pNew.toFixed(0)} W of {BASE_POWER} W
-          <input
-            type="range"
-            min={50}
-            max={100}
-            value={pct}
-            onChange={(event) => setPct(Number(event.target.value))}
-          />
-        </label>
-        <div className="calc-readout" style={{ marginTop: 16 }}>
+        <div className="calc-layout">
           <div>
-            <span className="muted">Power shed</span>
-            <strong>{result.shed.toFixed(0)} W</strong>
+            <label className="field">
+              Power cap {pct}% · {result.pNew.toFixed(0)} W of {BASE_POWER} W
+              <input
+                type="range"
+                min={50}
+                max={100}
+                value={pct}
+                onChange={(event) => setPct(Number(event.target.value))}
+              />
+            </label>
+            <div className="calc-readout" style={{ marginTop: 16 }}>
+              <div>
+                <span className="muted">Power shed</span>
+                <strong>{result.shed.toFixed(0)} W</strong>
+              </div>
+              <div>
+                <span className="muted">Clock retained</span>
+                <strong>{(result.clockRatio * 100).toFixed(1)}%</strong>
+              </div>
+              <div>
+                <span className="muted">Est. SM clock</span>
+                <strong>{result.clock.toFixed(0)} MHz</strong>
+              </div>
+            </div>
           </div>
           <div>
-            <span className="muted">Clock retained</span>
-            <strong>{(result.clockRatio * 100).toFixed(1)}%</strong>
-          </div>
-          <div>
-            <span className="muted">Est. SM clock</span>
-            <strong>{result.clock.toFixed(0)} MHz</strong>
+            <p className="muted">Power remaining</p>
+            <div className="bar">
+              <span style={{ width: `${pct}%` }} />
+            </div>
+            <p className="muted" style={{ marginTop: 12 }}>
+              Clock remaining · cube root of power
+            </p>
+            <div className="bar clock">
+              <span style={{ width: `${result.clockRatio * 100}%` }} />
+            </div>
+            <p className="mono muted" style={{ marginTop: 12 }}>
+              ({result.pNew.toFixed(0)} / {BASE_POWER})^(1/3) ={' '}
+              {result.clockRatio.toFixed(3)}
+            </p>
           </div>
         </div>
       </article>
@@ -61,7 +80,7 @@ export function FloorTriageTable() {
     <section className="section">
       <p className="kicker">Floor triage</p>
       <h2>Air-cooled vs liquid-cooled</h2>
-      <div className="card" style={{ overflowX: 'auto' }}>
+      <div className="card table-scroll">
         <table>
           <thead>
             <tr>

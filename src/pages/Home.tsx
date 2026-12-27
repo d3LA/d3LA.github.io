@@ -5,31 +5,58 @@ export function Home() {
   return (
     <>
       <section className="hero">
-        <p className="kicker">AI Infrastructure Engineering</p>
-        <h1>
-          {profile.name}{' '}
-          <span className="mono muted" style={{ fontSize: '0.45em' }}>
-            {profile.handle}
-          </span>
-        </h1>
-        <p className="lede">{profile.headline}</p>
-        <div className="hero-meta">
-          {profile.focusAreas.map((area) => (
-            <span className="pill" key={area}>
-              {area}
-            </span>
-          ))}
-        </div>
-        <div className="actions">
-          <a className="btn primary" href={profile.github}>
-            GitHub
-          </a>
-          <a className="btn" href={profile.x}>
-            X
-          </a>
-          <Link className="btn" to="/learn">
-            Open visualizers
-          </Link>
+        <div className="hero-panel">
+          <div>
+            <p className="kicker">AI Infrastructure Engineering</p>
+            <h1>
+              {profile.name}{' '}
+              <span className="mono muted" style={{ fontSize: '0.42em' }}>
+                {profile.handle}
+              </span>
+            </h1>
+            <p className="lede">{profile.headline}</p>
+            <div className="hero-meta" style={{ marginTop: 16 }}>
+              {profile.focusAreas.map((area) => (
+                <span className="pill" key={area}>
+                  {area}
+                </span>
+              ))}
+            </div>
+            <div className="actions" style={{ marginTop: 18 }}>
+              <Link className="btn primary" to="/learn">
+                Open the visualizers
+              </Link>
+              <a className="btn" href={profile.github}>
+                GitHub
+              </a>
+              <a className="btn" href={profile.x}>
+                X
+              </a>
+            </div>
+          </div>
+          <aside className="card telemetry">
+            <p className="kicker">Floor snapshot</p>
+            <div className="telemetry-row">
+              <span>Platforms</span>
+              <span>H100/H200 · GB200 NVL72</span>
+            </div>
+            <div className="telemetry-row">
+              <span>Also</span>
+              <span>AWS Trainium</span>
+            </div>
+            <div className="telemetry-row">
+              <span>Next</span>
+              <span>GB300 · VR200</span>
+            </div>
+            <div className="telemetry-row">
+              <span>Prior</span>
+              <span>Intel · 6+ years</span>
+            </div>
+            <div className="telemetry-row">
+              <span>Certs</span>
+              <span>A+ · NVIDIA AIO</span>
+            </div>
+          </aside>
         </div>
       </section>
 

@@ -8,7 +8,6 @@ export function NotesIndex() {
       <h1>Notes</h1>
       <p className="lede">
         Short technical write-ups from GPU node triage and throttle diagnostics.
-        New days land in <span className="mono">src/data/notes.ts</span>.
       </p>
       <div className="section" style={{ display: 'grid', gap: 12 }}>
         {notes.map((note) => (
