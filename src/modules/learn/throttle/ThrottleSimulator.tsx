@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion'
+import { DrainTriage } from './DrainTriage'
 import { FloorTriageTable, PowerCalculator } from './PowerCalculator'
 import { scenarios, type ScenarioId } from './scenarios'
 
@@ -60,7 +61,7 @@ export function ThrottleSimulator() {
       <h2>8-GPU H100/H200 power and thermal throttling tray</h2>
       <p className="muted">
         HGX compute tray with six front intake fans, SXM5 baseboard, rear N+1
-        PSU shelf, PDB → 54V/12V rails → VRM, BMC/CPLD, Fleet Power Manager, and
+        PSU shelf, PDB → 54V/12V rails → VRM, BMC/CPLD, Fleet Power Manager and
         a synchronized All-Reduce straggler barrier.
       </p>
 
@@ -278,6 +279,7 @@ export function ThrottleSimulator() {
 
       <PowerCalculator />
       <FloorTriageTable />
+      <DrainTriage />
     </section>
   )
 }
