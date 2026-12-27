@@ -46,12 +46,4 @@ export const projects: Project[] = [
       'Mechanical leg robotics project. Repository holds the files for the build and is open to collaboration.',
     tags: ['Robotics', 'Mechanical'],
   },
-  {
-    id: 'certifications',
-    title: 'Certifications',
-    href: 'https://github.com/d3LA/certifications',
-    summary:
-      'Certification notes and credential tracking for NVIDIA AI Infrastructure and Operations Fundamentals, NVIDIA Introduction to Networking, ML with PyTorch, NFPA 70E, and Anthropic AI Fluency.',
-    tags: ['NVIDIA AIO', 'Networking', 'NFPA 70E', 'AI Fluency'],
-  },
 ]
