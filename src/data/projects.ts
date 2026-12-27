@@ -57,7 +57,7 @@ export const projects: Project[] = [
     title: 'Certifications',
     href: 'https://github.com/d3LA/certifications',
     summary:
-      'Certification notes and credential tracking alongside CompTIA A+ and NVIDIA AI Infrastructure and Operations Fundamentals.',
-    tags: ['CompTIA A+', 'NVIDIA AIO'],
+      'Certification notes and credential tracking for NVIDIA AI Infrastructure and Operations Fundamentals, NVIDIA Introduction to Networking, ML with PyTorch, NFPA 70E, and Anthropic AI Fluency.',
+    tags: ['NVIDIA AIO', 'Networking', 'NFPA 70E', 'AI Fluency'],
   },
 ]

@@ -32,6 +32,9 @@ export function Home() {
               <a className="btn" href={profile.x}>
                 X
               </a>
+              <a className="btn" href={profile.linkedin}>
+                LinkedIn
+              </a>
             </div>
           </div>
           <aside className="card telemetry">
@@ -50,11 +53,11 @@ export function Home() {
             </div>
             <div className="telemetry-row">
               <span>Prior</span>
-              <span>Intel · 6+ years</span>
+              <span>Intel · 3+ years</span>
             </div>
             <div className="telemetry-row">
               <span>Certs</span>
-              <span>A+ · NVIDIA AIO</span>
+              <span>NVIDIA AIO · Networking</span>
             </div>
           </aside>
         </div>
@@ -66,7 +69,7 @@ export function Home() {
         </div>
         <div className="grid-2">
           <article className="card">
-            <p className="module-tag">Intel · 6+ years</p>
+            <p className="module-tag">Intel · 3+ years</p>
             <h3>Reliability & quality engineering</h3>
             <p className="muted">
               Package assembly and test, plus technical escalations for Xeon
@@ -112,9 +115,18 @@ export function Home() {
       <section className="section grid-2">
         <article className="card">
           <h2>Certifications</h2>
-          <ul className="list">
+          <ul className="cert-list">
             {profile.certifications.map((cert) => (
-              <li key={cert}>{cert}</li>
+              <li key={cert.name}>
+                {cert.href ? (
+                  <a href={cert.href}>{cert.name}</a>
+                ) : (
+                  cert.name
+                )}
+                <span className="cert-meta">
+                  {cert.issuer} · {cert.issued}
+                </span>
+              </li>
             ))}
           </ul>
         </article>

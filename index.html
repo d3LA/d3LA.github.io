@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -17,12 +17,11 @@
     />
     <script>
       (function () {
+        document.documentElement.setAttribute('data-theme', 'light')
         try {
-          var stored = localStorage.getItem('dela-theme')
-          var theme = stored === 'light' || stored === 'dark' ? stored : 'dark'
-          document.documentElement.setAttribute('data-theme', theme)
+          localStorage.removeItem('dela-theme')
         } catch (e) {
-          document.documentElement.setAttribute('data-theme', 'dark')
+          /* private mode */
         }
       })()
     </script>
