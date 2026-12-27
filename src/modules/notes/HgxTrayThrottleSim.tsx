@@ -31,7 +31,7 @@ const MODES: Record<
   healthy: {
     label: 'Healthy (P0)',
     mask: '0x000000000000',
-    path: 'M 118 86 L 118 168 L 292 168 L 292 248 L 540 248 L 540 318',
+    path: 'M 90 100 L 90 148 L 236 148 L 236 176 L 268 176 L 268 204 L 368 204 L 368 252 L 157 252 L 157 276',
     pathColor: 'var(--accent)',
     fansOk: [true, true, true, true, true, true],
     psuTrip: null,
@@ -49,7 +49,7 @@ const MODES: Record<
   thermal: {
     label: '14:28 Thermal (0x60)',
     mask: '0x000000000060',
-    path: 'M 214 86 L 214 128 L 430 128 L 430 318 L 430 360',
+    path: 'M 834 144 L 834 252 L 931 252 L 931 276',
     pathColor: 'var(--amber)',
     fansOk: [true, false, true, true, true, true],
     psuTrip: null,
@@ -66,7 +66,7 @@ const MODES: Record<
   cap: {
     label: '14:48 SW Cap (0x04)',
     mask: '0x000000000004',
-    path: 'M 788 168 L 788 248 L 540 248 L 540 318',
+    path: 'M 610 204 L 610 252 L 157 252 L 931 252 L 931 276',
     pathColor: 'var(--accent-2)',
     fansOk: [true, true, true, true, true, true],
     psuTrip: null,
@@ -84,7 +84,7 @@ const MODES: Record<
   brake: {
     label: 'HW Brake (0x80)',
     mask: '0x000000000080',
-    path: 'M 540 86 L 540 168 L 788 168 L 788 248 L 540 248 L 540 318',
+    path: 'M 208 100 L 208 148 L 236 148 L 236 220 L 610 220 L 610 204 L 610 252 L 931 252 L 931 276',
     pathColor: 'var(--red)',
     fansOk: [true, true, true, true, true, true],
     psuTrip: 2,
@@ -150,12 +150,12 @@ export function HgxTrayThrottleSim() {
       caption={scene.caption}
     >
       <svg
-        viewBox="0 0 1080 620"
+        viewBox="0 0 1080 660"
         role="img"
         aria-label={`HGX tray in ${scene.label} with mask ${scene.mask}`}
         style={{ width: '100%', height: 'auto', display: 'block' }}
       >
-        <rect x="16" y="16" width="1048" height="588" rx="18" fill="var(--svg-panel)" stroke="var(--line)" />
+        <rect x="16" y="16" width="1048" height="628" rx="18" fill="var(--svg-panel)" stroke="var(--line)" />
         <text x="36" y="44" fill="var(--muted)" fontSize="12" fontFamily={MONO}>
           REAR N+1 PSU SHELF
         </text>
@@ -263,7 +263,49 @@ export function HgxTrayThrottleSim() {
           {scene.pwrBrk ? 'PWR_BRK# LOW' : scene.fleetCap ? '500 W cap' : 'PWR_BRK# idle'}
         </text>
 
-        <text x="36" y="236" fill="var(--muted)" fontSize="12" fontFamily={MONO}>
+        <path
+          d="M 90 100 L 90 128 L 136 128 L 136 148"
+          fill="none"
+          stroke="var(--line-strong)"
+          strokeWidth="1.6"
+        />
+        <path
+          d="M 236 176 L 268 176"
+          fill="none"
+          stroke="var(--line-strong)"
+          strokeWidth="1.6"
+        />
+        <path
+          d="M 468 176 L 500 176"
+          fill="none"
+          stroke="var(--line-strong)"
+          strokeWidth="1.6"
+        />
+        <path
+          d="M 834 144 L 834 252 L 931 252"
+          fill="none"
+          stroke="var(--line)"
+          strokeWidth="1.4"
+        />
+        <path
+          d="M 157 252 L 931 252"
+          fill="none"
+          stroke="var(--line-strong)"
+          strokeWidth="1.6"
+        />
+        {[157, 415, 673, 931].map((x) => (
+          <line
+            key={`drop-${x}`}
+            x1={x}
+            y1="252"
+            x2={x}
+            y2="276"
+            stroke="var(--line-strong)"
+            strokeWidth="1.6"
+          />
+        ))}
+
+        <text x="36" y="244" fill="var(--muted)" fontSize="12" fontFamily={MONO}>
           HGX SXM5 BASEBOARD · mask {scene.mask}
         </text>
 
@@ -271,7 +313,7 @@ export function HgxTrayThrottleSim() {
           const col = index % 4
           const row = Math.floor(index / 4)
           const x = 36 + col * 258
-          const y = 252 + row * 118
+          const y = 276 + row * 118
           return (
             <g key={`gpu-${index}`}>
               <rect

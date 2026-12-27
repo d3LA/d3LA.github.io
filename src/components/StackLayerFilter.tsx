@@ -12,13 +12,12 @@ type Props = {
 
 export function StackLayerFilter({ value, counts, onChange }: Props) {
   return (
-    <div className="stack-filter" role="tablist" aria-label="Silicon to Tokens stack layer">
+    <div className="stack-filter">
       <p className="stack-filter-label">Silicon → Tokens</p>
-      <div className="stack-filter-pills">
+      <div className="stack-filter-pills" role="group" aria-label="Silicon to Tokens stack layer">
         <button
           type="button"
-          role="tab"
-          aria-selected={value === 'All'}
+          aria-pressed={value === 'All'}
           className={value === 'All' ? 'active' : undefined}
           onClick={() => onChange('All')}
         >
@@ -30,8 +29,7 @@ export function StackLayerFilter({ value, counts, onChange }: Props) {
             <button
               key={layer}
               type="button"
-              role="tab"
-              aria-selected={value === layer}
+              aria-pressed={value === layer}
               className={[
                 value === layer ? 'active' : undefined,
                 empty ? 'is-empty' : undefined,

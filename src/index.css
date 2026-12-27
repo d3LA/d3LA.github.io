@@ -476,7 +476,7 @@ h2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin: 22px 0 8px;
+  margin: 22px 0 20px;
 }
 
 .learn-nav button,
@@ -726,6 +726,10 @@ th {
   margin-top: 28px;
 }
 
+.note-body h3 {
+  margin-top: 22px;
+}
+
 .note-body p,
 .note-body li {
   max-width: 74ch;
@@ -780,7 +784,15 @@ th {
 }
 
 .stack-filter-pills button.is-empty {
-  opacity: 0.46;
+  color: var(--muted);
+  border-style: dashed;
+  background: transparent;
+}
+
+.stack-filter-pills button.is-empty.active {
+  color: var(--text);
+  border-style: solid;
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-inset));
 }
 
 .layer-badges {
