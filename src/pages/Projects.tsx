@@ -60,7 +60,7 @@ export function Projects() {
           .map((project) => (
             <ProjectCard key={project.id} project={project} />
           ))}
-        <div className="grid-3 project-grid">
+        <div className="grid-2 project-grid">
           {projects
             .filter((project) => !project.featured)
             .map((project) => (
