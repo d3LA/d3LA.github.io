@@ -4,9 +4,10 @@ import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion'
 type Props = {
   d: string
   color: string
+  duration?: number
 }
 
-export function PacketPath({ d, color }: Props) {
+export function PacketPath({ d, color, duration = 1600 }: Props) {
   const pathRef = useRef<SVGPathElement>(null)
   const reduced = usePrefersReducedMotion()
   const [point, setPoint] = useState({ x: 0, y: 0 })
@@ -24,7 +25,6 @@ export function PacketPath({ d, color }: Props) {
 
     let raf = 0
     const start = performance.now()
-    const duration = 1600
 
     const tick = (now: number) => {
       const length = path.getTotalLength()
@@ -38,7 +38,7 @@ export function PacketPath({ d, color }: Props) {
 
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [d, reduced])
+  }, [d, duration, reduced])
 
   return (
     <>
