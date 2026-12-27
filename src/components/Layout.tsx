@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { profile } from '../data/profile'
 
@@ -10,8 +9,6 @@ const links = [
 ]
 
 export function Layout() {
-  const [open, setOpen] = useState(false)
-
   return (
     <>
       <a
@@ -30,26 +27,16 @@ export function Layout() {
             to="/"
             className="brand"
             aria-label={`${profile.name} home`}
-            onClick={() => setOpen(false)}
           >
             <span className="brand-mark">{profile.handle}</span>
           </NavLink>
-          <button
-            className="menu-btn"
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen((value) => !value)}
-          >
-            Menu
-          </button>
-          <nav className={`nav-links${open ? ' open' : ''}`} aria-label="Primary">
+          <nav className="nav-tabs" aria-label="Primary">
             {links.map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}
                 end={link.to === '/'}
                 className={({ isActive }) => (isActive ? 'active' : undefined)}
-                onClick={() => setOpen(false)}
               >
                 {link.label}
               </NavLink>

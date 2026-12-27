@@ -31,18 +31,12 @@ export const projects: Project[] = [
     ],
   },
   {
-    id: 'fault-view',
-    title: 'Hardware Troubleshooting One-Screen Fault View',
+    id: 'learn-visualizers',
+    title: 'Interactive Learn visualizers',
+    href: '#/learn',
     summary:
-      'Built and piloted a hardware troubleshooting tool that turns diagnostic data and repair history into a one-screen fault view.',
-    tags: ['Diagnostics', 'Repair history', 'Ops tooling'],
-  },
-  {
-    id: 'trainium-map',
-    title: 'AWS Trainium Physical Card Hardware Map',
-    summary:
-      'Co-developed a hardware map tool for AWS Trainium servers that identifies failed physical cards.',
-    tags: ['AWS Trainium', 'Hardware map', 'Card isolation'],
+      'Public educational maps of NVLink versus PCIe topology, plus thermal slowdown, rack power caps, and PWR_BRK#.',
+    tags: ['Learn', 'Topology', 'Throttle diagnostics'],
   },
   {
     id: 'mechanical-leg',
