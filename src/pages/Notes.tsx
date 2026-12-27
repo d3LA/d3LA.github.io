@@ -1,5 +1,29 @@
 import { Link, useParams } from 'react-router-dom'
 import { notes } from '../data/notes'
+import { NoteVisual } from '../modules/notes/NoteVisual'
+
+function visualIds(visual?: string | string[]): string[] {
+  if (!visual) return []
+  return Array.isArray(visual) ? visual : [visual]
+}
+
+function NoteProse({ text }: { text: string }) {
+  const parts = text.split('¹')
+  return (
+    <>
+      {parts.map((part, index) => (
+        <span key={`${index}-${part.slice(0, 24)}`}>
+          {part}
+          {index < parts.length - 1 ? (
+            <sup>
+              <a href="#note-footnote">1</a>
+            </sup>
+          ) : null}
+        </span>
+      ))}
+    </>
+  )
+}
 
 export function NotesIndex() {
   return (
@@ -51,18 +75,51 @@ export function NoteDetail() {
         <section key={`${note.slug}-${index}`}>
           {section.heading ? <h2>{section.heading}</h2> : null}
           {section.paragraphs?.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
+            <p key={paragraph}>
+              <NoteProse text={paragraph} />
+            </p>
           ))}
+          {section.code ? <pre>{section.code}</pre> : null}
+          {section.callout ? (
+            <div className="note-callouts">
+              {section.callout.map((item) => (
+                <aside className="note-callout" key={item.title}>
+                  <h3>{item.title}</h3>
+                  <p>
+                    <NoteProse text={item.body} />
+                  </p>
+                </aside>
+              ))}
+            </div>
+          ) : null}
           {section.bullets ? (
             <ul className="list">
               {section.bullets.map((item) => (
-                <li key={item}>{item}</li>
+                <li key={item}>
+                  <NoteProse text={item} />
+                </li>
               ))}
             </ul>
           ) : null}
-          {section.code ? <pre>{section.code}</pre> : null}
+          {section.steps ? (
+            <ol className="list">
+              {section.steps.map((item) => (
+                <li key={item}>
+                  <NoteProse text={item} />
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          {visualIds(section.visual).map((id) => (
+            <NoteVisual key={id} id={id} />
+          ))}
         </section>
       ))}
+      {note.footnote ? (
+        <p className="note-footnote" id="note-footnote">
+          {note.footnote}
+        </p>
+      ) : null}
       <p>
         <Link to="/notes">All notes</Link>
       </p>

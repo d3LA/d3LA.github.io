@@ -27,11 +27,6 @@ export function ThrottleSimulator() {
   const playRef = useRef(0)
 
   useEffect(() => {
-    playRef.current = 0
-    setPlayMs(0)
-  }, [scenarioId])
-
-  useEffect(() => {
     if (!playing || reduced) return
     let raf = 0
     let last = performance.now()
@@ -83,7 +78,11 @@ export function ThrottleSimulator() {
             key={item.id}
             type="button"
             className={scenarioId === item.id ? 'active' : undefined}
-            onClick={() => setScenarioId(item.id)}
+            onClick={() => {
+              setScenarioId(item.id)
+              playRef.current = 0
+              setPlayMs(0)
+            }}
           >
             {item.label}
           </button>

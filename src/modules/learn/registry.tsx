@@ -1,7 +1,6 @@
 import type { ComponentType } from 'react'
-import { Day1Triage } from './topo/Day1Triage'
-import { TopoVisualizer } from './topo/TopoVisualizer'
 import { ThrottleSimulator } from './throttle/ThrottleSimulator'
+import { TopoModule } from './topo/TopoModule'
 
 export type LearnModule = {
   id: string
@@ -9,15 +8,6 @@ export type LearnModule = {
   title: string
   blurb: string
   View: ComponentType
-}
-
-function TopoModule() {
-  return (
-    <>
-      <TopoVisualizer />
-      <Day1Triage />
-    </>
-  )
 }
 
 // Register Day 3, Day 4, ... here after adding a visualizer under src/modules/learn/.
