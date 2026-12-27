@@ -89,19 +89,16 @@ export function Home() {
         <article className="card">
           <ul className="list">
             <li>
-              Built and piloted a hardware troubleshooting tool turning
-              diagnostic data and repair history into a one-screen fault view.
+              Open-source GPU node triage kit for nvidia-smi dumps and throttle
+              telemetry.
             </li>
             <li>
-              Co-developed a hardware map tool for AWS Trainium servers
-              identifying failed physical cards.
+              Interactive Learn visualizers for NVLink and PCIe topology, plus
+              power and thermal throttling.
             </li>
             <li>
-              Diagnosed long-down accelerator servers and root-caused repeat
-              failures from event logs and repair history.
-            </li>
-            <li>
-              Repaired and validated NVIDIA GB200 NVL72 and H200 AI servers.
+              Hands-on with NVIDIA H100/H200, GB200 NVL72, and AWS Trainium
+              platforms.
             </li>
           </ul>
         </article>
