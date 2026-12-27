@@ -122,14 +122,14 @@ export const notes: Note[] = [
     title:
       'Thermal Slowdown vs. Rack Power Cap vs. PWR_BRK#: Reading a Straggler Event From Silicon to Tokens',
     summary:
-      'How a physical floor fault turns into a distributed training straggler and how nvidia-smi telemetry separates cooling clamps, software power caps and hardware power brakes before anyone RMAs a healthy GPU.',
+      'How a physical floor fault turns into a distributed training straggler and how nvidia-smi telemetry separates thermal throttling, software power caps and hardware power brakes before anyone RMAs a healthy GPU.',
     layers: ['Silicon & Package', 'Node & Hardware'],
     footnote:
       '¹ Acronyms: CPLD (Complex Programmable Logic Device), OCP (Over-Current Protection), VRM (Voltage Regulator Module), PDB (Power Distribution Board), TIM (Thermal Interface Material) and CDU (Coolant Distribution Unit).',
     sections: [
       {
         paragraphs: [
-          'In distributed training, training step time is the primary health metric ML engineers watch. One training step covers the forward pass, gradient computation in the backward pass, gradient synchronization across all GPUs via All-Reduce and the weight update.',
+          'In distributed training, training step time is the primary health metric ML engineers watch. One training step covers the forward pass, gradient computation in the backward pass, gradient synchronization across all GPUs via All-Reduce (the collective communication step where every GPU exchanges and averages its computed gradients with all other GPUs so every rank updates to the same weights before starting the next step) and the weight update.',
           'Every rank has to reach the All-Reduce sync barrier before the next step starts. If all eight GPUs on an H100/H200 node run healthy at 1980 MHz, compute finishes in 70 ms and All-Reduce sync takes 15 ms for an 85 ms step. If one GPU throttles by ~30% to 1395 MHz, its compute stretches to 100 ms, leaving the other seven healthy GPUs sitting idle for 30 ms waiting at the barrier and pushing the whole step to 115 ms.',
           'At cluster scale, one throttled GPU can stall 1,000+ healthy GPUs at that same sync barrier. A fan, thermal interface or PSU issue on the data center floor surfaces directly as a step-time regression at the training layer.',
         ],
@@ -138,7 +138,7 @@ export const notes: Note[] = [
       {
         heading: 'Reading nvidia-smi During a Straggler Event',
         paragraphs: [
-          'When an ML engineer pages operations about a slow rank, nvidia-smi separates the three clamps in a few seconds by comparing temperature, power draw against the active limit, SM clock and the throttle bitmask (clocks_throttle_reasons.active).',
+          'When an ML engineer pages operations about a slow rank, nvidia-smi separates the three throttle states in a few seconds by comparing temperature, power draw against the active limit, SM clock and the throttle bitmask (clocks_throttle_reasons.active).',
         ],
         code: `State                  Temp     Power / Limit    SM Clock   Throttle Mask   Root Cause
 Healthy Baseline       62 °C    685 / 700 W      1980 MHz   0x000000000000  Normal P0 operation
@@ -166,11 +166,11 @@ Hardware Brake         58 °C    210 / 700 W       615 MHz   0x000000000080  HW_
       {
         heading: 'Floor Split and Worked Triage Case',
         paragraphs: [
-          'Once nvidia-smi isolates the clamp, physical inspection depends on the cooling architecture:',
+          'Once nvidia-smi isolates the throttle state, physical inspection depends on the cooling architecture:',
         ],
         bullets: [
           'Air-cooled H100/H200 trays: Verify fan tachometers, front intake airflow, rack blanking panels, thermal interface material (TIM)¹ and heatsink seating for 0x60. Trace the PSU, PDB¹ and VRM power path for 0x80.',
-          'Liquid-cooled GB200/GB300/VR200 trays: Check inlet/outlet delta-T, cold-plate temperature sensors, quick-disconnect seating, Coolant Distribution Unit (CDU)¹ flow and leak rope status for thermal clamps. Check supply voltage from the PDB to the Bianca compute boards for power faults.',
+          'Liquid-cooled GB200/GB300/VR200 trays: Check inlet/outlet delta-T, cold-plate temperature sensors, quick-disconnect seating, Coolant Distribution Unit (CDU)¹ flow and leak rope status for thermal throttling. Check supply voltage from the PDB to the Bianca compute boards for power faults.',
         ],
         calloutTitle: 'Worked Case: Same Node, Two Different Drains',
         callout: [

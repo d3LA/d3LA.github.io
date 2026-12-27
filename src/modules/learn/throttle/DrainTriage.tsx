@@ -65,9 +65,9 @@ export function DrainTriage() {
                 points to cooling or airflow on the tray.
               </li>
               <li>
-                Keep the drain as DRAIN_THERMAL. Verify fans, intake, TIM and
-                heatsink seating before anyone opens an RMA on a thermally
-                clamped GPU.
+                Keep the drain as DRAIN_THERMAL. GPU 3 is a thermal throttle
+                event. Verify fans, intake, TIM and heatsink seating before
+                anyone opens an RMA.
               </li>
             </ol>
           </>

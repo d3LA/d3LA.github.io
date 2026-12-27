@@ -61,7 +61,7 @@ const MODES: Record<
         : { temp: 62, power: 685, limit: 700, clock: 1980 },
     ),
     caption:
-      '14:28 thermal clamp: FAN 2 stalls, GPU 3 hits 88 °C, 488 / 700 W and 1395 MHz. Mask 0x60 is THERMAL_SLOWDOWN.',
+      '14:28 thermal throttling: FAN 2 stalls, GPU 3 hits 88 °C, 488 / 700 W and 1395 MHz. Mask 0x60 is THERMAL_SLOWDOWN.',
   },
   cap: {
     label: '14:48 SW Cap (0x04)',

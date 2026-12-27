@@ -84,7 +84,7 @@ export function FloorTriageTable() {
         <table>
           <thead>
             <tr>
-              <th>Clamp</th>
+              <th>Throttle state</th>
               <th>Air-cooled H100/H200</th>
               <th>Liquid-cooled GB200/GB300/VR200</th>
             </tr>
@@ -114,7 +114,8 @@ export function FloorTriageTable() {
               <td>HW_POWER_BRAKE</td>
               <td colSpan={2}>
                 PSU redundancy, PDB / Bianca rails, BMC SEL for OCP or rail
-                droop. PWR_BRK# is a hardware survival clamp, not a thermal RMA.
+                droop. PWR_BRK# is a hardware survival throttle state for the
+                tray.
               </td>
             </tr>
             <tr>
