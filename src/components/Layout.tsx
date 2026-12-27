@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { profile } from '../data/profile'
-import { useTheme } from '../hooks/useTheme'
 
 const links = [
   { to: '/', label: 'About' },
@@ -11,7 +10,6 @@ const links = [
 ]
 
 export function Layout() {
-  const { theme, toggleTheme } = useTheme()
   const [open, setOpen] = useState(false)
 
   return (
@@ -28,8 +26,13 @@ export function Layout() {
       </a>
       <header className="site-header">
         <div className="shell nav-row">
-          <NavLink to="/" className="brand" onClick={() => setOpen(false)}>
-            dela <span>{profile.handle}</span>
+          <NavLink
+            to="/"
+            className="brand"
+            aria-label={`${profile.name} ${profile.handle} home`}
+            onClick={() => setOpen(false)}
+          >
+            <span className="brand-mark">{profile.handle}</span>
           </NavLink>
           <button
             className="menu-btn"
@@ -51,14 +54,6 @@ export function Layout() {
                 {link.label}
               </NavLink>
             ))}
-            <button
-              className="theme-toggle"
-              type="button"
-              onClick={toggleTheme}
-              aria-pressed={theme === 'light'}
-            >
-              {theme === 'dark' ? 'Light' : 'Dark'}
-            </button>
           </nav>
         </div>
       </header>
@@ -74,6 +69,8 @@ export function Layout() {
             <a href={profile.github}>GitHub</a>
             {' · '}
             <a href={profile.x}>X</a>
+            {' · '}
+            <a href={profile.linkedin}>LinkedIn</a>
           </span>
         </div>
       </footer>
