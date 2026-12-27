@@ -131,7 +131,8 @@ select {
 .skip-link {
   position: absolute;
   left: 12px;
-  top: -40px;
+  top: 12px;
+  transform: translateY(-200%);
   background: var(--accent);
   color: var(--on-accent);
   padding: 8px 12px;
@@ -139,7 +140,7 @@ select {
 }
 
 .skip-link:focus {
-  top: 12px;
+  transform: none;
 }
 
 .shell {
@@ -432,8 +433,10 @@ h2 {
   box-shadow: var(--shadow);
 }
 
-.card:hover {
-  background: var(--bg-hover);
+@media (hover: hover) {
+  .card:hover {
+    background: var(--bg-hover);
+  }
 }
 
 .card h3 {
@@ -1096,6 +1099,8 @@ select {
 .rack {
   display: grid;
   gap: 0;
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid var(--line);
   background: var(--bg-elev);
 }
@@ -1186,12 +1191,14 @@ select {
 .rack-body {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
+  min-width: 0;
   min-height: 520px;
 }
 
 .rack-spine {
   display: grid;
   align-content: start;
+  min-width: 0;
   border-right: 1px solid var(--line);
   background: var(--bg-inset);
 }
@@ -1256,9 +1263,12 @@ select {
   display: grid;
   grid-template-rows: auto 1fr;
   min-width: 0;
+  max-width: 100%;
 }
 
 .rack-path {
+  min-width: 0;
+  max-width: 100%;
   padding: 14px 16px 16px;
   border-bottom: 1px solid var(--line);
 }
@@ -1266,6 +1276,7 @@ select {
 .rack-path-nodes {
   display: flex;
   gap: 8px;
+  max-width: 100%;
   overflow-x: auto;
   padding-bottom: 4px;
 }
@@ -1295,6 +1306,7 @@ select {
 .rack-path-nodes button span:last-child {
   color: var(--muted);
   font-size: 0.78rem;
+  overflow-wrap: anywhere;
 }
 
 .rack-readout {
@@ -1309,9 +1321,11 @@ select {
 .rack-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  min-width: 0;
 }
 
 .rack-panel {
+  min-width: 0;
   padding: 16px;
 }
 
@@ -1344,6 +1358,7 @@ select {
 .rack-specs dd {
   margin: 0;
   font-size: 0.84rem;
+  overflow-wrap: anywhere;
 }
 
 .rack-links,
@@ -1436,5 +1451,20 @@ select {
   .rack-trace-head {
     flex-direction: column;
     gap: 4px;
+  }
+
+  .rack-path-nodes {
+    display: grid;
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+
+  .rack-path-item {
+    flex: none;
+    width: 100%;
+  }
+
+  .rack-path-arrow {
+    display: none;
   }
 }
