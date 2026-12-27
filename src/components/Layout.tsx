@@ -29,7 +29,7 @@ export function Layout() {
           <NavLink
             to="/"
             className="brand"
-            aria-label={`${profile.name} ${profile.handle} home`}
+            aria-label={`${profile.name} home`}
             onClick={() => setOpen(false)}
           >
             <span className="brand-mark">{profile.handle}</span>
@@ -63,7 +63,7 @@ export function Layout() {
       <footer className="site-footer">
         <div className="shell footer-row">
           <span>
-            {profile.name} · {profile.handle} · Silicon to Tokens
+            {profile.name} · Silicon to Tokens
           </span>
           <span>
             <a href={profile.github}>GitHub</a>
