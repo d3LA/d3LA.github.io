@@ -2,7 +2,7 @@
 
 Permanent portfolio for **dela** (`d3LA`), deployed to [https://d3la.github.io/](https://d3la.github.io/) via GitHub Pages.
 
-Vite + React + TypeScript. Hash routing keeps `/#/projects`, `/#/learn`, and `/#/notes` refresh-safe on GitHub Pages.
+Vite + React + TypeScript. Hash routing keeps `/#/projects`, `/#/learn`, `/#/stack` and `/#/notes` refresh-safe on GitHub Pages. Light Mode and Warm Lab Dark follow the OS by default, with an Auto / Light / Dark control in the navbar.
 
 ## Local development
 

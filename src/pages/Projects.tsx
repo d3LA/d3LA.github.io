@@ -50,7 +50,7 @@ export function Projects() {
       <p className="kicker">Public builds</p>
       <h1>Projects</h1>
       <p className="lede">
-        Personal open-source tools, interactive visualizers, and public
+        Personal open-source tools, interactive visualizers and public
         engineering notes.
       </p>
 

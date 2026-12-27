@@ -26,7 +26,7 @@ export const projects: Project[] = [
       {
         name: 'Module 02 · Power & Thermal Throttling',
         detail:
-          'gpu-triage throttle CSV parser with HEALTHY / SW_POWER_CAP / THERMAL_SLOWDOWN / HW_POWER_BRAKE classification, 48 passing pytest tests, and air-cooled H100/H200 vs liquid-cooled GB200/GB300 triage steps.',
+          'gpu-triage throttle CSV parser with HEALTHY / SW_POWER_CAP / THERMAL_SLOWDOWN / HW_POWER_BRAKE classification, 48 passing pytest tests and air-cooled H100/H200 vs liquid-cooled GB200/GB300 triage steps.',
       },
     ],
   },
@@ -35,7 +35,7 @@ export const projects: Project[] = [
     title: 'Interactive Learn visualizers',
     href: '#/learn',
     summary:
-      'Public educational maps of NVLink versus PCIe topology, plus thermal slowdown, rack power caps, and PWR_BRK#.',
+      'Public educational maps of NVLink versus PCIe topology, plus thermal slowdown, rack power caps and PWR_BRK#.',
     tags: ['Learn', 'Topology', 'Throttle diagnostics'],
   },
   {

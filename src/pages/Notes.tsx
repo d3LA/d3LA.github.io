@@ -1,11 +1,5 @@
-import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import {
-  LayerBadges,
-  StackEmptyState,
-  StackLayerFilter,
-} from '../components/StackLayerFilter'
-import { layerCounts, matchesLayer, type StackFilter } from '../data/layers'
+import { LayerBadges } from '../components/StackLayerFilter'
 import { notes } from '../data/notes'
 import { NoteVisual } from '../modules/notes/NoteVisual'
 
@@ -33,10 +27,6 @@ function NoteProse({ text }: { text: string }) {
 }
 
 export function NotesIndex() {
-  const [filter, setFilter] = useState<StackFilter>('All')
-  const counts = useMemo(() => layerCounts(notes), [])
-  const visible = notes.filter((note) => matchesLayer(note.layers, filter))
-
   return (
     <>
       <p className="kicker">Build in public</p>
@@ -44,25 +34,20 @@ export function NotesIndex() {
       <p className="lede">
         Short technical write-ups from GPU node triage and throttle diagnostics.
       </p>
-      <StackLayerFilter value={filter} counts={counts} onChange={setFilter} />
       <div className="section" style={{ display: 'grid', gap: 12 }}>
-        {visible.length === 0 ? (
-          <StackEmptyState />
-        ) : (
-          visible.map((note) => (
-            <Link
-              key={note.slug}
-              to={`/notes/${note.slug}`}
-              className="card note-link"
-              style={{ textDecoration: 'none', color: 'inherit' }}
-            >
-              <p className="module-tag">{note.day}</p>
-              <LayerBadges layers={note.layers} />
-              <h2>{note.title}</h2>
-              <p className="muted">{note.summary}</p>
-            </Link>
-          ))
-        )}
+        {notes.map((note) => (
+          <Link
+            key={note.slug}
+            to={`/notes/${note.slug}`}
+            className="card note-link"
+            style={{ textDecoration: 'none', color: 'inherit' }}
+          >
+            <p className="module-tag">{note.day}</p>
+            <LayerBadges layers={note.layers} />
+            <h2>{note.title}</h2>
+            <p className="muted">{note.summary}</p>
+          </Link>
+        ))}
       </div>
     </>
   )

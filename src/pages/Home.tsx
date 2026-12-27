@@ -75,7 +75,7 @@ export function Home() {
             <p className="module-tag">Data center technical operations</p>
             <h3>Senior technician, AI accelerator infrastructure</h3>
             <p className="muted">
-              Hands-on with NVIDIA H100/H200, GB200 NVL72, and AWS Trainium.
+              Hands-on with NVIDIA H100/H200, GB200 NVL72 and AWS Trainium.
               Preparing for GB300 and VR200 / Vera Rubin.
             </p>
           </article>
@@ -97,7 +97,7 @@ export function Home() {
               power and thermal throttling.
             </li>
             <li>
-              Hands-on with NVIDIA H100/H200, GB200 NVL72, and AWS Trainium
+              Hands-on with NVIDIA H100/H200, GB200 NVL72 and AWS Trainium
               platforms.
             </li>
           </ul>
