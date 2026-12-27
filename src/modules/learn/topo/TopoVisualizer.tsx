@@ -94,7 +94,7 @@ export function TopoVisualizer() {
       <h2>8-GPU H100/H200 intra-node communication</h2>
       <p className="muted">
         Hover any GPU or NIC to preview the path from the source GPU. Click a
-        GPU to trace GPU-to-GPU, or click a NIC to trace GPU-to-NIC. Change the
+        GPU to trace GPU-to-GPU or click a NIC to trace GPU-to-NIC. Change the
         source in the selector. Live{' '}
         <span className="mono">nvidia-smi topo -m</span> map.
       </p>
@@ -153,7 +153,7 @@ export function TopoVisualizer() {
         </label>
       </div>
 
-      <p className="viz-hint">Swipe sideways to see NUMA 1, NIC4–NIC7, and GPU4–GPU7.</p>
+      <p className="viz-hint">Swipe sideways to see NUMA 1, NIC4–NIC7 and GPU4–GPU7.</p>
       <div className="viz-stage" style={{ marginTop: 12 }}>
         <div className="viz-wrap">
           <svg

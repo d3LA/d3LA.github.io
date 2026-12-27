@@ -742,10 +742,90 @@ th {
   line-height: 1.4;
 }
 
+.stack-filter {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0 4px;
+}
+
+.stack-filter-label {
+  margin: 0;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  color: var(--faint);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 0.7rem;
+}
+
+.stack-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stack-filter-pills button {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--bg-inset);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 0.82rem;
+}
+
+.stack-filter-pills button.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-inset));
+  color: var(--text);
+}
+
+.stack-filter-pills button.is-empty {
+  opacity: 0.46;
+}
+
+.layer-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.layer-badge {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  background: var(--chip);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.7rem;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+.stack-empty {
+  margin-top: 8px;
+}
+
+.learn-nav .layer-badges {
+  margin: 6px 0;
+}
+
 .note-callouts {
   display: grid;
   gap: 12px;
   margin: 16px 0 8px;
+}
+
+.note-callouts.pair {
+  grid-template-columns: 1fr 1fr;
+}
+
+.note-callout.thermal {
+  border-color: color-mix(in srgb, var(--amber) 55%, var(--line));
+}
+
+.note-callout.rma {
+  border-color: color-mix(in srgb, var(--red) 55%, var(--line));
 }
 
 .note-callout {
@@ -868,7 +948,8 @@ select {
   .grid-4,
   .callout,
   .controls-grid,
-  .calc-readout {
+  .calc-readout,
+  .note-callouts.pair {
     grid-template-columns: 1fr;
   }
 }

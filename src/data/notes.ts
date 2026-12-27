@@ -1,6 +1,9 @@
+import type { StackLayer } from './layers'
+
 export type NoteCallout = {
   title: string
   body: string
+  tone?: 'thermal' | 'rma'
 }
 
 export type NoteSection = {
@@ -9,6 +12,7 @@ export type NoteSection = {
   bullets?: string[]
   steps?: string[]
   code?: string
+  calloutTitle?: string
   callout?: NoteCallout[]
   visual?: string | string[]
 }
@@ -18,6 +22,7 @@ export type Note = {
   day: string
   title: string
   summary: string
+  layers: StackLayer[]
   sections: NoteSection[]
   footnote?: string
 }
@@ -55,6 +60,7 @@ export const notes: Note[] = [
     title: 'Reading nvidia-smi topo -m Like a Data Center Engineer',
     summary:
       'How to read NV18, PIX, NODE and SYS on an 8-GPU H100/H200 host and why GPU i to NIC i has to stay PIX for GPUDirect RDMA.',
+    layers: ['Node & Hardware', 'Fabric & Networking'],
     footnote:
       '¹ UPI (Ultra Path Interconnect) and xGMI (External Global Memory Interconnect) are high-speed, point-to-point chip interconnects developed by Intel and AMD, respectively, to link processors together in multi-socket servers.',
     sections: [
@@ -114,36 +120,70 @@ export const notes: Note[] = [
     slug: 'thermal-slowdown-vs-power-cap-vs-pwr-brk',
     day: 'Day 2',
     title:
-      'Thermal Slowdown vs Rack Power Cap vs PWR_BRK#: The 3-Second Giveaway on a Bridge Call',
+      'Thermal Slowdown vs. Rack Power Cap vs. PWR_BRK#: Reading a Straggler Event From Silicon to Tokens',
     summary:
-      'Three clamps, three signatures. Temperature, power, clock, and the throttle mask tell you which one hit before anyone RMAs a healthy GPU.',
+      'How a physical floor fault turns into a distributed training straggler and how nvidia-smi telemetry separates cooling clamps, software power caps and hardware power brakes before anyone RMAs a healthy GPU.',
+    layers: ['Silicon & Package', 'Node & Hardware'],
+    footnote:
+      '¹ Acronyms: CPLD (Complex Programmable Logic Device), OCP (Over-Current Protection), VRM (Voltage Regulator Module), PDB (Power Distribution Board), TIM (Thermal Interface Material) and CDU (Coolant Distribution Unit).',
     sections: [
       {
         paragraphs: [
-          'On a training job the useful question is not “did clocks drop?” It is “which clamp dropped them?” Thermal slowdown, a software rack power cap, and a hardware PWR_BRK# brake look similar in a dashboard tile and completely different in nvidia-smi.',
+          'In distributed training, training step time is the primary health metric ML engineers watch. One training step covers the forward pass, gradient computation in the backward pass, gradient synchronization across all GPUs via All-Reduce and the weight update.',
+          'Every rank has to reach the All-Reduce sync barrier before the next step starts. If all eight GPUs on an H100/H200 node run healthy at 1980 MHz, compute finishes in 70 ms and All-Reduce sync takes 15 ms for an 85 ms step. If one GPU throttles by ~30% to 1395 MHz, its compute stretches to 100 ms, leaving the other seven healthy GPUs sitting idle for 30 ms waiting at the barrier and pushing the whole step to 115 ms.',
+          'At cluster scale, one throttled GPU can stall 1,000+ healthy GPUs at that same sync barrier. A fan, thermal interface or PSU issue on the data center floor surfaces directly as a step-time regression at the training layer.',
         ],
+        visual: 'straggler-step-timeline',
       },
       {
-        heading: 'The 3-second read',
+        heading: 'Reading nvidia-smi During a Straggler Event',
+        paragraphs: [
+          'When an ML engineer pages operations about a slow rank, nvidia-smi separates the three clamps in a few seconds by comparing temperature, power draw against the active limit, SM clock and the throttle bitmask (clocks_throttle_reasons.active).',
+        ],
+        code: `State                  Temp     Power / Limit    SM Clock   Throttle Mask   Root Cause
+Healthy Baseline       62 °C    685 / 700 W      1980 MHz   0x000000000000  Normal P0 operation
+Snapshot A (14:28)     88 °C    488 / 700 W      1395 MHz   0x000000000060  THERMAL_SLOWDOWN (SW + HW)
+Snapshot B (14:48)     55 °C    498 / 500 W      1605 MHz   0x000000000004  SW_POWER_CAP (Rack / FPM)
+Hardware Brake         58 °C    210 / 700 W       615 MHz   0x000000000080  HW_POWER_BRAKE (PWR_BRK#)`,
         bullets: [
-          'THERMAL_SLOWDOWN (mask 0x60): GPU is hot, power falls well below the 700 W limit, SM clock drops. Example: 88 °C, 488/700 W, 1395 MHz. This is cooling or airflow. Do not RMA the GPU until the air-cooled or liquid-cooled checks fail.',
-          'SW_POWER_CAP (mask 0x04): silicon stays cool, power hugs a reduced limit, clocks trim together. Example: 55 °C, 498/500 W, 1605 MHz. Check Fleet Power Manager / Redfish PowerLimit, Slurm nvidia-smi -pl, and PSU/PDB shelf policy.',
-          'HW_POWER_BRAKE (mask 0x80): CPLD asserts PWR_BRK# in under 100 µs, bypassing Linux, and clocks slam down so surviving PSUs do not hit OCP. Check PSU redundancy, PDB rails, and BMC SEL for OCP or rail droop.',
+          'THERMAL_SLOWDOWN (0x60): Temperature hits the slowdown line (88 °C), SM clock drops (1395 MHz) and power falls well below the 700 W limit (488 W) because the silicon is backing off to protect itself from heat. This points to cooling or airflow rather than a bad GPU.',
+          'SW_POWER_CAP (0x04): Silicon stays cool (55 °C), power hugs a lowered limit (498 / 500 W) and clocks trim uniformly across all eight GPUs (1605 MHz). Check Fleet Power Manager, Redfish PowerLimit, Slurm nvidia-smi -pl or PSU/PDB shelf policy.',
+          'HW_POWER_BRAKE (0x80): The board CPLD¹ asserts the PWR_BRK# pin directly to the GPUs, bypassing Linux and slamming clocks down to protect the tray. Check PSU redundancy, PDB rails and the BMC System Event Log (SEL) for Over-Current Protection (OCP)¹ or rail droop.',
         ],
+        visual: 'hgx-tray-throttle-sim',
       },
       {
-        heading: 'Why the straggler tax matters',
+        heading: 'The Physics: Dynamic Power Scaling and the PWR_BRK# Timing Window',
         paragraphs: [
-          'A distributed step waits on the slowest rank. Thermal slowdown on one GPU leaves the other seven sitting in All-Reduce wait. A software power cap slows all eight together, so the step is longer but there is no single straggler. Hardware power brake is a node-survival event, not a job-tuning event.',
+          'Dynamic switching power in CMOS silicon follows P = C · V² · f, where C is switching capacitance, V is supply voltage and f is clock frequency. Because lower clock speeds also allow the voltage regulator (VRM)¹ to step down supply voltage (V ∝ f over the operating range), dynamic power scales roughly with the cube of frequency (P ∝ f³).',
+          'That cube-law relationship is why a Fleet Power Manager works so well during rack power events. Cutting GPU power by ~29% (700 W down to 500 W) only reduces SM clock by ~19% (1980 MHz down to 1605 MHz), and applying the cap evenly across all eight GPUs avoids creating a single straggler.',
+          'Hardware power brake (0x80) operates on a completely different timescale. If a PSU drops out on a loaded tray, the surviving PSUs have roughly a 15 ms hold-up window before their output voltage collapses or trips OCP. Linux telemetry polling and software power caps are too slow for that window, so the CPLD asserts PWR_BRK# in under 100 µs to cut GPU current draw before the tray powers off.',
         ],
-        code: `slowdown % = (baseline_clock - min_sm_clock) / baseline_clock * 100
-1980 MHz → 1395 MHz  ≈ 29.55% thermal straggler tax
-1980 MHz → 1605 MHz  ≈ 18.94% uniform power-cap tax`,
+        code: `slowdown % = (baseline_clock - min_sm_clock) / baseline_clock × 100
+1980 MHz → 1395 MHz  = 29.55% thermal straggler tax (1 GPU stalls 7 healthy GPUs)
+1980 MHz → 1605 MHz  = 18.94% uniform power-cap tax (all 8 GPUs stay balanced)`,
       },
       {
-        heading: 'Floor split',
+        heading: 'Floor Split and Worked Triage Case',
         paragraphs: [
-          'Air-cooled H100/H200: fans, intake, blanking panels, TIM and heatsink seating. Liquid-cooled GB200/GB300/VR200: inlet/outlet delta-T, cold-plate sensors, quick-disconnect seating, CDU flow, leak rope. A remap failure stays a GPU RMA on either floor.',
+          'Once nvidia-smi isolates the clamp, physical inspection depends on the cooling architecture:',
+        ],
+        bullets: [
+          'Air-cooled H100/H200 trays: Verify fan tachometers, front intake airflow, rack blanking panels, thermal interface material (TIM)¹ and heatsink seating for 0x60. Trace the PSU, PDB¹ and VRM power path for 0x80.',
+          'Liquid-cooled GB200/GB300/VR200 trays: Check inlet/outlet delta-T, cold-plate temperature sensors, quick-disconnect seating, Coolant Distribution Unit (CDU)¹ flow and leak rope status for thermal clamps. Check supply voltage from the PDB to the Bianca compute boards for power faults.',
+        ],
+        calloutTitle: 'Worked Case: Same Node, Two Different Drains',
+        callout: [
+          {
+            title: 'GPU 3 · DRAIN_THERMAL',
+            tone: 'thermal',
+            body: '86 °C · 492 / 700 W · SW and HW Thermal Slowdown active. Temperature hit the slowdown line while power fell well below 700 W. Keep the node drained until airflow, fans, TIM and heatsink seating are verified before considering an RMA.',
+          },
+          {
+            title: 'GPU 5 · DRAIN_RMA',
+            tone: 'rma',
+            body: '61 °C · 658 / 700 W · 3 volatile / 12 aggregate uncorrectable ECC errors and Remapping Failure Occurred: Yes. Thermals and power looked healthy, while HBM spare rows were already exhausted. A row remapping failure requires a GPU replacement on both air-cooled and liquid-cooled floors.',
+          },
         ],
       },
     ],

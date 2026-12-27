@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import type { StackLayer } from '../../data/layers'
 import { ThrottleSimulator } from './throttle/ThrottleSimulator'
 import { TopoModule } from './topo/TopoModule'
 
@@ -7,6 +8,7 @@ export type LearnModule = {
   slug: string
   title: string
   blurb: string
+  layers: StackLayer[]
   View: ComponentType
 }
 
@@ -15,8 +17,9 @@ export const learnModules: LearnModule[] = [
   {
     id: '01',
     slug: 'topo',
-    title: 'Module 01 · Intra-node topology',
-    blurb: 'nvidia-smi topo -m visualizer for NV18, PIX, NODE, and SYS.',
+    title: 'Module 01 · Node topology',
+    blurb: 'nvidia-smi topo -m visualizer for NV18, PIX, NODE and SYS.',
+    layers: ['Node & Hardware', 'Fabric & Networking'],
     View: TopoModule,
   },
   {
@@ -24,6 +27,7 @@ export const learnModules: LearnModule[] = [
     slug: 'throttle',
     title: 'Module 02 · Power & thermal tray',
     blurb: 'HGX tray simulator, straggler timeline, cube-law calculator.',
+    layers: ['Silicon & Package', 'Node & Hardware'],
     View: ThrottleSimulator,
   },
 ]
