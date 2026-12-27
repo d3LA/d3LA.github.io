@@ -8,12 +8,7 @@ export function Home() {
         <div className="hero-panel">
           <div>
             <p className="kicker">AI Infrastructure Engineering</p>
-            <h1>
-              {profile.name}{' '}
-              <span className="mono muted" style={{ fontSize: '0.42em' }}>
-                {profile.handle}
-              </span>
-            </h1>
+            <h1>{profile.name}</h1>
             <p className="lede">{profile.headline}</p>
             <div className="hero-meta" style={{ marginTop: 16 }}>
               {profile.focusAreas.map((area) => (
@@ -70,7 +65,7 @@ export function Home() {
         <div className="grid-2">
           <article className="card">
             <p className="module-tag">Intel · 3+ years</p>
-            <h3>Reliability & quality engineering</h3>
+            <h3>Factory Quality & Reliability Systems Engineering</h3>
             <p className="muted">
               Package assembly and test, plus technical escalations for Xeon
               server processors.
