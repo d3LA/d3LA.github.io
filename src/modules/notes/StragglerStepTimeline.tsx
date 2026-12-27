@@ -148,7 +148,7 @@ export function StragglerStepTimeline() {
               x={(xAt(0) + xAt(track.computeEnd)) / 2}
               y={track.y + 23}
               textAnchor="middle"
-              fill="#ffffff"
+              fill="var(--on-accent)"
               fontSize="11"
               fontFamily={MONO}
             >
@@ -159,7 +159,7 @@ export function StragglerStepTimeline() {
                 x={(xAt(70) + xAt(100)) / 2}
                 y={track.y + 23}
                 textAnchor="middle"
-                fill="#ffffff"
+                fill="var(--on-accent)"
                 fontSize="10"
                 fontFamily={MONO}
               >
@@ -170,7 +170,7 @@ export function StragglerStepTimeline() {
               x={(xAt(syncStart) + xAt(syncEnd)) / 2}
               y={track.y + 23}
               textAnchor="middle"
-              fill="#ffffff"
+              fill="var(--on-accent-2)"
               fontSize="11"
               fontFamily={MONO}
             >

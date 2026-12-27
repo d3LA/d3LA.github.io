@@ -1,14 +1,19 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { profile } from '../data/profile'
+import { useTheme } from '../hooks/useTheme'
+import { ThemeControl } from './ThemeControl'
 
 const links = [
-  { to: '/', label: 'About' },
-  { to: '/projects', label: 'Projects' },
-  { to: '/learn', label: 'Learn' },
-  { to: '/notes', label: 'Notes' },
+  { to: '/', label: 'About', shortLabel: 'About' },
+  { to: '/projects', label: 'Projects', shortLabel: 'Projects' },
+  { to: '/learn', label: 'Learn', shortLabel: 'Learn' },
+  { to: '/stack', label: 'Silicon → Tokens', shortLabel: 'Stack' },
+  { to: '/notes', label: 'Notes', shortLabel: 'Notes' },
 ]
 
 export function Layout() {
+  const { preference, setPreference } = useTheme()
+
   return (
     <>
       <a
@@ -23,13 +28,16 @@ export function Layout() {
       </a>
       <header className="site-header">
         <div className="shell nav-row">
-          <NavLink
-            to="/"
-            className="brand"
-            aria-label={`${profile.name} home`}
-          >
-            <span className="brand-mark">{profile.handle}</span>
-          </NavLink>
+          <div className="nav-brand-row">
+            <NavLink
+              to="/"
+              className="brand"
+              aria-label={`${profile.name} home`}
+            >
+              <span className="brand-mark">{profile.handle}</span>
+            </NavLink>
+            <ThemeControl value={preference} onChange={setPreference} />
+          </div>
           <nav className="nav-tabs" aria-label="Primary">
             {links.map((link) => (
               <NavLink
@@ -38,7 +46,8 @@ export function Layout() {
                 end={link.to === '/'}
                 className={({ isActive }) => (isActive ? 'active' : undefined)}
               >
-                {link.label}
+                <span className="nav-label-full">{link.label}</span>
+                <span className="nav-label-short">{link.shortLabel}</span>
               </NavLink>
             ))}
           </nav>

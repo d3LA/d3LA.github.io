@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-theme-pref="auto">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#eef2f4" />
     <meta
       name="description"
-      content="dela — AI Infra @ AWS. AI hardware and data center operations, silicon to tokens."
+      content="dela · AI Infra @ AWS. AI hardware and data center operations, silicon to tokens."
     />
     <title>dela · AI Infrastructure Engineering</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -17,11 +18,26 @@
     />
     <script>
       (function () {
-        document.documentElement.setAttribute('data-theme', 'light')
+        var pref = 'auto'
         try {
-          localStorage.removeItem('dela-theme')
+          var stored = localStorage.getItem('dela-theme')
+          if (stored === 'auto' || stored === 'light' || stored === 'dark') {
+            pref = stored
+          }
         } catch (e) {
           /* private mode */
+        }
+        var dark =
+          pref === 'dark' ||
+          (pref !== 'light' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches)
+        var theme = dark ? 'dark' : 'light'
+        document.documentElement.setAttribute('data-theme', theme)
+        document.documentElement.setAttribute('data-theme-pref', pref)
+        document.documentElement.style.colorScheme = theme
+        var themeColor = document.querySelector('meta[name="theme-color"]')
+        if (themeColor) {
+          themeColor.setAttribute('content', dark ? '#131311' : '#eef2f4')
         }
       })()
     </script>
