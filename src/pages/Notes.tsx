@@ -29,7 +29,7 @@ function NoteProse({ text }: { text: string }) {
 export function NotesIndex() {
   return (
     <>
-      <p className="kicker">Build in public</p>
+      <p className="kicker">Building in public</p>
       <h1>Notes</h1>
       <p className="lede">
         Short technical write-ups from GPU node triage and throttle diagnostics.
