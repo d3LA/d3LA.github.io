@@ -10,6 +10,7 @@ export function FieldScenarios() {
 
   const scenario = fieldScenarios[index]
   const picked = picks[scenario.id]
+  const Figure = scenario.figure
   const answered = fieldScenarios.filter((item) => picks[item.id])
   const firstTime = answered.filter((item) => picks[item.id].first === item.right)
 
@@ -112,9 +113,10 @@ export function FieldScenarios() {
               {scenario.after ? <pre className="learn-log">{scenario.after}</pre> : null}
               <h4>The right call</h4>
               <p>{scenario.call}</p>
+              {Figure ? <Figure /> : null}
               {scenario.steps ? (
                 <>
-                  <h4>After the drain</h4>
+                  <h4>{scenario.stepsTitle ?? 'After the drain'}</h4>
                   <ol className="list">
                     {scenario.steps.map((step) => (
                       <li key={step}>{step}</li>

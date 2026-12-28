@@ -1,4 +1,6 @@
+import type { ComponentType } from 'react'
 import { NODE_READINGS, type EvidenceLabel } from '../../../data/faults'
+import { BurnInRange, NvlinkPaths } from './NvlinkFigures'
 
 export type Choice = { text: string; reply: string }
 
@@ -15,8 +17,12 @@ export type FieldScenario = {
   /** Index of the right choice. */
   right: number
   call: string
+  /** A table or drawing shown under the right call. */
+  figure?: ComponentType
   /** What the tech does on the floor, least disruptive first. */
   steps?: string[]
+  /** Heading for the steps. The default is "After the drain". */
+  stepsTitle?: string
   after?: string
   proof: Proof[]
 }
@@ -38,6 +44,17 @@ const NVLINK_CHECK = 'https://docs.nvidia.com/health-validation/reference/checks
 const DELL_GUIDES =
   'https://www.dell.com/support/product-details/en-us/product/poweredge-xe9680/resources/3dguides'
 const XID_CATALOG = 'https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html'
+const DCGM_LIMITS =
+  'https://github.com/NVIDIA/DCGM/blob/master/common/ErrorThresholds/error_thresholds.yaml.in'
+const DCGM_DIAG =
+  'https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/dcgm-diagnostics.html'
+const TEST_ESCAPES =
+  'https://semiengineering.com/understanding-test-quality-in-semiconductor-devices-an-overview'
+const LENOVO_REMOVE = 'https://pubs.lenovo.com/gb300-nvl72/remove_cable_cartridge'
+const LENOVO_INSTALL = 'https://pubs.lenovo.com/gb300-nvl72/install_cable_cartridge'
+const PARTITION_GUIDE =
+  'https://docs.nvidia.com/multi-node-nvlink-systems/partition-guide-v1-2.pdf'
+const FLAPPING_LINK = 'https://github.com/marin-community/marin/issues/8934'
 const KIT_FIX = 'https://github.com/d3LA/gpu-node-triage-kit/pull/10'
 
 const CX7 = 'Ethernet controller: Mellanox Technologies MT2910 Family [ConnectX-7]'
@@ -349,6 +366,129 @@ $ lspci | grep -c 'ConnectX-7'
       },
       { label: 'derived', text: '1 of 18 links = 5.6%.' },
       { label: 'inferred', text: 'Comparing GPUs to find the bad side. It was not tested on a real server.' },
+    ],
+  },
+  {
+    id: 'link-back',
+    title: 'The link comes back after a reset',
+    setup:
+      'An NVLink on an H100 went inactive. You drained the server, saved the evidence and reset the GPU. Now nvidia-smi nvlink -s shows all 18 links active.',
+    question: 'What do you do with the server?',
+    choices: [
+      {
+        text: 'Return it to the pool. The link works again',
+        reply: 'A marginal part can pass today and drop again under load. An active link only shows that the reset worked.',
+      },
+      {
+        text: 'Replace the GPU now',
+        reply: 'No reading points to the GPU yet. The fault could be in the NVSwitch or the connection, so you could swap a good part.',
+      },
+      {
+        text: 'Run a burn-in with real loads, then compare the error counters',
+        reply: 'The load brings out a marginal part and the counters show what a quick look misses.',
+      },
+    ],
+    right: 2,
+    call: 'Let the new errors decide. If the link passes and drops again later, the part is a test escape: it is bad and the test missed it. Replace it.',
+    figure: BurnInRange,
+    stepsTitle: 'The burn-in',
+    steps: [
+      'Save the error counters from nvidia-smi nvlink -e before the test.',
+      'Run dcgmi diag -r 4 with the NVBandwidth test turned on and the NCCL tests installed. Without them, the run can pass with little load on the links.',
+      'Loop an NCCL all-reduce test to copy the traffic of a training run.',
+      'Read the counters again and use the table.',
+    ],
+    proof: [
+      {
+        label: 'documented',
+        text: 'Any replay or recovery error fails the health check. So do 100 or more CRC errors per second.',
+        url: DCGM_LIMITS,
+        source: 'NVIDIA DCGM limits',
+      },
+      {
+        label: 'documented',
+        text: 'The NVBandwidth test is off by default and the NCCL tests need a separate install.',
+        url: DCGM_DIAG,
+        source: 'NVIDIA DCGM Diagnostics',
+      },
+      {
+        label: 'documented',
+        text: 'A bad part that passes its test is a test escape.',
+        url: TEST_ESCAPES,
+        source: 'Semiconductor Engineering',
+      },
+      {
+        label: 'inferred',
+        text: 'When to replace the part is our own rule. We found no public standard for how long to loop the all-reduce test.',
+      },
+    ],
+  },
+  {
+    id: 'cartridge',
+    title: 'The cable cartridge is the suspect',
+    setup:
+      'One NVLink on a GB300 NVL72 rack is active, but it gains a few errors a day. You ruled out the compute tray and the switch tray at its two ends. That leaves the cable cartridge at the back of the rack.',
+    question: 'When do you swap the cartridge?',
+    choices: [
+      {
+        text: 'Now. A failing part gets replaced right away',
+        reply: 'That fits an H100 server. Here every tray comes out and the rack loses power, so you stop 72 GPUs with no notice for a link that is still active.',
+      },
+      {
+        text: 'At the next maintenance window',
+        reply: 'Jobs can finish first, and you have time to get the part and the people ready.',
+      },
+      {
+        text: 'When the link goes inactive',
+        reply: 'The errors already show a problem. If the link drops during a run, you no longer choose when the rack stops.',
+      },
+    ],
+    right: 1,
+    call: 'Drain the compute tray on that link now and plan the cartridge swap. Go sooner if the link drops or the errors climb. The part on the path decides how fast you act.',
+    figure: NvlinkPaths,
+    stepsTitle: 'Until the swap is done',
+    steps: [
+      'Drain the compute tray. The NVIDIA health check fails its GPU on the first new error, and you give up 4 of 72 GPUs while you wait.',
+      'Keep testing that link and reading its counters, so you know if the swap has to happen sooner.',
+      'At the window, drain the rack, delete the NVLink partitions and disconnect all power.',
+      'Inspect every connector on the new cartridge. Do not install it if one is damaged, missing or dirty.',
+      'Create the partitions again. Run a burn-in and compare the counters before the rack returns to the pool.',
+    ],
+    proof: [
+      {
+        label: 'documented',
+        text: 'Every compute tray and switch tray comes out and all power is disconnected before the cartridge.',
+        url: LENOVO_REMOVE,
+        source: 'Lenovo GB300 NVL72 guide',
+      },
+      {
+        label: 'documented',
+        text: 'Inspect every connector on the new cartridge.',
+        url: LENOVO_INSTALL,
+        source: 'Lenovo GB300 NVL72 guide',
+      },
+      {
+        label: 'documented',
+        text: 'Delete all partitions before switch tray or cartridge work and create them again after. This guide is for the GB200 rack.',
+        url: PARTITION_GUIDE,
+        source: 'NVIDIA partition guide',
+      },
+      {
+        label: 'documented',
+        text: 'One new NVLink error fails the health check on this generation.',
+        url: DCGM_LIMITS,
+        source: 'NVIDIA DCGM limits',
+      },
+      {
+        label: 'documented',
+        text: 'One team reported a GB200 link with 505 recovery events that stayed in use during a training run.',
+        url: FLAPPING_LINK,
+        source: 'Public issue report',
+      },
+      {
+        label: 'inferred',
+        text: 'The H100 path has no cartridge. Draining the tray while you wait is our own rule. We found no public steps to prove that a cartridge is the bad part.',
+      },
     ],
   },
 ]
