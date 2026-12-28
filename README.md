@@ -12,7 +12,7 @@ npm run dev
 ```
 
 ```bash
-npm run typecheck && npm run lint && npm run build
+npm run check:faults && npm run typecheck && npm run lint && npm run build
 ```
 
 ## Fault numbers

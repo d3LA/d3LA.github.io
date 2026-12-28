@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --pretty false",
     "lint": "oxlint",
+    "check:faults": "node scripts/check-fault-numbers.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
