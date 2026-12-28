@@ -5,7 +5,7 @@ AI infrastructure portfolio. Vite, React and TypeScript with hash routing, deplo
 ## Commands
 - Install: `npm ci`
 - Develop: `npm run dev`
-- Check before every PR: `npm run check:faults && npm run typecheck && npm run lint && npm run build`
+- Check before every PR: `npm run check:faults && npm run lint && npm run verify`. The steps are in `.claude/skills/verify/SKILL.md`
 
 ## Structure
 - `src/data/`: profile, notes and stack content
@@ -32,5 +32,5 @@ AI infrastructure portfolio. Vite, React and TypeScript with hash routing, deplo
 - Show the command with its output, in the exact format that tool prints.
 
 ## Pull requests
-- Check Light and Warm Lab Dark at 360, 768 and 1280 px.
+- `npm run verify` checks Light and Warm Lab Dark at 360, 768 and 1280 px. Look at changed pages yourself too.
 - Never merge. The maintainer merges.
