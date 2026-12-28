@@ -1,6 +1,6 @@
 {
-  "kit_commit": "a2b90d7b47cea1bbb05e51d3b2518a723f6bbdad",
-  "kit_url": "https://github.com/d3LA/gpu-node-triage-kit/tree/a2b90d7b47cea1bbb05e51d3b2518a723f6bbdad/faults",
+  "kit_commit": "49d1b005bc37a92fc5f3fa2f1098b00b8783a653",
+  "kit_url": "https://github.com/d3LA/gpu-node-triage-kit/tree/49d1b005bc37a92fc5f3fa2f1098b00b8783a653/faults",
   "platform": {
     "id": "hgx_h100_sxm5",
     "title": "8-GPU HGX H100 SXM5 compute node",
