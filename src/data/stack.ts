@@ -1,3 +1,5 @@
+import { TOPO_MATRIX } from './notes'
+
 export type StackLayerId = 'L0' | 'L1' | 'L2' | 'L3' | 'L4'
 
 export type LayerStatus = 'NOMINAL' | 'FAULT ORIGIN' | 'IMPACTED' | 'SPRINT NEXT'
@@ -22,7 +24,64 @@ export type LayerSpec = {
 
 export type ProofCommand = {
   command: string
+  output: string
   lookFor: string
+}
+
+function csvRow(
+  index: number,
+  temp: number,
+  power: string,
+  limit: string,
+  clock: number,
+  mask: string,
+): string {
+  return `${index}, ${temp}, ${power} W, ${limit} W, ${clock} MHz, ${mask}`
+}
+
+function smiCsv(rows: string[]): string {
+  return [
+    'index, temperature.gpu, power.draw [W], power.limit [W], clocks.sm [MHz], clocks_throttle_reasons.active',
+    ...rows,
+  ].join('\n')
+}
+
+function nvlinkStatus(): string {
+  const lines: string[] = []
+  for (let gpu = 0; gpu < 8; gpu += 1) {
+    lines.push(`GPU ${gpu}: NVIDIA H100 80GB HBM3 (UUID: GPU-8f3a1c2e-4b90-11ef-9c3d-0${gpu}a1b2c3d4e5)`)
+    for (let link = 0; link < 18; link += 1) {
+      lines.push(`\t Link ${link}: 26.562 GB/s`)
+    }
+  }
+  return lines.join('\n')
+}
+
+function allReduceLog(scale: number): string {
+  const sizes = [
+    [8388608, 2097152, 104.4, 80.35, 140.62],
+    [16777216, 4194304, 164.73, 101.85, 178.23],
+    [33554432, 8388608, 273.62, 122.59, 214.53],
+    [67108864, 16777216, 485.4, 138.27, 241.97],
+    [134217728, 33554432, 915.13, 146.66, 256.66],
+    [268435456, 67108864, 1788.91, 150.05, 262.59],
+    [536870912, 134217728, 2354.67, 228.0, 399.0],
+    [1073741824, 268435456, 3929.18, 273.27, 478.22],
+    [2147483648, 536870912, 7803.41, 275.2, 481.6],
+  ] as const
+  const rows = sizes.map(([size, count, time, algbw, busbw]) => {
+    const scaledTime = time * scale
+    const scaledAlg = algbw / scale
+    const scaledBus = busbw / scale
+    return `${String(size).padStart(12)} ${String(count).padStart(12)}   float     sum ${scaledTime.toFixed(2).padStart(8)} ${scaledAlg.toFixed(2).padStart(7)} ${scaledBus.toFixed(2).padStart(7)}      0`
+  })
+  return [
+    '# nThread 1 nGpus 8 minBytes 8388608 maxBytes 2147483648',
+    '#       size         count    type    redop    time   algbw   busbw  #wrong',
+    '#        (B)    (elements)                     (us)  (GB/s)  (GB/s)',
+    ...rows,
+    `# Avg bus bandwidth    : ${(481.6 / scale).toFixed(2)}`,
+  ].join('\n')
 }
 
 export type NvlinkExplainer = {
@@ -52,32 +111,55 @@ export type TraceScenario = {
   proof: Record<StackLayerId, ProofCommand>
 }
 
+const HEALTHY_SMI = smiCsv(
+  Array.from({ length: 8 }, (_, index) =>
+    csvRow(index, 62, '685.40', '700.00', 1980, '0x0000000000000000'),
+  ),
+)
+
 const L0_PROOF: ProofCommand = {
   command: 'nvidia-smi nvlink -s',
+  output: nvlinkStatus(),
   lookFor:
-    'Confirm all 18 NVLink 4.0 lanes are active at 50 GB/s bidirectional per link.',
+    'Confirm all 18 NVLink 4.0 lanes are active at 26.562 GB/s signaling per link.',
 }
 
 const L1_SMI_PROOF: ProofCommand = {
   command:
     'nvidia-smi --query-gpu=index,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv',
+  output: HEALTHY_SMI,
   lookFor:
     'Compare temperature, power against the active limit, SM clock and the throttle mask on every GPU.',
 }
 
+const TOPO_STDOUT = TOPO_MATRIX.replace(/^\$ nvidia-smi topo -m\n/, '')
+
+const SYS_FAULT_TOPO = TOPO_STDOUT.replace(
+  'GPU3    NV18   NV18   NV18      X   NV18   NV18   NV18   NV18   NODE   NODE   NODE    PIX    SYS    SYS    SYS    SYS',
+  'GPU3    NV18   NV18   NV18      X   NV18   NV18   NV18   NV18   NODE   NODE   NODE    SYS    SYS    SYS    SYS    SYS',
+)
+
 const L2_PROOF: ProofCommand = {
   command: 'nvidia-smi topo -m',
+  output: TOPO_STDOUT,
   lookFor: 'Verify all-to-all NV18 and 1:1 PIX for GPU i ↔ NIC i.',
 }
 
 const L3_PROOF: ProofCommand = {
   command: 'all_reduce_perf -b 8M -e 2G -f 2 -g 8',
+  output: allReduceLog(1),
   lookFor:
     'Measure collective sync bandwidth and look for a single-rank straggler.',
 }
 
 const L4_PROOF: ProofCommand = {
-  command: 'job logs / Prometheus: step-time p50/p99 and tokens/sec per rack kW',
+  command: "grep -E 'step_ms|tokens_per_sec' /var/log/train/job-1842.metrics | tail -n 4",
+  output: [
+    '2026-12-27T14:10:00Z step=1204 step_ms=85 tokens_per_sec=18420 rack_kw=8.6',
+    '2026-12-27T14:10:01Z step=1205 step_ms=85 tokens_per_sec=18410 rack_kw=8.6',
+    '2026-12-27T14:10:02Z step=1206 step_ms=86 tokens_per_sec=18390 rack_kw=8.6',
+    '2026-12-27T14:10:03Z step=1207 step_ms=85 tokens_per_sec=18425 rack_kw=8.6',
+  ].join('\n'),
   lookFor:
     'Track step-time p50/p99 and tokens/sec per rack kW across the job window.',
 }
@@ -311,6 +393,13 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
       },
       L1: {
         ...L1_SMI_PROOF,
+        output: smiCsv(
+          Array.from({ length: 8 }, (_, index) =>
+            index === 3
+              ? csvRow(3, 88, '488.15', '700.00', 1395, '0x0000000000000060')
+              : csvRow(index, 62, '685.40', '700.00', 1980, '0x0000000000000000'),
+          ),
+        ),
         lookFor:
           'Look for GPU 3 at 88 °C, 488 / 700 W, 1395 MHz and mask 0x60.',
       },
@@ -321,11 +410,18 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
       },
       L3: {
         ...L3_PROOF,
+        output: allReduceLog(1.35),
         lookFor:
           'Look for one slow rank stretching the collective while the other seven wait at the barrier.',
       },
       L4: {
         ...L4_PROOF,
+        output: [
+          '2026-12-27T14:28:00Z step=1884 step_ms=115 tokens_per_sec=13640 rack_kw=8.1',
+          '2026-12-27T14:28:01Z step=1885 step_ms=115 tokens_per_sec=13610 rack_kw=8.1',
+          '2026-12-27T14:28:02Z step=1886 step_ms=116 tokens_per_sec=13580 rack_kw=8.1',
+          '2026-12-27T14:28:03Z step=1887 step_ms=115 tokens_per_sec=13620 rack_kw=8.1',
+        ].join('\n'),
         lookFor:
           'Look for step time moving from 85 ms to 115 ms and tokens/sec falling on the same job.',
       },
@@ -365,17 +461,29 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
       },
       L1: {
         ...L1_SMI_PROOF,
+        output: smiCsv(
+          Array.from({ length: 8 }, (_, index) =>
+            csvRow(index, 55, '498.20', '500.00', 1605, '0x0000000000000004'),
+          ),
+        ),
         lookFor:
           'Look for 55 °C, 498 / 500 W, 1605 MHz and mask 0x04 on all eight GPUs.',
       },
       L2: L2_PROOF,
       L3: {
         ...L3_PROOF,
+        output: allReduceLog(1.19),
         lookFor:
           'Look for all 8 ranks slowing together, with no single-rank straggler in the collective.',
       },
       L4: {
         ...L4_PROOF,
+        output: [
+          '2026-12-27T14:48:00Z step=2102 step_ms=101 tokens_per_sec=15480 rack_kw=6.2',
+          '2026-12-27T14:48:01Z step=2103 step_ms=101 tokens_per_sec=15470 rack_kw=6.2',
+          '2026-12-27T14:48:02Z step=2104 step_ms=102 tokens_per_sec=15440 rack_kw=6.2',
+          '2026-12-27T14:48:03Z step=2105 step_ms=101 tokens_per_sec=15490 rack_kw=6.2',
+        ].join('\n'),
         lookFor:
           'Look for a uniform 101 ms step and tokens/sec per rack kW under the 500 W cap.',
       },
@@ -416,16 +524,24 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
       },
       L2: {
         ...L2_PROOF,
+        output: SYS_FAULT_TOPO,
         lookFor:
           'Look for GPU 3 ↔ NIC 3 = SYS. GPU 0 ↔ NIC 4 = SYS remains the normal NUMA reading.',
       },
       L3: {
         ...L3_PROOF,
+        output: allReduceLog(1.27),
         lookFor:
           'Look for stretched collective time on the rank whose GPU ↔ NIC rail left PIX.',
       },
       L4: {
         ...L4_PROOF,
+        output: [
+          '2026-12-27T15:02:00Z step=2410 step_ms=108 tokens_per_sec=14510 rack_kw=8.6',
+          '2026-12-27T15:02:01Z step=2411 step_ms=108 tokens_per_sec=14490 rack_kw=8.6',
+          '2026-12-27T15:02:02Z step=2412 step_ms=109 tokens_per_sec=14460 rack_kw=8.6',
+          '2026-12-27T15:02:03Z step=2413 step_ms=108 tokens_per_sec=14500 rack_kw=8.6',
+        ].join('\n'),
         lookFor:
           'Look for a 108 ms step and a +27% sync regression with healthy GPU clocks.',
       },
@@ -465,6 +581,11 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
       },
       L1: {
         command: 'ipmitool sel list | grep -iE "pwr|ocp|psu|volt"',
+        output: [
+          '  41 | 12/27/2026 | 02:52:14 PM | Power Supply PSU2 | Presence detected | Deasserted',
+          '  42 | 12/27/2026 | 02:52:14 PM | Power Unit | Power off/down | Asserted',
+          '  43 | 12/27/2026 | 02:52:14 PM | Voltage PDB_12V | Lower Critical going low | Asserted',
+        ].join('\n'),
         lookFor: 'Check the BMC SEL for PSU dropout, OCP or rail droop.',
       },
       L2: {
@@ -479,6 +600,12 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
       },
       L4: {
         ...L4_PROOF,
+        output: [
+          '2026-12-27T14:52:14Z step=2550 step_ms=0 tokens_per_sec=0 rack_kw=2.4',
+          '2026-12-27T14:52:15Z step=2550 step_ms=0 tokens_per_sec=0 rack_kw=2.4',
+          '2026-12-27T14:52:16Z step=2550 step_ms=0 tokens_per_sec=0 rack_kw=2.3',
+          '2026-12-27T14:52:17Z step=2550 step_ms=0 tokens_per_sec=0 rack_kw=2.3',
+        ].join('\n'),
         lookFor:
           'Look for a tokens stall during the brake, then confirm step time returns after recovery.',
       },

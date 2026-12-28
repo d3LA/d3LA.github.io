@@ -2,7 +2,30 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion'
 import { DrainTriage } from './DrainTriage'
 import { FloorTriageTable, PowerCalculator } from './PowerCalculator'
-import { scenarios, type ScenarioId } from './scenarios'
+import { scenarios, type Scenario, type ScenarioId } from './scenarios'
+
+function fullMask(mask: string): string {
+  return `0x${Number.parseInt(mask, 16).toString(16).padStart(16, '0')}`
+}
+
+function gpuMask(state: Scenario['gpus'][number]['state']): string {
+  if (state === 'slow') return fullMask('0x60')
+  if (state === 'cap') return fullMask('0x04')
+  if (state === 'brake') return fullMask('0x80')
+  return fullMask('0x0')
+}
+
+function scenarioLog(scenario: Scenario): string {
+  const rows = scenario.gpus.map(
+    (gpu, index) =>
+      `${index}, ${gpu.temp}, ${gpu.power.toFixed(2)} W, ${gpu.limit.toFixed(2)} W, ${gpu.clock} MHz, ${gpuMask(gpu.state)}`,
+  )
+  return [
+    '$ nvidia-smi --query-gpu=index,temperature.gpu,power.draw,power.limit,clocks.current.sm,clocks_throttle_reasons.active --format=csv',
+    'index, temperature.gpu, power.draw [W], power.limit [W], clocks.current.sm [MHz], clocks_throttle_reasons.active',
+    ...rows,
+  ].join('\n')
+}
 
 function gpuFill(state: string): string {
   switch (state) {
@@ -90,46 +113,69 @@ export function ThrottleSimulator() {
         ))}
       </div>
 
-      <p className="viz-hint">Swipe sideways to see the full HGX tray, including the power shelf.</p>
+      <p className="viz-hint">Swipe sideways to see the full HGX tray from the cold aisle to the hot aisle.</p>
       <div className="viz-wrap">
         <svg
-          viewBox="0 0 980 470"
+          viewBox="0 0 980 612"
           role="img"
           aria-label="HGX H100 compute tray simulator"
           style={{ width: '100%', height: 'auto', display: 'block' }}
         >
-          <rect x="16" y="16" width="948" height="438" rx="18" fill="var(--svg-panel)" stroke="var(--line)" />
-          <text x="32" y="42" fill="var(--muted)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
-            FRONT INTAKE
+          <rect x="16" y="16" width="948" height="580" rx="18" fill="var(--svg-panel)" stroke="var(--line)" />
+          <text x="32" y="40" fill="var(--muted)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
+            FRONT OF CHASSIS · COLD AISLE
+          </text>
+          <rect
+            x="32"
+            y="50"
+            width="916"
+            height="92"
+            rx="10"
+            fill="var(--bg-inset)"
+            stroke={scenario.fans.every(Boolean) ? 'var(--accent)' : 'var(--amber)'}
+          />
+          <text x="48" y="70" fill="var(--text)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
+            FRONT INTAKE FANS
           </text>
           {scenario.fans.map((ok, index) => {
-            const x = 78 + index * 78
+            const x = 92 + index * 148
             return (
               <g key={`fan-${index}`}>
-                <circle cx={x} cy="84" r="24" fill="var(--bg-inset)" stroke={ok ? 'var(--accent)' : 'var(--red)'} />
-                <g transform={`translate(${x} 84)`}>
+                <circle cx={x} cy="96" r="18" fill="var(--svg-chip)" stroke={ok ? 'var(--accent)' : 'var(--red)'} />
+                <g transform={`translate(${x} 96)`}>
                   <g className={ok ? fanClass : 'fan-rotor'}>
-                    <path d="M0 -15 L5 0 L0 15 L-5 0 Z" fill={ok ? 'var(--accent)' : 'var(--red)'} />
-                    <path d="M-15 0 L0 5 L15 0 L0 -5 Z" fill={ok ? 'var(--accent)' : 'var(--red)'} />
+                    <path d="M0 -11 L4 0 L0 11 L-4 0 Z" fill={ok ? 'var(--accent)' : 'var(--red)'} />
+                    <path d="M-11 0 L0 4 L11 0 L0 -4 Z" fill={ok ? 'var(--accent)' : 'var(--red)'} />
                   </g>
                 </g>
-                <text x={x} y="122" textAnchor="middle" fill={ok ? 'var(--muted)' : 'var(--red)'} fontSize="10" fontFamily="IBM Plex Mono, monospace">
+                <text x={x} y="128" textAnchor="middle" fill={ok ? 'var(--muted)' : 'var(--red)'} fontSize="10" fontFamily="IBM Plex Mono, monospace">
                   FAN {index + 1}
                   {ok ? '' : ' STALL'}
                 </text>
+                <path
+                  d={`M ${x} 146 L ${x} 160`}
+                  fill="none"
+                  stroke={ok ? 'var(--accent)' : 'var(--red)'}
+                  strokeWidth="1.6"
+                />
+                <path
+                  d={`M ${x - 5} 154 L ${x} 162 L ${x + 5} 154`}
+                  fill="none"
+                  stroke={ok ? 'var(--accent)' : 'var(--red)'}
+                  strokeWidth="1.6"
+                />
               </g>
             )
           })}
 
-          <rect x="40" y="140" width="620" height="184" rx="12" fill="var(--bg-inset)" stroke="var(--line-strong)" />
-          <text x="52" y="160" fill="var(--muted)" fontSize="11" fontFamily="IBM Plex Mono, monospace">
-            HGX SXM5 BASEBOARD
+          <text x="32" y="180" fill="var(--muted)" fontSize="11" fontFamily="IBM Plex Mono, monospace">
+            HGX SXM5 BASEBOARD · GPU 0–7 · mask {scenario.mask}
           </text>
           {scenario.gpus.map((gpu, index) => {
             const col = index % 4
             const row = Math.floor(index / 4)
-            const x = 58 + col * 148
-            const y = 172 + row * 72
+            const x = 32 + col * 232
+            const y = 190 + row * 86
             const compute = scenario.computeMs[index]
             const progress = Math.max(0, Math.min(1, compute > 0 ? head / compute : 0))
             const waiting = head > compute && head < maxCompute
@@ -139,26 +185,26 @@ export function ThrottleSimulator() {
                 <rect
                   x={x}
                   y={y}
-                  width="136"
-                  height="64"
+                  width="220"
+                  height="76"
                   rx="8"
                   fill={waiting ? gpuFill('wait') : gpuFill(gpu.state)}
                   stroke={waiting ? 'var(--red)' : 'var(--line-strong)'}
                 />
-                <text x={x + 8} y={y + 16} fill="var(--text)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
+                <text x={x + 10} y={y + 18} fill="var(--text)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
                   GPU {index}
                 </text>
-                <text x={x + 8} y={y + 30} fill="var(--muted)" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+                <text x={x + 10} y={y + 34} fill="var(--muted)" fontSize="10" fontFamily="IBM Plex Mono, monospace">
                   {gpu.temp}°C · {gpu.power}/{gpu.limit}W
                 </text>
-                <text x={x + 8} y={y + 42} fill="var(--muted)" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+                <text x={x + 10} y={y + 48} fill="var(--muted)" fontSize="10" fontFamily="IBM Plex Mono, monospace">
                   {gpu.clock} MHz
                 </text>
-                <rect x={x + 8} y={y + 48} width="120" height="6" rx="3" fill="var(--chip)" />
+                <rect x={x + 10} y={y + 56} width="200" height="6" rx="3" fill="var(--chip)" />
                 <rect
-                  x={x + 8}
-                  y={y + 48}
-                  width={Math.max(0, 120 * (syncing ? 1 : progress))}
+                  x={x + 10}
+                  y={y + 56}
+                  width={Math.max(0, 200 * (syncing ? 1 : progress))}
                   height="6"
                   rx="3"
                   fill={waiting ? 'var(--red)' : syncing ? 'var(--accent-2)' : 'var(--accent)'}
@@ -167,32 +213,52 @@ export function ThrottleSimulator() {
             )
           })}
 
-          <rect x="676" y="140" width="268" height="184" rx="12" fill="var(--bg-inset)" stroke="var(--line-strong)" />
-          <text x="690" y="160" fill="var(--muted)" fontSize="11" fontFamily="IBM Plex Mono, monospace">
-            POWER / MGMT
+          <text x="32" y="378" fill="var(--muted)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
+            REAR OF CHASSIS · HOT AISLE
           </text>
-          <text x="690" y="184" fill="var(--text)" fontSize="12">
-            PDB → 54V / 12V → VRM
+          <rect x="32" y="388" width="220" height="70" rx="10" fill="var(--svg-chip)" stroke={scenario.pwrBrk ? 'var(--red)' : 'var(--line-strong)'} />
+          <text x="142" y="416" textAnchor="middle" fill="var(--text)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
+            PDB
           </text>
-          <rect x="690" y="194" width="236" height="8" rx="4" fill="var(--chip)" />
+          <text x="142" y="436" textAnchor="middle" fill="var(--muted)" fontSize="11" fontFamily="IBM Plex Mono, monospace">
+            54V / 12V rails
+          </text>
+
+          <rect x="264" y="388" width="220" height="70" rx="10" fill="var(--svg-chip)" stroke="var(--line-strong)" />
+          <text x="374" y="416" textAnchor="middle" fill="var(--text)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
+            VRM
+          </text>
+          <text x="374" y="436" textAnchor="middle" fill="var(--muted)" fontSize="11" fontFamily="IBM Plex Mono, monospace">
+            GPU supply voltage
+          </text>
+          <rect x="280" y="444" width="188" height="6" rx="3" fill="var(--chip)" />
           <rect
-            x="690"
-            y="194"
-            width={scenario.pwrBrk ? 70 : scenario.fleetCap ? 168 : 226}
-            height="8"
-            rx="4"
+            x="280"
+            y="444"
+            width={scenario.pwrBrk ? 56 : scenario.fleetCap ? 134 : 180}
+            height="6"
+            rx="3"
             fill={scenario.pwrBrk ? 'var(--red)' : scenario.fleetCap ? 'var(--accent-2)' : 'var(--accent)'}
           />
-          <text x="690" y="222" fill={scenario.fleetCap ? 'var(--accent-2)' : 'var(--muted)'} fontSize="12">
+
+          <rect
+            x="496"
+            y="388"
+            width="452"
+            height="70"
+            rx="10"
+            fill="var(--svg-chip)"
+            stroke={scenario.pwrBrk ? 'var(--red)' : scenario.fleetCap ? 'var(--accent-2)' : 'var(--line-strong)'}
+          />
+          <text x="512" y="412" fill="var(--text)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
+            CPLD / BMC
+          </text>
+          <text x="512" y="430" fill={scenario.fleetCap ? 'var(--accent-2)' : 'var(--muted)'} fontSize="11">
             Fleet Power Manager {scenario.fleetCap ? '· 500 W cap' : '· idle'}
           </text>
-          <text x="690" y="244" fill={scenario.pwrBrk ? 'var(--red)' : 'var(--muted)'} fontSize="12">
-            BMC / CPLD {scenario.pwrBrk ? '· PWR_BRK# LOW' : '· PWR_BRK# idle'}
-          </text>
-          <text x="690" y="270" fill="var(--nv)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
-            4x NVSwitch · mask {scenario.mask}
-          </text>
-          <text x="690" y="294" fill={atBarrier ? 'var(--amber)' : 'var(--muted)'} fontSize="12">
+          <text x="512" y="446" fill={scenario.pwrBrk ? 'var(--red)' : 'var(--muted)'} fontSize="11">
+            {scenario.pwrBrk ? 'PWR_BRK# LOW' : 'PWR_BRK# idle'}
+            {' · '}
             {atBarrier
               ? 'All-Reduce barrier closed'
               : maxCompute > Math.min(...scenario.computeMs)
@@ -200,24 +266,24 @@ export function ThrottleSimulator() {
                 : 'ranks in compute'}
           </text>
 
-          <text x="32" y="344" fill="var(--muted)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
+          <text x="32" y="478" fill="var(--muted)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
             REAR N+1 PSU SHELF
           </text>
           {[1, 2, 3, 4, 5, 6].map((psu) => {
             const tripped = scenario.psuTrip === psu
-            const x = 40 + (psu - 1) * 150
+            const x = 32 + (psu - 1) * 154
             return (
               <g key={`psu-${psu}`}>
                 <rect
                   x={x}
-                  y="358"
-                  width="136"
+                  y="490"
+                  width="144"
                   height="52"
                   rx="8"
                   fill={tripped ? 'color-mix(in srgb, var(--red) 28%, var(--bg-inset))' : 'var(--bg-inset)'}
                   stroke={tripped ? 'var(--red)' : 'var(--line-strong)'}
                 />
-                <text x={x + 68} y="389" textAnchor="middle" fill={tripped ? 'var(--red)' : 'var(--text)'} fontSize="13" fontFamily="IBM Plex Mono, monospace">
+                <text x={x + 72} y="521" textAnchor="middle" fill={tripped ? 'var(--red)' : 'var(--text)'} fontSize="13" fontFamily="IBM Plex Mono, monospace">
                   PSU {psu}
                   {tripped ? ' TRIP' : ''}
                 </text>
@@ -226,6 +292,8 @@ export function ThrottleSimulator() {
           })}
         </svg>
       </div>
+
+      <pre className="learn-log">{scenarioLog(scenario)}</pre>
 
       <article className="card" style={{ marginTop: 12 }}>
         <p className="module-tag">{scenario.label}</p>

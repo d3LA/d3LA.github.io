@@ -123,7 +123,7 @@ export function Stack() {
 
           <section className="rack-proof" aria-label="What command proves it?">
             <p className="rack-kicker">What command proves it?</p>
-            <pre className="rack-command mono">{proof.command}</pre>
+            <pre className="rack-command mono">{`$ ${proof.command}\n${proof.output}`}</pre>
             <p>{proof.lookFor}</p>
           </section>
 
