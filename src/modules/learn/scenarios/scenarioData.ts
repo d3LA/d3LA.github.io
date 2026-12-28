@@ -35,6 +35,8 @@ const FM_GUIDE =
   'https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/index.html'
 const DCGM_ERRORS = 'https://github.com/NVIDIA/DCGM/blob/master/dcgmlib/src/dcgm_errors.c'
 const NVLINK_CHECK = 'https://docs.nvidia.com/health-validation/reference/checks/nvlink'
+const DELL_GUIDES =
+  'https://www.dell.com/support/product-details/en-us/product/poweredge-xe9680/resources/3dguides'
 const XID_CATALOG = 'https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html'
 const KIT_FIX = 'https://github.com/d3LA/gpu-node-triage-kit/pull/10'
 
@@ -322,7 +324,8 @@ $ lspci | grep -c 'ConnectX-7'
       'Run nvidia-bug-report.sh and save the kernel log. Save the error counters from nvidia-smi nvlink -e.',
       'Find the other end of the link with nvidia-smi nvlink -R. Links down on one GPU point to that GPU or its connection. Links down on several GPUs to the same NVSwitch point to that NVSwitch.',
       'Find the first error in the log. Xid 74 comes from the GPU and can be caused by the far end. SXid 20012 comes from the NVSwitch and can mean a bad mechanical connection.',
-      'Reset the GPU, then restart the server if the link is still down. If it stays down or drops again, request a replacement and attach the evidence.',
+      'Reset the GPU, then restart the server if the link is still down. Test the link under load and read the counters again.',
+      'If the link drops again or errors come back, request a replacement for the failed part and attach the evidence. On a Dell XE9680 that is one GPU or the GPU baseboard, which holds the NVSwitches.',
     ],
     proof: [
       {
@@ -337,6 +340,12 @@ $ lspci | grep -c 'ConnectX-7'
         text: 'What SXid 20012 means.',
         url: FM_GUIDE,
         source: 'NVIDIA Fabric Manager guide',
+      },
+      {
+        label: 'documented',
+        text: 'A GPU and the GPU baseboard have separate swap guides.',
+        url: DELL_GUIDES,
+        source: 'Dell XE9680 guides',
       },
       { label: 'derived', text: '1 of 18 links = 5.6%.' },
       { label: 'inferred', text: 'Comparing GPUs to find the bad side. It was not tested on a real server.' },
