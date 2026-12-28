@@ -5,7 +5,7 @@ AI infrastructure portfolio. Vite, React and TypeScript with hash routing, deplo
 ## Commands
 - Install: `npm ci`
 - Develop: `npm run dev`
-- Check before every PR: `npm run typecheck && npm run lint && npm run build`
+- Check before every PR: `npm run check:faults && npm run typecheck && npm run lint && npm run build`
 
 ## Structure
 - `src/data/`: profile, notes and stack content
