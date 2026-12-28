@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { fieldScenarios } from './scenarioData'
+import { fieldScenarios, scenarioGroups } from './scenarioData'
 
 type Picks = { first: number; latest: number }
 
@@ -9,6 +9,7 @@ export function FieldScenarios() {
   const heading = useRef<HTMLHeadingElement>(null)
 
   const scenario = fieldScenarios[index]
+  const group = scenarioGroups.find((item) => item.id === scenario.group) ?? scenarioGroups[0]
   const picked = picks[scenario.id]
   const Figure = scenario.figure
   const answered = fieldScenarios.filter((item) => picks[item.id])
@@ -42,21 +43,43 @@ export function FieldScenarios() {
         reseat or swap parts.
       </p>
 
-      <nav className="scenario-row" aria-label="Scenarios">
-        {fieldScenarios.map((item, position) => {
-          const result = picks[item.id]
-          const state = !result ? '' : result.first === item.right ? 'right first time' : 'answered'
+      <p className="scenario-label">Pick a group</p>
+      <nav className="scenario-row" aria-label="Groups">
+        {scenarioGroups.map((item) => {
+          const done = item.scenarios.filter(({ id }) => picks[id]).length
           return (
             <button
               key={item.id}
               type="button"
-              className={`scenario-step${position === index ? ' active' : ''}`}
-              aria-current={position === index ? 'step' : undefined}
-              aria-label={`Scenario ${position + 1}: ${item.title}${state ? `, ${state}` : ''}`}
-              onClick={() => open(position)}
+              className={`scenario-group${item === group ? ' active' : ''}`}
+              aria-current={item === group ? 'true' : undefined}
+              aria-label={`${item.title}, ${done} of ${item.scenarios.length} answered`}
+              onClick={() => setIndex(fieldScenarios.indexOf(item.scenarios[0]))}
             >
-              {position + 1}
-              {result ? <span aria-hidden="true">{result.first === item.right ? ' ✓' : ' ·'}</span> : null}
+              {item.title}
+              <span className="muted">
+                {done}/{item.scenarios.length}
+              </span>
+            </button>
+          )
+        })}
+      </nav>
+      <p className="scenario-label">Pick a scenario</p>
+      <nav className="scenario-row" aria-label={`Scenarios in ${group.title}`}>
+        {group.scenarios.map((item) => {
+          const result = picks[item.id]
+          const right = result?.first === item.right
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={`scenario-step${item === scenario ? ' active' : ''}`}
+              aria-current={item === scenario ? 'step' : undefined}
+              aria-label={result ? `${item.title}, ${right ? 'right first time' : 'answered'}` : undefined}
+              onClick={() => open(fieldScenarios.indexOf(item))}
+            >
+              {item.title}
+              {result ? <span aria-hidden="true">{right ? ' ✓' : ' ·'}</span> : null}
             </button>
           )
         })}
@@ -69,7 +92,7 @@ export function FieldScenarios() {
 
       <article className="card field-scenario">
         <p className="module-tag">
-          Scenario {index + 1} of {fieldScenarios.length}
+          {group.title}, {group.scenarios.indexOf(scenario) + 1} of {group.scenarios.length}
         </p>
         <h3 ref={heading} tabIndex={-1}>
           {scenario.title}

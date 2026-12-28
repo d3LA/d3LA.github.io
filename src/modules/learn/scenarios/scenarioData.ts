@@ -14,8 +14,18 @@ export type Choice = { text: string; reply: string }
 
 export type Proof = { label: EvidenceLabel; text: string; url?: string; source?: string }
 
+/** Named after what the tech sees first, so a name never gives away an answer. */
+const GROUPS = [
+  { id: 'slow-gpus', title: 'Slow GPUs' },
+  { id: 'pcie-links', title: 'PCIe links' },
+  { id: 'device-detection', title: 'Device detection and mismatch' },
+  { id: 'nvlink-and-network', title: 'NVLink and network links' },
+  { id: 'server-maintenance', title: 'Server maintenance' },
+] as const
+
 export type FieldScenario = {
   id: string
+  group: (typeof GROUPS)[number]['id']
   title: string
   setup: string
   /** Commands with their output, in the format each tool prints. */
@@ -95,9 +105,10 @@ function gpu3ToNic3(topology: string): string {
 const NICS_LISTED = `$ nvidia-smi topo -m | grep -cE '^NIC[0-9]'
 7`
 
-export const fieldScenarios: FieldScenario[] = [
+const SCENARIOS: FieldScenario[] = [
   {
     id: 'clock-cut',
+    group: 'slow-gpus',
     title: 'A clock cut with no named cause',
     setup:
       'One GPU slows down during a training run. You take one reading. The value means HW Slowdown and no other flag names a cause.',
@@ -127,6 +138,7 @@ export const fieldScenarios: FieldScenario[] = [
   },
   {
     id: 'slow-no-flag',
+    group: 'slow-gpus',
     title: 'A slow GPU with no flag',
     setup: `GPU 3 holds back a training run. A healthy GPU in this server runs at ${FULL_CLOCK} MHz. You read the clock, the load and the slowdown flags.`,
     shown: `$ nvidia-smi -i 3 --query-gpu=index,clocks.sm,utilization.gpu,clocks_throttle_reasons.active --format=csv,noheader
@@ -181,6 +193,7 @@ export const fieldScenarios: FieldScenario[] = [
   },
   {
     id: 'one-failed-psu',
+    group: 'slow-gpus',
     title: 'Power brake and one failed PSU',
     setup:
       'All 8 GPUs in a Dell XE9680 slow down at the same moment. The server keeps one power supply (PSU) as a spare. You find one failed PSU.',
@@ -214,6 +227,7 @@ ${brakeOutput}`,
   },
   {
     id: 'plan-says-drain',
+    group: 'server-maintenance',
     title: 'The plan says drain',
     setup: 'The plan for node07 has two lines: drain it, then reseat GPU 3. A training job is still running on it.',
     shown: `$ squeue -h -w node07 -o '%i %T'
@@ -264,6 +278,7 @@ node07 draining`,
   },
   {
     id: 'pix-but-slow',
+    group: 'pcie-links',
     title: 'PIX, but training is slow',
     setup:
       'Training across compute nodes is slow. GPU 3 and its NIC still read PIX in nvidia-smi topo -m, so you check the PCIe link of that NIC.',
@@ -307,6 +322,7 @@ node07 draining`,
   },
   {
     id: 'card-downgraded',
+    group: 'pcie-links',
     title: 'The card says downgraded',
     setup:
       'A ConnectX-7 NIC at 9a:00.0 came up with half its lanes. You read the card first, then the port above it at 99:01.0.',
@@ -377,6 +393,7 @@ $ sudo lspci -s 99:01.0 -vv | grep -E 'LnkCap:|LnkSta:'
   },
   {
     id: 'label-changed',
+    group: 'pcie-links',
     title: 'The label changed',
     setup: `GPU 3 and NIC 3 read PIX last month. Now the same pair reads ${RAIL_LINK} and training is slower. Column 13 of that row is NIC 3.`,
     shown: `$ awk '/^GPU3/ {print $1, $13}' topo_last_month.txt
@@ -418,6 +435,7 @@ ${gpu3ToNic3(RAIL.topology)}`,
   },
   {
     id: 'missing-nic',
+    group: 'device-detection',
     title: 'Seven NICs for eight GPUs',
     setup: 'Every GPU looks healthy, but the server should have 8 NICs. The columns after the GPUs are NIC 0 to NIC 6.',
     shown: `${NICS_LISTED}
@@ -453,6 +471,7 @@ GPU4    NV18    NV18    NV18    NV18     X      NV18    NV18    NV18    SYS     
   },
   {
     id: 'topo-lspci',
+    group: 'device-detection',
     title: 'Two tools disagree',
     setup: 'The same server should have 8 ConnectX-7 NICs. One tool counts 7 and the other counts 8.',
     shown: `${NICS_LISTED}
@@ -487,6 +506,7 @@ $ lspci | grep -c 'ConnectX-7'
   },
   {
     id: 'moved-address',
+    group: 'device-detection',
     title: 'The slot map is out of date',
     setup:
       'A test log blames the NIC at 5e:00.0 on a Dell XE server. Your slot map was saved before the last BIOS update.',
@@ -522,6 +542,7 @@ ${cards(['4d:00.0', '5e:00.0', 'ca:00.0', 'da:00.0'])}`,
   },
   {
     id: 'same-count',
+    group: 'device-detection',
     title: 'Same number of cards as last month',
     setup: 'Training is slow. You compare the network cards with a copy saved last month.',
     shown: `$ grep -cE 'Ethernet|Infiniband' lspci_last_month.txt
@@ -560,6 +581,7 @@ $ lspci | grep -c 'ConnectX-7'
   },
   {
     id: 'nic-link-down',
+    group: 'nvlink-and-network',
     title: 'A NIC cable fails during training',
     setup:
       'A training run uses 8 GPUs and 8 NICs on every compute node, one NIC for each GPU. In the middle of the run, the cable on NIC 3 fails. GPU 3 is healthy.',
@@ -620,6 +642,7 @@ $ lspci | grep -c 'ConnectX-7'
   },
   {
     id: 'nvlink-down',
+    group: 'nvlink-and-network',
     title: 'One NVLink goes down',
     setup:
       'nvidia-smi nvlink -s shows 17 active NVLinks and one inactive NVLink on an H100. A second reading shows the same. Jobs are still running.',
@@ -673,6 +696,7 @@ $ lspci | grep -c 'ConnectX-7'
   },
   {
     id: 'link-back',
+    group: 'nvlink-and-network',
     title: 'The link comes back after a reset',
     setup:
       'An NVLink on an H100 went inactive. You drained the server, saved the evidence and reset the GPU. Now nvidia-smi nvlink -s shows all 18 links active.',
@@ -728,6 +752,7 @@ $ lspci | grep -c 'ConnectX-7'
   },
   {
     id: 'cartridge',
+    group: 'nvlink-and-network',
     title: 'The cable cartridge is the suspect',
     setup:
       'One NVLink on a GB300 NVL72 rack is active, but it gains a few errors a day. You ruled out the compute tray and the switch tray at its two ends. That leaves the cable cartridge at the back of the rack.',
@@ -795,3 +820,11 @@ $ lspci | grep -c 'ConnectX-7'
     ],
   },
 ]
+
+export const scenarioGroups = GROUPS.map((group) => ({
+  ...group,
+  scenarios: SCENARIOS.filter((scenario) => scenario.group === group.id),
+}))
+
+/** Every scenario, in the order of the groups. */
+export const fieldScenarios = scenarioGroups.flatMap((group) => group.scenarios)
