@@ -1509,6 +1509,18 @@ select {
     gap: 4px;
   }
 
+  .rack-spine {
+    display: grid;
+    overflow: visible;
+  }
+
+  .rack-spine button {
+    min-width: 0;
+    width: 100%;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
   .rack-path-nodes {
     display: grid;
     grid-template-columns: 1fr;
