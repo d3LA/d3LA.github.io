@@ -1,21 +1,83 @@
-import { Link } from 'react-router-dom'
+import type { MouseEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { projects, type Project } from '../data/projects'
+
+function projectPath(project: Project): string | undefined {
+  if (!project.href) return undefined
+  return project.href.startsWith('#/') ? project.href.slice(1) : undefined
+}
 
 function ProjectTitle({ project }: { project: Project }) {
   if (!project.href) {
     return project.title
   }
 
-  if (project.href.startsWith('#/')) {
-    return <Link to={project.href.slice(1)}>{project.title}</Link>
+  const internalPath = projectPath(project)
+  if (internalPath) {
+    return <Link to={internalPath}>{project.title}</Link>
   }
 
   return <a href={project.href}>{project.title}</a>
 }
 
+function hasTextSelection(): boolean {
+  return Boolean(window.getSelection()?.toString())
+}
+
+function openProject(project: Project, newTab: boolean) {
+  if (!project.href) return
+  const internalPath = projectPath(project)
+  const url = internalPath
+    ? `${window.location.pathname}${window.location.search}#${internalPath}`
+    : project.href
+
+  if (newTab) {
+    window.open(url, '_blank', 'noopener,noreferrer')
+    return
+  }
+
+  if (internalPath) {
+    return
+  }
+
+  window.location.assign(url)
+}
+
 function ProjectCard({ project }: { project: Project }) {
+  const navigate = useNavigate()
+  const clickable = Boolean(project.href)
+
+  function activate(event: MouseEvent<HTMLElement>, newTab: boolean) {
+    if (!project.href) return
+    if (hasTextSelection()) return
+    if (event.target instanceof Element && event.target.closest('a')) return
+
+    const internalPath = projectPath(project)
+    if (internalPath && !newTab) {
+      navigate(internalPath)
+      return
+    }
+
+    openProject(project, newTab)
+  }
+
+  function onCardClick(event: MouseEvent<HTMLElement>) {
+    if (event.defaultPrevented || event.button !== 0) return
+    activate(event, event.metaKey || event.ctrlKey || event.shiftKey)
+  }
+
+  function onCardAuxClick(event: MouseEvent<HTMLElement>) {
+    if (event.button !== 1) return
+    event.preventDefault()
+    activate(event, true)
+  }
+
   return (
-    <article className={`card${project.featured ? ' featured' : ''}`}>
+    <article
+      className={`card${project.featured ? ' featured' : ''}${clickable ? ' project-card' : ''}`}
+      onClick={clickable ? onCardClick : undefined}
+      onAuxClick={clickable ? onCardAuxClick : undefined}
+    >
       {project.featured ? (
         <p className="module-tag">Featured open-source toolkit</p>
       ) : null}
@@ -67,9 +129,6 @@ export function Projects() {
               <ProjectCard key={project.id} project={project} />
             ))}
         </div>
-        <p className="muted" style={{ margin: '4px 2px 0' }}>
-          More public builds in progress.
-        </p>
       </div>
     </>
   )

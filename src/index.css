@@ -516,8 +516,45 @@ h2 {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
 
+.project-card {
+  position: relative;
+  display: grid;
+  cursor: pointer;
+}
+
+.project-card h2 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.project-card > * {
+  z-index: 2;
+}
+
+.project-card:has(h2 a:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.project-card h2 a:focus-visible {
+  outline: none;
+}
+
 .project-grid .card h2 {
   font-size: 1.18rem;
+}
+
+.cert-card .cert-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 28px;
+}
+
+.cert-card .cert-list li + li {
+  margin-top: 0;
 }
 
 .module-tag {
@@ -885,31 +922,29 @@ th {
   background: color-mix(in srgb, var(--accent) 14%, var(--bg-inset));
 }
 
-.layer-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 8px;
+.layer-meta {
+  color: var(--muted);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.76rem;
+  font-weight: 400;
+  letter-spacing: 0.04em;
 }
 
-.layer-badge {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--line);
-  background: var(--chip);
+.module-tag .layer-meta {
   color: var(--muted);
-  border-radius: 999px;
-  padding: 2px 8px;
-  font-size: 0.7rem;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+.note-layer-meta {
+  margin: 0 0 10px;
 }
 
 .stack-empty {
   margin-top: 8px;
 }
 
-.learn-nav .layer-badges {
-  margin: 6px 0;
+.learn-nav .layer-meta {
+  display: block;
+  margin: 4px 0 6px;
 }
 
 .note-callouts {
@@ -1050,7 +1085,8 @@ select {
   .callout,
   .controls-grid,
   .calc-readout,
-  .note-callouts.pair {
+  .note-callouts.pair,
+  .cert-card .cert-list {
     grid-template-columns: 1fr;
   }
 }
