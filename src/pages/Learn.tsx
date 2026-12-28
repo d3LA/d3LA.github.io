@@ -15,7 +15,8 @@ export function Learn() {
         <h1>Learn</h1>
         <p className="lede">
           Interactive maps of NVLink versus PCIe topology, then thermal
-          slowdown, rack power caps and PWR_BRK#.
+          slowdown, rack power caps and PWR_BRK#. The field scenarios let you make
+          the call yourself.
         </p>
       </div>
       <div className="learn-nav">

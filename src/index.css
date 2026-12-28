@@ -572,7 +572,7 @@ h2 {
 
 .learn-nav {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin: 22px 0 20px;
 }
@@ -689,6 +689,70 @@ h2 {
 .gpu-card {
   text-align: left;
   width: 100%;
+}
+
+.scenario-row .scenario-step {
+  min-width: 48px;
+  min-height: 44px;
+  text-align: center;
+}
+
+.field-scenario h4 {
+  margin: 18px 0 8px;
+}
+
+.field-scenario .learn-log {
+  white-space: pre;
+  tab-size: 2;
+}
+
+.field-scenario h3:focus {
+  outline: none;
+}
+
+.scenario-choices {
+  display: grid;
+  gap: 8px;
+}
+
+.scenario-choice {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--bg-inset);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.scenario-choice.is-right {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-inset));
+}
+
+.scenario-choice.is-wrong {
+  border-color: var(--red);
+  background: color-mix(in srgb, var(--red) 12%, var(--bg-inset));
+}
+
+.field-scenario .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.scenario-answer {
+  margin-top: 16px;
+}
+
+.scenario-proof {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
 }
 
 .gpu-card.thermal {

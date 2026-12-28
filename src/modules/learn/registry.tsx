@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import type { StackLayer } from '../../data/layers'
+import { FieldScenarios } from './scenarios/FieldScenarios'
 import { ThrottleSimulator } from './throttle/ThrottleSimulator'
 import { TopoModule } from './topo/TopoModule'
 
@@ -29,5 +30,13 @@ export const learnModules: LearnModule[] = [
     blurb: 'HGX tray simulator, straggler timeline, cube-law calculator.',
     layers: ['Silicon & Package', 'Node & Hardware'],
     View: ThrottleSimulator,
+  },
+  {
+    id: 'scenarios',
+    slug: 'scenarios',
+    title: 'Field scenarios',
+    blurb: 'Read what the tools show, make the call and see why.',
+    layers: ['Node & Hardware', 'Fabric & Networking'],
+    View: FieldScenarios,
   },
 ]
