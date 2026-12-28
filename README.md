@@ -35,7 +35,7 @@ Append an entry to `src/data/notes.ts`. The `/notes` index and `/notes/:slug` pa
 
 ## Preview pictures
 
-`npm run previews` draws the picture that LinkedIn and X show for each page into `public/previews/`. It needs Chrome. The file name changes when the words in the picture change, so the build stops if a picture is missing or out of date. After a design change, run `npm run previews -- --all`.
+`npm run previews` draws the picture that LinkedIn and X show for each page into `public/previews/`. It needs Chrome. The file name changes when the words in the picture change, so the build stops if a picture is missing or out of date. After a design change, raise `PREVIEW_DESIGN` in `scripts/pages.mjs` and run it again. To give a new page a drawing, add it to `DRAWINGS` in `scripts/make-previews.mjs`.
 
 ## GitHub Pages
 

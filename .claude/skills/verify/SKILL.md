@@ -22,7 +22,7 @@ bash scripts/check-fault-library.sh ../gpu-node-triage-kit
 - anything runs off the page
 - a field scenario does not have exactly one right answer
 - a `documented` claim in a scenario has no source link
-- a footnote link leaves the page
+- a footnote link leaves the page, or Back loses the reader's place
 - an address or an old `/#/` link opens the wrong page
 - a page has no title, summary or picture for LinkedIn and X
 

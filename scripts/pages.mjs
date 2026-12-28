@@ -14,9 +14,19 @@ export const CHROME = [
   '/usr/bin/chromium',
 ].find((path) => path && existsSync(path))
 
+const options = { configFile: false, logLevel: 'error' }
+
+/** What the drawings show: the healthy `nvidia-smi topo -m` matrix and the five layers. */
+export async function loadDrawingData() {
+  const [{ module: faults }, { module: stack }] = await Promise.all([
+    runnerImport('./src/data/faults.ts', options),
+    runnerImport('./src/data/stack.ts', options),
+  ])
+  return { topology: faults.HEALTHY.topology, layers: stack.STACK_LAYERS }
+}
+
 /** The page list, the browser tab titles and the old-link rules, read from the site's own code. */
 export async function loadSite() {
-  const options = { configFile: false, logLevel: 'error' }
   const [{ module: data }, { module: old }, { module: learn }] = await Promise.all([
     runnerImport('./src/data/pages.ts', options),
     runnerImport('./src/oldLinks.ts', options),
@@ -35,9 +45,13 @@ export function previewText({ kicker, title, summary }) {
   return { kicker, title, summary: title.length > 40 ? '' : summary }
 }
 
-/** The name changes when the text in the picture changes, so an outdated picture cannot be used. */
+// Raise this after changing how the pictures look, then run `npm run previews`.
+// A new name also stops LinkedIn and X from showing the picture they saved before.
+const PREVIEW_DESIGN = 2
+
+/** The name changes when the picture changes, so an outdated picture cannot be used. */
 export function previewFile(page) {
   const name = page.path === '/' ? 'home' : page.path.slice(1).replaceAll('/', '-')
-  const text = JSON.stringify(previewText(page))
+  const text = JSON.stringify([PREVIEW_DESIGN, previewText(page)])
   return `previews/${name}.${createHash('sha256').update(text).digest('hex').slice(0, 8)}.png`
 }

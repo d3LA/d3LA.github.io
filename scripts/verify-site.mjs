@@ -232,6 +232,71 @@ async function checkMoves(browser, site, moves) {
   return problems
 }
 
+/** Runs inside the page. Clicks each footnote link, then goes back like a reader. */
+async function readFootnotes() {
+  const problems = []
+  let trips = 0
+  const pause = (time) => new Promise((done) => setTimeout(done, time))
+  const path = location.pathname.replace(/(.)\/$/, '$1')
+  const links = () => [...document.querySelectorAll('main a[href^="#"]')]
+  if (document.hidden) return { problems: ['the tab is hidden, so scrolling cannot be checked'], trips }
+  for (const how of ['directly', 'from the site']) {
+    if (how === 'from the site' && links().length) {
+      document.querySelector('header a[href="/notes"]').click()
+      await pause(60)
+      document.querySelector(`main a[href="${path}"]`).click()
+      await pause(60)
+    }
+    for (let index = 0; index < links().length; index += 1) {
+      const link = links()[index]
+      link.scrollIntoView({ block: 'center' })
+      await pause(60)
+      const reading = scrollY
+      link.click()
+      await pause(60)
+      history.back()
+      await pause(100)
+      if (Math.abs(scrollY - reading) > 2) {
+        problems.push(
+          `Back from footnote link ${index + 1}, page opened ${how}, ` +
+            `lands at ${Math.round(scrollY)} px. The reader was at ${Math.round(reading)} px`,
+        )
+      }
+      trips += 1
+    }
+  }
+  return { problems, trips }
+}
+
+/** One tab at a time, because Chrome sends no scroll events to a hidden tab. */
+async function checkReading(browser, site, pages) {
+  const problems = []
+  let trips = 0
+  for (const { path } of pages.filter((page) => page.path.startsWith('/notes/'))) {
+    const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' })
+    const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true })
+    const loaded = new Promise((done) => {
+      browser.listeners.set(sessionId, ({ method }) => method === 'Page.loadEventFired' && done())
+    })
+    await browser.send('Page.enable', {}, sessionId)
+    await browser.send('Page.navigate', { url: site + path }, sessionId)
+    await loaded
+    const { result, exceptionDetails } = await browser.send(
+      'Runtime.evaluate',
+      { expression: `document.fonts.ready.then(${readFootnotes})`, awaitPromise: true, returnByValue: true },
+      sessionId,
+    )
+    await browser.send('Target.closeTarget', { targetId })
+    if (exceptionDetails) problems.push(`${path}: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`)
+    else {
+      problems.push(...result.value.problems.map((problem) => `${path}: ${problem}`))
+      trips += result.value.trips
+    }
+  }
+  if (!trips) problems.push('no footnote links were found in the notes')
+  return { problems, trips }
+}
+
 async function visitAll(browser, site, width, theme) {
   const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' })
   const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true })
@@ -368,7 +433,8 @@ try {
     { from: `/#${missing}`, to: missing, title: tabTitle(undefined) },
   ]
   const problems = [...new Set(results.flatMap((result) => result.problems))]
-  problems.push(...checkPreviews(pages), ...(await checkMoves(browser, site, moves)))
+  const reading = await checkReading(browser, site, pages)
+  problems.push(...checkPreviews(pages), ...(await checkMoves(browser, site, moves)), ...reading.problems)
   browser.close()
   const sum = (name) => results.reduce((all, result) => all + result.total[name], 0)
   const { total, seen } = results[0]
@@ -380,7 +446,7 @@ try {
   console.log(`Pages: ${[...seen].join('  ')}`)
   console.log(
     `${failed ? 'FAIL' : 'PASS'}  ${total.pages} pages and ${total.scenarios} scenarios in ${results.length} views, ` +
-      `${sum('buttons')} button clicks, ${sum('answers')} answers, ${sum('jumps')} footnote links, ` +
+      `${sum('buttons')} button clicks, ${sum('answers')} answers, ${sum('jumps')} footnote links, ${reading.trips} trips back, ` +
       `${moves.length} addresses and ${pages.length} previews, ${Math.round((Date.now() - started) / 1000)} s`,
   )
 } catch (error) {

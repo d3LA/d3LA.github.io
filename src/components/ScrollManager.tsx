@@ -51,8 +51,12 @@ function isLearnPath(pathname: string) {
 export function ScrollManager() {
   const location = useLocation()
   const navigationType = useNavigationType()
+  // The first page opened and every footnote jump share the key "default",
+  // so the address is part of the name of each saved position.
+  const address = location.pathname + location.hash
+  const entry = `${location.key} ${address}`
   const positionsRef = useRef<Record<string, number>>(readStoredPositions())
-  const previousKeyRef = useRef(location.key)
+  const previousEntryRef = useRef(entry)
   const previousPathRef = useRef(location.pathname)
 
   useLayoutEffect(() => {
@@ -62,18 +66,19 @@ export function ScrollManager() {
   }, [])
 
   useLayoutEffect(() => {
-    const key = location.key
     const save = () => {
+      // The browser moves to a footnote before this page has updated.
+      if (window.location.pathname + window.location.hash !== address) return
       const y = window.scrollY
-      positionsRef.current[key] = y
-      writeStoredPosition(key, y)
+      positionsRef.current[entry] = y
+      writeStoredPosition(entry, y)
     }
 
     // Record the landing offset unless this history entry already has one.
     // POP restores that saved value next, so overwriting it here would lose it.
     if (
-      positionsRef.current[key] === undefined &&
-      readStoredPositions()[key] === undefined
+      positionsRef.current[entry] === undefined &&
+      readStoredPositions()[entry] === undefined
     ) {
       save()
     }
@@ -81,13 +86,13 @@ export function ScrollManager() {
     return () => {
       window.removeEventListener('scroll', save)
     }
-  }, [location.key])
+  }, [address, entry])
 
   useLayoutEffect(() => {
-    const previousKey = previousKeyRef.current
+    const previousEntry = previousEntryRef.current
     const previousPath = previousPathRef.current
     const learnModuleSwitch =
-      previousKey !== location.key &&
+      previousEntry !== entry &&
       isLearnPath(previousPath) &&
       isLearnPath(location.pathname)
 
@@ -99,17 +104,17 @@ export function ScrollManager() {
 
     if (footnote) {
       // The browser has already jumped, so the saved reading position stays.
-      previousKeyRef.current = location.key
-    } else if (previousKey !== location.key) {
+      previousEntryRef.current = entry
+    } else if (previousEntry !== entry) {
       // After the route swap the document may already be shorter, so the
       // browser can clamp scrollY. Keep the last in-page value in that case.
       const currentY = window.scrollY
-      const savedY = positionsRef.current[previousKey]
+      const savedY = positionsRef.current[previousEntry]
       if (savedY === undefined || currentY >= savedY) {
-        positionsRef.current[previousKey] = currentY
-        writeStoredPosition(previousKey, currentY)
+        positionsRef.current[previousEntry] = currentY
+        writeStoredPosition(previousEntry, currentY)
       }
-      previousKeyRef.current = location.key
+      previousEntryRef.current = entry
       previousPathRef.current = location.pathname
     }
 
@@ -120,22 +125,22 @@ export function ScrollManager() {
 
     if (navigationType === 'POP') {
       const saved =
-        positionsRef.current[location.key] ??
-        readStoredPositions()[location.key] ??
+        positionsRef.current[entry] ??
+        readStoredPositions()[entry] ??
         0
       return restoreScroll(saved)
     }
 
     if (learnModuleSwitch) {
       const preserved =
-        positionsRef.current[previousKey] ??
-        readStoredPositions()[previousKey] ??
+        positionsRef.current[previousEntry] ??
+        readStoredPositions()[previousEntry] ??
         window.scrollY
       return restoreScroll(preserved)
     }
 
     scrollToY(0)
-  }, [location.key, location.pathname, location.hash, navigationType])
+  }, [entry, location.pathname, location.hash, navigationType])
 
   return null
 }
