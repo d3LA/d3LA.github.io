@@ -21,6 +21,7 @@ export function Stack() {
   const [layerId, setLayerId] = useState<StackLayerId>('L1')
   const scenario = scenarioById(scenarioId)
   const layer = layerById(layerId)
+  const proof = scenario.proof[layer.id]
 
   return (
     <div className="rack">
@@ -30,7 +31,7 @@ export function Stack() {
         <p className="lede">
           Trace a floor event from the package through the node, fabric and
           cluster until it shows up as step time or tokens. Pick a scenario,
-          then walk the five layers.
+          then walk L0 through L4 to read the cause-and-effect chain.
         </p>
       </header>
 
@@ -105,6 +106,44 @@ export function Stack() {
             </p>
           </section>
 
+          <section className="rack-ripple" aria-label="Why it ripples up">
+            <p className="rack-kicker">
+              Why it ripples up · {layer.id} · {scenario.statuses[layer.id]}
+            </p>
+            <h2>
+              {layer.id} · {layer.name}
+            </h2>
+            <p>{scenario.ripple[layer.id]}</p>
+          </section>
+
+          <section className="rack-owns" aria-label="What this layer owns">
+            <p className="rack-kicker">What this layer owns</p>
+            <p>{layer.owns}</p>
+          </section>
+
+          <section className="rack-proof" aria-label="What command proves it?">
+            <p className="rack-kicker">What command proves it?</p>
+            <pre className="rack-command mono">{proof.command}</pre>
+            <p>{proof.lookFor}</p>
+          </section>
+
+          {layer.nvlinkExplainer ? (
+            <section className="rack-nvlink" aria-label={layer.nvlinkExplainer.title}>
+              <p className="rack-kicker">L0 silicon micro-explainer</p>
+              <h2>{layer.nvlinkExplainer.title}</h2>
+              {layer.nvlinkExplainer.paragraphs.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+              <p>
+                <Link to="/notes/thermal-slowdown-vs-power-cap-vs-pwr-brk">
+                  Day 2 note
+                </Link>
+                {' · '}
+                P = C · V² · f power physics
+              </p>
+            </section>
+          ) : null}
+
           <section className="rack-grid">
             <article className="rack-panel">
               <p className="rack-kicker">
@@ -124,14 +163,16 @@ export function Stack() {
             <article className="rack-panel">
               <p className="rack-kicker">Linked notes and visualizers</p>
               <h2>Open the matching floor material</h2>
-              <ul className="rack-links">
-                {layer.links.map((link) => (
-                  <li key={link.to}>
-                    <Link to={link.to}>{link.label}</Link>
-                    <span>{link.detail}</span>
-                  </li>
-                ))}
-              </ul>
+              {layer.links.length > 0 ? (
+                <ul className="rack-links">
+                  {layer.links.map((link) => (
+                    <li key={`${link.to}-${link.label}`}>
+                      <Link to={link.to}>{link.label}</Link>
+                      <span>{link.detail}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               {layer.sprint.length > 0 ? (
                 <ul className="rack-sprint">
                   {layer.sprint.map((item) => (
