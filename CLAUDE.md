@@ -13,6 +13,7 @@ AI infrastructure portfolio. Vite, React and TypeScript with one address per pag
 - `src/data/pages.ts`: every address with its title and summary. After a change here or in a title, run `npm run previews`
 - `src/oldLinks.ts`: keeps links with `/#/` working. Keep slugs stable once published
 - `/stack` (Silicon to Tokens) is its own top-level tab
+- `src/modules/trykit/`: the "Try the kit" page. Its copy of the kit comes from `scripts/kit_bundle.py`, never from an edit by hand
 
 ## Rules
 - Fault values come from the exported fault library. Never type them into a component.

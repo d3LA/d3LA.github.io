@@ -1184,6 +1184,186 @@ select {
   to { transform: rotate(360deg); }
 }
 
+.kit-samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 10px;
+}
+
+.kit-sample {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-inset);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kit-sample .muted {
+  font-size: 0.9rem;
+}
+
+.kit-sample:hover {
+  border-color: var(--accent);
+}
+
+.kit-sample.active,
+.kit-tabs button.active,
+.btn.is-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-inset));
+}
+
+.kit-bench {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+  margin-top: 28px;
+}
+
+.kit-bench .btn {
+  min-height: 44px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.kit-bench .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.kit-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kit-tabs button {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-inset);
+  color: var(--text);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.76rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.kit-file {
+  display: block;
+  width: 100%;
+  height: 460px;
+  margin-top: 10px;
+  color: var(--text);
+  white-space: pre;
+  resize: vertical;
+}
+
+.kit-command {
+  margin-top: 0;
+}
+
+.kit-report {
+  max-height: 520px;
+  margin-top: 0;
+}
+
+.kit-command {
+  white-space: pre;
+}
+
+.kit-report {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.kit-note {
+  margin: 10px 0 0;
+  font-size: 0.86rem;
+}
+
+.kit-start-box {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  margin-top: 14px;
+}
+
+.kit-start-box p {
+  margin: 0;
+}
+
+.kit-start-box progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--accent);
+}
+
+.kit-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--verdict);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--verdict) 12%, var(--bg-inset));
+}
+
+.kit-verdict strong {
+  color: var(--verdict);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 1.15rem;
+}
+
+.kit-verdict span::first-letter {
+  text-transform: uppercase;
+}
+
+.kit-verdict.is-good {
+  --verdict: var(--green);
+}
+
+.kit-verdict.is-watch {
+  --verdict: var(--amber);
+}
+
+.kit-verdict.is-bad {
+  --verdict: var(--red);
+}
+
+@media (max-width: 980px) {
+  .kit-bench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kit-file {
+    height: 240px;
+  }
+}
+
+@media (max-width: 720px) {
+  .kit-sample:not(.active) .muted {
+    display: none;
+  }
+}
+
+/* An iPhone zooms in on a text box with smaller text. */
+@media (pointer: coarse) {
+  .kit-file {
+    font-size: 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fan-rotor.spin {
     animation: none;

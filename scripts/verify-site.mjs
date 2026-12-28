@@ -1,7 +1,8 @@
 // Opens the built site in headless Chrome and uses it like a visitor.
 // It follows every internal link, clicks every button and answers every field
 // scenario at three widths in both themes. It also checks that old `#` links
-// still work and that LinkedIn and X can read a preview for every page.
+// still work, that LinkedIn and X can read a preview for every page and that the
+// kit prints the same in the browser as it does with normal Python.
 // Run it with `npm run verify`.
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
@@ -21,9 +22,13 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.ico': 'image/x-icon',
   '.js': 'text/javascript',
+  '.json': 'application/json',
+  '.mjs': 'text/javascript',
   '.png': 'image/png',
+  '.wasm': 'application/wasm',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
+  '.zip': 'application/zip',
 }
 
 /** Answers like GitHub Pages: no app fallback, a slash for folders and 404.html for the rest. */
@@ -92,6 +97,9 @@ async function usePage() {
   const count = { buttons: 0, answers: 0, scenarios: 0, jumps: 0 }
   const settle = () => new Promise((done) => setTimeout(done, 15))
   const main = document.querySelector('main')
+  // Part of a page can load later. Wait for it.
+  for (let turn = 0; turn < 200 && document.querySelector('[data-loading]'); turn += 1) await settle()
+  if (document.querySelector('[data-loading]')) return { problems: ['part of the page did not load'], count, links: [] }
   if (!main?.querySelector('h1, h2')) return { problems: ['the page has no heading'], count, links: [] }
 
   if (/not found/i.test(main.querySelector('h1')?.textContent)) {
@@ -141,7 +149,8 @@ async function usePage() {
 
   const buttons = () =>
     [...main.querySelectorAll('button:not(:disabled)')].filter(
-      (button) => !button.matches('.scenario-step, .scenario-choice'),
+      // checkKit presses the button that loads Python.
+      (button) => !button.matches('.scenario-step, .scenario-choice, .kit-start'),
     )
   for (let index = 0; index < Math.min(buttons().length, 200); index += 1) {
     const button = buttons()[index]
@@ -297,6 +306,127 @@ async function checkReading(browser, site, pages) {
   return { problems, trips }
 }
 
+/** Runs inside the page. Loads Python, runs every sample and every change and compares the output. */
+async function useKitPage(expected) {
+  const problems = []
+  let runs = 0
+  const find = (selector) => document.querySelector(selector)
+  const until = async (test, seconds) => {
+    const end = performance.now() + seconds * 1000
+    while (!test()) {
+      if (performance.now() > end) return false
+      await new Promise((done) => setTimeout(done, 20))
+    }
+    return true
+  }
+  const button = (words) => [...document.querySelectorAll('main button')].find((item) => item.textContent.trim() === words)
+  const firstDifference = (got, wanted) => {
+    const lines = wanted.split('\n')
+    const row = got.split('\n').findIndex((line, index) => line !== lines[index])
+    return `line ${row + 1} is "${got.split('\n')[row]}", expected "${lines[row]}"`
+  }
+  async function compare(name) {
+    const wanted = expected[name]
+    if (!wanted) return problems.push(`${name} is not in scripts/kit-expected.json`)
+    for (const [view, text] of [['Report', wanted.report], ['JSON for scripts', wanted.json]]) {
+      button(view).click()
+      if (!(await until(() => find('.kit-report')?.textContent === text, 6))) {
+        problems.push(`${name}, ${view}: ${firstDifference(find('.kit-report')?.textContent ?? '', text)}`)
+      }
+    }
+    if (!find('.kit-report + .kit-note').textContent.startsWith(`Exit code ${wanted.code},`)) {
+      problems.push(`${name} does not show exit code ${wanted.code}`)
+    }
+    const width = document.documentElement.clientWidth
+    if (document.documentElement.scrollWidth > width) problems.push(`${name}: the page scrolls sideways`)
+    runs += 1
+  }
+
+  if (!(await until(() => find('.kit-start'), 5))) return { problems: ['there is no button to load Python'], runs }
+  find('.kit-start').click()
+  await until(() => find('.kit-report') || find('[role="alert"]'), 60)
+  if (!find('.kit-report')) {
+    return { problems: [`Python did not start. ${find('.kit-start-box')?.textContent ?? ''}`], runs }
+  }
+  const servers = () => [...document.querySelectorAll('.kit-sample')]
+  const ids = Object.keys(expected).filter((name) => !name.includes('/'))
+  if (servers().length !== ids.length) problems.push(`${servers().length} servers on the page, expected ${ids.length}`)
+  for (const [index, id] of ids.entries()) {
+    servers()[index].click()
+    await until(() => servers()[index].getAttribute('aria-pressed') === 'true', 2)
+    await compare(id)
+    const changes = () => [...document.querySelectorAll('.kit-bench section:first-child .toolbar .btn')].slice(0, -1)
+    const wanted = Object.keys(expected).filter((name) => name.startsWith(`${id}/`)).length
+    if (changes().length !== wanted) problems.push(`${id} has ${changes().length} changes, expected ${wanted}`)
+    for (let change = 0; change < changes().length; change += 1) {
+      changes()[change].click()
+      await compare(`${id}/${change}`)
+    }
+    button('Undo changes').click()
+    await compare(id)
+  }
+
+  // A visitor can type anything. An empty file has to give a message.
+  const box = find('.kit-file')
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, '')
+  box.dispatchEvent(new Event('input', { bubbles: true }))
+  button('Report').click()
+  if (!(await until(() => find('.kit-verdict')?.textContent.startsWith('NOT READ'), 6))) {
+    problems.push('an empty file does not give a message')
+  }
+  return { problems, runs }
+}
+
+/** Uses the kit page at phone and laptop width and lists every server it contacts. */
+async function checkKit(browser, site) {
+  const expected = JSON.parse(readFileSync('scripts/kit-expected.json', 'utf8')).runs
+  const problems = []
+  let runs = 0
+  await Promise.all(
+    [360, 1280].map(async (width) => {
+      const report = (text) => problems.push(`/try at ${width} px: ${text}`)
+      const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' })
+      const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true })
+      const send = (method, params) => browser.send(method, params, sessionId)
+      const loaded = new Promise((done) => {
+        const listen = ({ method, params, sessionId: from }) => {
+          if (method === 'Page.loadEventFired') done()
+          if (method === 'Network.requestWillBeSent') {
+            const { url } = params.request
+            if (/^(https?|wss?):/.test(url) && !url.startsWith(site)) report(`contacts another server: ${url}`)
+          }
+          if (method === 'Runtime.exceptionThrown') report(`script error: ${params.exceptionDetails.text}`)
+          if (method === 'Target.attachedToTarget') {
+            // Python runs in a worker, so its requests are listed separately.
+            browser.listeners.set(params.sessionId, listen)
+            browser.send('Network.enable', {}, params.sessionId).catch(() => {})
+            browser.send('Runtime.runIfWaitingForDebugger', {}, params.sessionId).catch(() => {})
+          }
+          return from
+        }
+        browser.listeners.set(sessionId, listen)
+      })
+      await Promise.all(['Page.enable', 'Runtime.enable', 'Network.enable'].map((method) => send(method)))
+      await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true })
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false })
+      await send('Page.navigate', { url: `${site}/try/` })
+      await loaded
+      const { result, exceptionDetails } = await send('Runtime.evaluate', {
+        expression: `(${useKitPage})(${JSON.stringify(expected)})`,
+        awaitPromise: true,
+        returnByValue: true,
+      })
+      if (exceptionDetails) report(exceptionDetails.exception?.description ?? exceptionDetails.text)
+      else {
+        for (const problem of result.value.problems) report(problem)
+        runs += result.value.runs
+      }
+      await browser.send('Target.closeTarget', { targetId })
+    }),
+  )
+  return { problems, runs }
+}
+
 async function visitAll(browser, site, width, theme) {
   const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' })
   const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true })
@@ -434,7 +564,8 @@ try {
   ]
   const problems = [...new Set(results.flatMap((result) => result.problems))]
   const reading = await checkReading(browser, site, pages)
-  problems.push(...checkPreviews(pages), ...(await checkMoves(browser, site, moves)), ...reading.problems)
+  const kit = await checkKit(browser, site)
+  problems.push(...checkPreviews(pages), ...(await checkMoves(browser, site, moves)), ...reading.problems, ...kit.problems)
   browser.close()
   const sum = (name) => results.reduce((all, result) => all + result.total[name], 0)
   const { total, seen } = results[0]
@@ -447,7 +578,7 @@ try {
   console.log(
     `${failed ? 'FAIL' : 'PASS'}  ${total.pages} pages and ${total.scenarios} scenarios in ${results.length} views, ` +
       `${sum('buttons')} button clicks, ${sum('answers')} answers, ${sum('jumps')} footnote links, ${reading.trips} trips back, ` +
-      `${moves.length} addresses and ${pages.length} previews, ${Math.round((Date.now() - started) / 1000)} s`,
+      `${kit.runs} kit runs, ${moves.length} addresses and ${pages.length} previews, ${Math.round((Date.now() - started) / 1000)} s`,
   )
 } catch (error) {
   console.error(`FAIL  ${error.message}`)

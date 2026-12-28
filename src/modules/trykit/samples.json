@@ -1,0 +1,132 @@
+[
+  {
+    "id": "two-bad-gpus",
+    "title": "Two bad GPUs",
+    "summary": "One GPU runs too hot. Another one has memory errors it cannot repair.",
+    "argv": [
+      "triage",
+      "--node", "gpu-h100-r04u12",
+      "--query", "fixtures/day1_h100_r04u12/nvidia_smi_q_thermal_ecc.txt",
+      "--topo", "fixtures/day1_h100_r04u12/nvidia_smi_topo.txt"
+    ],
+    "changes": [
+      {
+        "label": "Cool GPU 3 down",
+        "result": "GPU 3 is healthy now. The server still needs a drain, because GPU 5 has memory errors.",
+        "edits": [
+          { "file": 0, "after": "GPU 00000000:61:00.0", "find": ": 86 C", "replace": ": 61 C" },
+          { "file": 0, "after": "GPU 00000000:61:00.0", "find": ": 94 C", "replace": ": 67 C" },
+          { "file": 0, "after": "GPU 00000000:61:00.0", "find": "SW Thermal Slowdown               : Active", "replace": "SW Thermal Slowdown               : Not Active" },
+          { "file": 0, "after": "GPU 00000000:61:00.0", "find": "HW Thermal Slowdown               : Active", "replace": "HW Thermal Slowdown               : Not Active" },
+          { "file": 0, "after": "GPU 00000000:61:00.0", "find": ": 492.40 W", "replace": ": 665.90 W" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wrong-slot",
+    "title": "A card in the wrong slot",
+    "summary": "Every GPU looks healthy, but GPU 3 and NIC 3 no longer share a PCIe switch.",
+    "argv": [
+      "triage",
+      "--node", "gpu-h100-r04u12",
+      "--query", "fixtures/healthy_h100_r04u12/nvidia_smi_q_thermal_ecc.txt",
+      "--topo", "fixtures/day1_h100_r04u12/nvidia_smi_topo_degraded.txt"
+    ],
+    "changes": [
+      {
+        "label": "Move the card back",
+        "result": "The pair reads PIX again and the server passes.",
+        "edits": [
+          { "file": 1, "after": "\nGPU3", "find": "NODE    NODE    NODE    NODE", "replace": "NODE    NODE    NODE    PIX " },
+          { "file": 1, "after": "\nNIC3", "find": "NODE    NODE    NODE    NODE", "replace": "NODE    NODE    NODE    PIX " }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "missing-nic",
+    "title": "A missing NIC",
+    "summary": "The server lists 7 NICs for 8 GPUs. Two lspci files, from a healthy day and from now, show which card is gone.",
+    "argv": [
+      "triage",
+      "--node", "gpu-h100-r04u12",
+      "--query", "fixtures/healthy_h100_r04u12/nvidia_smi_q_thermal_ecc.txt",
+      "--topo", "fixtures/nic_missing_h100_r04u12/nvidia_smi_topo.txt",
+      "--pci", "fixtures/nic_missing_h100_r04u12/lspci_nic_gone.txt",
+      "--pci-baseline", "fixtures/nic_missing_h100_r04u12/lspci_healthy.txt"
+    ],
+    "changes": [
+      {
+        "label": "Let PCIe see the card again",
+        "result": "The drain turns into a watch. The card answers, so a tech should not pull it yet.",
+        "edits": [
+          {
+            "file": 2,
+            "find": "0000:61:00.0 3D controller: NVIDIA Corporation GH100 [H100 SXM5 80GB] (rev a1)",
+            "replace": "0000:5e:00.0 Infiniband controller: Mellanox Technologies MT2910 Family [ConnectX-7]\n0000:61:00.0 3D controller: NVIDIA Corporation GH100 [H100 SXM5 80GB] (rev a1)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "slow-hour",
+    "title": "An hour of slowdowns",
+    "summary": "One reading a minute from one GPU. It slows down twice, for two different reasons.",
+    "argv": ["throttle", "fixtures/day2_throttle/gpu_telemetry_60m.csv"],
+    "changes": [
+      {
+        "label": "Damage the file",
+        "result": "The kit says what is missing. It does not guess.",
+        "edits": [{ "file": 0, "find": "clocks_sm_mhz,", "replace": "" }]
+      }
+    ]
+  },
+  {
+    "id": "power-brake",
+    "title": "A power brake",
+    "summary": "Eight readings from one GPU. For three minutes, the power system cuts its clock.",
+    "argv": ["throttle", "fixtures/day2_throttle/hw_power_brake.csv"],
+    "changes": [
+      {
+        "label": "Leave only HW Slowdown",
+        "result": "The cut is still there and nothing names the cause. Three readings in a row are enough for a drain.",
+        "edits": [{ "file": 0, "find": "0x0000000000000088", "replace": "0x0000000000000008", "all": true }]
+      },
+      {
+        "label": "Clear every flag",
+        "result": "The clock is slow and no flag explains it. This file has no GPU load, so the kit asks for more readings.",
+        "edits": [{ "file": 0, "find": "0x0000000000000088", "replace": "0x0000000000000000", "all": true }]
+      }
+    ]
+  },
+  {
+    "id": "healthy",
+    "title": "A healthy server",
+    "summary": "Nothing is wrong with this one. Change a number and see when the call changes.",
+    "argv": [
+      "triage",
+      "--node", "gpu-h100-r04u12",
+      "--query", "fixtures/healthy_h100_r04u12/nvidia_smi_q_thermal_ecc.txt",
+      "--topo", "fixtures/healthy_h100_r04u12/nvidia_smi_topo.txt"
+    ],
+    "changes": [
+      {
+        "label": "Heat GPU 0 to 84 °C",
+        "result": "It is above the operating limit and below the slowdown limit, so the kit says watch.",
+        "edits": [{ "file": 0, "find": "GPU Current Temp                  : 60 C", "replace": "GPU Current Temp                  : 84 C" }]
+      },
+      {
+        "label": "Heat GPU 0 to 86 °C",
+        "result": "Two degrees more pass the slowdown limit. Now it is a drain.",
+        "edits": [{ "file": 0, "find": "GPU Current Temp                  : 60 C", "replace": "GPU Current Temp                  : 86 C" }]
+      },
+      {
+        "label": "Give GPU 0 memory errors",
+        "result": "Uncorrectable memory errors mean a drain and a replacement, whatever the temperature is.",
+        "edits": [{ "file": 0, "find": "DRAM Uncorrectable            : 0", "replace": "DRAM Uncorrectable            : 3" }]
+      }
+    ]
+  }
+]

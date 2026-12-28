@@ -7,12 +7,13 @@ description: Test the whole site the way a visitor uses it. Use before opening o
 
 ## 1. Run the checks
 
-Run these in parallel. The last one needs a clone of `d3LA/gpu-node-triage-kit`.
+Run these in parallel. The last two need a clone of `d3LA/gpu-node-triage-kit`.
 
 ```bash
 npm run check:faults
 npm run lint
 npm run verify
+python3 scripts/kit_bundle.py check ../gpu-node-triage-kit
 bash scripts/check-fault-library.sh ../gpu-node-triage-kit
 ```
 
@@ -25,6 +26,7 @@ bash scripts/check-fault-library.sh ../gpu-node-triage-kit
 - a footnote link leaves the page, or Back loses the reader's place
 - an address or an old `/#/` link opens the wrong page
 - a page has no title, summary or picture for LinkedIn and X
+- the kit prints something else in the browser than with normal Python, or `/try` contacts another server
 
 It finds pages by following links and compares them with `src/data/pages.ts`, so a page that nothing links to also fails.
 

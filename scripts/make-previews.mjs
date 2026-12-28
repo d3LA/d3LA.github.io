@@ -79,6 +79,16 @@ function clock() {
   )
 }
 
+function terminal() {
+  const mono = `font-family="Plex Mono"`
+  return (
+    `<rect x="10" y="120" width="402" height="390" rx="24" fill="${PANEL}" stroke="${LINE}" stroke-width="4"/>` +
+    text(211, 200, 42, MUTED, '$ gpu-triage', mono) +
+    text(211, 345, 128, AMBER, 'FAIL', mono) +
+    text(211, 450, 46, TEXT, 'Drain this node')
+  )
+}
+
 function layers({ layers: list }) {
   return [...list]
     .reverse()
@@ -95,6 +105,7 @@ function layers({ layers: list }) {
 
 // A page that is not listed gets larger text and no drawing.
 const DRAWINGS = {
+  '/try': terminal,
   '/learn/topo': matrix,
   '/learn/throttle': clock,
   '/learn/scenarios': question,

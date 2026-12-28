@@ -21,6 +21,9 @@ export function Home() {
               <Link className="btn primary" to="/learn">
                 Open the visualizers
               </Link>
+              <Link className="btn" to="/try">
+                Try the kit
+              </Link>
               <a className="btn" href={profile.github}>
                 GitHub
               </a>
