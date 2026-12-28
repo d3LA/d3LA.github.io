@@ -1125,6 +1125,10 @@ select {
 
 .rack-trace,
 .rack-path,
+.rack-ripple,
+.rack-owns,
+.rack-proof,
+.rack-nvlink,
 .rack-verdict,
 .rack-panel {
   background: var(--bg-card);
@@ -1150,7 +1154,7 @@ select {
 
 .rack-scenarios {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0;
   border: 1px solid var(--line);
 }
@@ -1261,7 +1265,7 @@ select {
 
 .rack-main {
   display: grid;
-  grid-template-rows: auto 1fr;
+  align-content: start;
   min-width: 0;
   max-width: 100%;
 }
@@ -1316,6 +1320,54 @@ select {
   background: var(--bg-inset);
   color: var(--text);
   font-size: 0.8rem;
+}
+
+.rack-ripple,
+.rack-owns,
+.rack-proof,
+.rack-nvlink {
+  padding: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rack-ripple {
+  background: var(--accent-soft);
+}
+
+.rack-ripple h2,
+.rack-nvlink h2 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+.rack-ripple p:last-child,
+.rack-owns p:last-child,
+.rack-proof p:last-child,
+.rack-nvlink p:last-child {
+  margin: 0;
+}
+
+.rack-owns p,
+.rack-ripple p,
+.rack-proof p,
+.rack-nvlink p {
+  color: var(--text);
+}
+
+.rack-nvlink p + p {
+  margin-top: 10px;
+}
+
+.rack-command {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  background: var(--bg-inset);
+  color: var(--text);
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .rack-grid {
@@ -1442,6 +1494,10 @@ select {
   .rack-hero,
   .rack-trace,
   .rack-path,
+  .rack-ripple,
+  .rack-owns,
+  .rack-proof,
+  .rack-nvlink,
   .rack-panel,
   .rack-verdict {
     padding-left: 12px;
@@ -1451,6 +1507,18 @@ select {
   .rack-trace-head {
     flex-direction: column;
     gap: 4px;
+  }
+
+  .rack-spine {
+    display: grid;
+    overflow: visible;
+  }
+
+  .rack-spine button {
+    min-width: 0;
+    width: 100%;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
   }
 
   .rack-path-nodes {
