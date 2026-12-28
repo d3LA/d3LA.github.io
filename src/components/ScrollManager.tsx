@@ -29,11 +29,31 @@ function scrollToY(y: number) {
   window.scrollTo({ top: y, left: 0, behavior: 'auto' })
 }
 
+function restoreScroll(y: number) {
+  scrollToY(y)
+  let innerFrame = 0
+  const outerFrame = requestAnimationFrame(() => {
+    scrollToY(y)
+    innerFrame = requestAnimationFrame(() => {
+      scrollToY(y)
+    })
+  })
+  return () => {
+    cancelAnimationFrame(outerFrame)
+    cancelAnimationFrame(innerFrame)
+  }
+}
+
+function isLearnPath(pathname: string) {
+  return pathname === '/learn'
+}
+
 export function ScrollManager() {
   const location = useLocation()
   const navigationType = useNavigationType()
   const positionsRef = useRef<Record<string, number>>(readStoredPositions())
   const previousKeyRef = useRef(location.key)
+  const previousPathRef = useRef(location.pathname)
 
   useLayoutEffect(() => {
     if ('scrollRestoration' in history) {
@@ -49,6 +69,14 @@ export function ScrollManager() {
       writeStoredPosition(key, y)
     }
 
+    // Record the landing offset unless this history entry already has one.
+    // POP restores that saved value next, so overwriting it here would lose it.
+    if (
+      positionsRef.current[key] === undefined &&
+      readStoredPositions()[key] === undefined
+    ) {
+      save()
+    }
     window.addEventListener('scroll', save, { passive: true })
     return () => {
       window.removeEventListener('scroll', save)
@@ -57,6 +85,12 @@ export function ScrollManager() {
 
   useLayoutEffect(() => {
     const previousKey = previousKeyRef.current
+    const previousPath = previousPathRef.current
+    const learnModuleSwitch =
+      previousKey !== location.key &&
+      isLearnPath(previousPath) &&
+      isLearnPath(location.pathname)
+
     if (previousKey !== location.key) {
       // After the route swap the document may already be shorter, so the
       // browser can clamp scrollY. Keep the last in-page value in that case.
@@ -67,6 +101,7 @@ export function ScrollManager() {
         writeStoredPosition(previousKey, currentY)
       }
       previousKeyRef.current = location.key
+      previousPathRef.current = location.pathname
     }
 
     if (navigationType === 'POP') {
@@ -74,22 +109,19 @@ export function ScrollManager() {
         positionsRef.current[location.key] ??
         readStoredPositions()[location.key] ??
         0
-      scrollToY(saved)
-      let innerFrame = 0
-      const outerFrame = requestAnimationFrame(() => {
-        scrollToY(saved)
-        innerFrame = requestAnimationFrame(() => {
-          scrollToY(saved)
-        })
-      })
-      return () => {
-        cancelAnimationFrame(outerFrame)
-        cancelAnimationFrame(innerFrame)
-      }
+      return restoreScroll(saved)
+    }
+
+    if (learnModuleSwitch) {
+      const preserved =
+        positionsRef.current[previousKey] ??
+        readStoredPositions()[previousKey] ??
+        window.scrollY
+      return restoreScroll(preserved)
     }
 
     scrollToY(0)
-  }, [location.key, navigationType])
+  }, [location.key, location.pathname, navigationType])
 
   return null
 }
