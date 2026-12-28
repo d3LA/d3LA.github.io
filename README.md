@@ -12,8 +12,15 @@ npm run dev
 ```
 
 ```bash
-npm run build
-npx tsc --noEmit -p tsconfig.app.json
+npm run typecheck && npm run lint && npm run build
+```
+
+## Fault numbers
+
+Every fault number comes from `src/data/fault-library.json`, exported from [gpu-node-triage-kit](https://github.com/d3LA/gpu-node-triage-kit). Read it through `src/data/faults.ts` and do not type a fault number into a page. To update it, run this in the kit on a clean `main`:
+
+```bash
+python -m gpu_triage.faultlib export --out ../d3LA.github.io/src/data/fault-library.json
 ```
 
 ## Adding a Build-in-Public note

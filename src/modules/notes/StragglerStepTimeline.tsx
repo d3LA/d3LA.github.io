@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import { EvidencePanel } from '../../components/EvidencePanel'
+import { FULL_CLOCK, HEALTHY, THERMAL, stepIncrease } from '../../data/faults'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { MONO, ModeToggle, NoteFigure } from './noteVizShared'
 
-const AXIS_MAX = 115
+const healthyMs = HEALTHY.step.total_ms
+const computeMs = HEALTHY.step.compute_ms
+const slowMs = THERMAL.step.total_ms
+const slowComputeMs = THERMAL.step.compute_ms
+const slowClock = THERMAL.reading.clocks_sm_mhz
+const AXIS_MAX = slowMs
 const PLOT_X = 196
 const PLOT_W = 820
 const TRACK_H = 36
@@ -19,9 +26,8 @@ export function StragglerStepTimeline() {
   const [playMs, setPlayMs] = useState(0)
   const playRef = useRef(0)
   const throttled = mode === 'throttled'
-  const stepMs = throttled ? 115 : 85
-  const healthyComputeEnd = 70
-  const stragglerComputeEnd = throttled ? 100 : 70
+  const stepMs = throttled ? slowMs : healthyMs
+  const stragglerComputeEnd = throttled ? slowComputeMs : computeMs
   const syncStart = stragglerComputeEnd
   const syncEnd = stepMs
   const shownMs = reduced ? stepMs : Math.min(playMs, stepMs)
@@ -44,12 +50,12 @@ export function StragglerStepTimeline() {
   }, [reduced, stepMs])
 
   const headX = xAt(shownMs)
-  const ticks = [0, 70, 85, 100, 115]
+  const ticks = [0, computeMs, healthyMs, slowComputeMs, slowMs]
 
   return (
     <NoteFigure
       kicker="Visual 01 · Straggler step timeline"
-      title="Healthy 85 ms step vs GPU 7 throttled at 1395 MHz"
+      title={`Healthy ${healthyMs} ms step vs GPU 7 throttled at ${slowClock} MHz`}
       controls={
         <ModeToggle
           value={mode}
@@ -59,30 +65,39 @@ export function StragglerStepTimeline() {
             setPlayMs(0)
           }}
           options={[
-            { id: 'healthy', label: 'Healthy (85 ms step)' },
+            { id: 'healthy', label: `Healthy (${healthyMs} ms step)` },
             {
               id: 'throttled',
-              label: 'GPU 7 Throttled at 1395 MHz (115 ms step)',
+              label: `GPU 7 Throttled at ${slowClock} MHz (${slowMs} ms step)`,
             },
           ]}
         />
       }
-      caption="One throttled GPU stretches an 85 ms step to 115 ms (+35%) while seven healthy GPUs sit idle at the All-Reduce sync barrier."
+      caption={
+        <>
+          One throttled GPU stretches an {healthyMs} ms step to {slowMs} ms (
+          {stepIncrease(THERMAL.step)}) while seven healthy GPUs sit idle at the
+          All-Reduce sync barrier.
+          <EvidencePanel state={throttled ? 'thermal' : 'healthy'} />
+        </>
+      }
     >
       <svg
         viewBox="0 0 1080 360"
         role="img"
         aria-label={
           throttled
-            ? 'GPU 7 throttled timeline stretching the training step to 115 ms'
-            : 'Healthy 85 ms training step with all eight GPUs finishing compute together'
+            ? `GPU 7 throttled timeline stretching the training step to ${slowMs} ms`
+            : `Healthy ${healthyMs} ms training step with all eight GPUs finishing compute together`
         }
         style={{ width: '100%', height: 'auto', display: 'block' }}
       >
         <rect x="20" y="16" width="1040" height="328" rx="18" fill="var(--svg-panel)" stroke="var(--line)" />
 
         <text x="40" y="48" fill="var(--muted)" fontSize="12" fontFamily={MONO}>
-          {throttled ? 'GPU 7 at 1395 MHz · 115 ms step' : 'All 8 GPUs at 1980 MHz · 85 ms step'}
+          {throttled
+            ? `GPU 7 at ${slowClock} MHz · ${slowMs} ms step`
+            : `All 8 GPUs at ${FULL_CLOCK} MHz · ${healthyMs} ms step`}
         </text>
         <text x="1040" y="48" textAnchor="end" fill="var(--muted)" fontSize="12" fontFamily={MONO}>
           t = {shownMs.toFixed(0)} ms
@@ -92,14 +107,14 @@ export function StragglerStepTimeline() {
           {
             y: 78,
             label: 'GPU 0–6',
-            clock: '1980 MHz',
-            computeEnd: healthyComputeEnd,
+            clock: `${FULL_CLOCK} MHz`,
+            computeEnd: computeMs,
             wait: throttled,
           },
           {
             y: 168,
             label: 'GPU 7',
-            clock: throttled ? '1395 MHz' : '1980 MHz',
+            clock: `${throttled ? slowClock : FULL_CLOCK} MHz`,
             computeEnd: stragglerComputeEnd,
             wait: false,
           },
@@ -129,9 +144,9 @@ export function StragglerStepTimeline() {
             />
             {track.wait ? (
               <rect
-                x={xAt(70)}
+                x={xAt(computeMs)}
                 y={track.y}
-                width={xAt(100) - xAt(70)}
+                width={xAt(slowComputeMs) - xAt(computeMs)}
                 height={TRACK_H}
                 fill="color-mix(in srgb, var(--amber) 78%, var(--red))"
               />
@@ -156,7 +171,7 @@ export function StragglerStepTimeline() {
             </text>
             {track.wait ? (
               <text
-                x={(xAt(70) + xAt(100)) / 2}
+                x={(xAt(computeMs) + xAt(slowComputeMs)) / 2}
                 y={track.y + 23}
                 textAnchor="middle"
                 fill="var(--on-accent)"
@@ -218,10 +233,10 @@ export function StragglerStepTimeline() {
           </text>
           <rect x="292" y="292" width="12" height="12" rx="3" fill="color-mix(in srgb, var(--amber) 78%, var(--red))" />
           <text x="310" y="303" fill="var(--muted)" fontSize="11" fontFamily={MONO}>
-            Idle wait · 30 ms
+            Idle wait · {THERMAL.step.wait_ms} ms
           </text>
-          <rect x="430" y="292" width="12" height="12" rx="3" fill="var(--accent-2)" />
-          <text x="448" y="303" fill="var(--muted)" fontSize="11" fontFamily={MONO}>
+          <rect x="456" y="292" width="12" height="12" rx="3" fill="var(--accent-2)" />
+          <text x="474" y="303" fill="var(--muted)" fontSize="11" fontFamily={MONO}>
             All-Reduce Sync
           </text>
         </g>

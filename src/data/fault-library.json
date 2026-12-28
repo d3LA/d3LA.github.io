@@ -1,0 +1,697 @@
+{
+  "kit_commit": "a2b90d7b47cea1bbb05e51d3b2518a723f6bbdad",
+  "kit_url": "https://github.com/d3LA/gpu-node-triage-kit/tree/a2b90d7b47cea1bbb05e51d3b2518a723f6bbdad/faults",
+  "platform": {
+    "id": "hgx_h100_sxm5",
+    "title": "8-GPU HGX H100 SXM5 compute node",
+    "facts": {
+      "max_power_limit_w": {
+        "value": 700,
+        "evidence": {
+          "label": "documented",
+          "sources": [
+            "https://www.nvidia.com/en-us/data-center/h100/"
+          ],
+          "note": "Up to 700 W, configurable."
+        }
+      },
+      "gpu_link": {
+        "value": "NV18",
+        "evidence": {
+          "label": "documented",
+          "sources": [
+            "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
+          ],
+          "note": "H100 includes 18 fourth-generation NVLink links."
+        }
+      },
+      "full_clock_mhz": {
+        "value": 1980,
+        "evidence": {
+          "label": "synthetic",
+          "note": "Healthy clock under load used across the lab. Real clocks vary with the workload."
+        }
+      },
+      "max_operating_temp_c": {
+        "value": 83,
+        "evidence": {
+          "label": "synthetic",
+          "note": "Lab threshold, as printed in the Day 1 sample dump."
+        }
+      },
+      "slowdown_temp_c": {
+        "value": 85,
+        "evidence": {
+          "label": "synthetic",
+          "note": "Lab threshold, as printed in the Day 1 sample dump."
+        }
+      },
+      "memory_temp_offset_c": {
+        "value": 8,
+        "evidence": {
+          "label": "synthetic",
+          "note": "HBM is written as 8 C above the GPU."
+        }
+      },
+      "step_compute_ms": {
+        "value": 70,
+        "evidence": {
+          "label": "synthetic",
+          "note": "Lab training step."
+        }
+      },
+      "step_sync_ms": {
+        "value": 15,
+        "evidence": {
+          "label": "synthetic",
+          "note": "Lab All-Reduce time."
+        }
+      }
+    },
+    "healthy_samples": {
+      "temperature_gpu_c": [
+        60,
+        61,
+        62,
+        61,
+        63,
+        62,
+        60,
+        61,
+        62,
+        63,
+        61,
+        60,
+        62,
+        61,
+        63,
+        62,
+        61,
+        60,
+        62,
+        61
+      ],
+      "power_draw_w": [
+        665.2,
+        668.4,
+        671.1,
+        666.8,
+        674.5,
+        669.0,
+        667.3,
+        672.8,
+        675.6,
+        670.2,
+        666.1,
+        673.9,
+        677.0,
+        668.7,
+        671.4,
+        665.8,
+        669.5,
+        674.1,
+        670.8,
+        667.6
+      ],
+      "evidence": {
+        "label": "synthetic",
+        "note": "One reading per minute under load. The pattern repeats."
+      }
+    }
+  },
+  "healthy": {
+    "readings": [
+      {
+        "temperature_gpu_c": 60,
+        "power_draw_w": 665.2,
+        "power_limit_w": 700,
+        "clocks_sm_mhz": 1980,
+        "mask": "0x0000000000000000"
+      },
+      {
+        "temperature_gpu_c": 61,
+        "power_draw_w": 668.4,
+        "power_limit_w": 700,
+        "clocks_sm_mhz": 1980,
+        "mask": "0x0000000000000000"
+      },
+      {
+        "temperature_gpu_c": 62,
+        "power_draw_w": 671.1,
+        "power_limit_w": 700,
+        "clocks_sm_mhz": 1980,
+        "mask": "0x0000000000000000"
+      },
+      {
+        "temperature_gpu_c": 61,
+        "power_draw_w": 666.8,
+        "power_limit_w": 700,
+        "clocks_sm_mhz": 1980,
+        "mask": "0x0000000000000000"
+      },
+      {
+        "temperature_gpu_c": 63,
+        "power_draw_w": 674.5,
+        "power_limit_w": 700,
+        "clocks_sm_mhz": 1980,
+        "mask": "0x0000000000000000"
+      },
+      {
+        "temperature_gpu_c": 62,
+        "power_draw_w": 669.0,
+        "power_limit_w": 700,
+        "clocks_sm_mhz": 1980,
+        "mask": "0x0000000000000000"
+      },
+      {
+        "temperature_gpu_c": 60,
+        "power_draw_w": 667.3,
+        "power_limit_w": 700,
+        "clocks_sm_mhz": 1980,
+        "mask": "0x0000000000000000"
+      },
+      {
+        "temperature_gpu_c": 61,
+        "power_draw_w": 672.8,
+        "power_limit_w": 700,
+        "clocks_sm_mhz": 1980,
+        "mask": "0x0000000000000000"
+      }
+    ],
+    "step": {
+      "compute_ms": 70,
+      "sync_ms": 15,
+      "wait_ms": 0.0,
+      "total_ms": 85,
+      "increase_pct": 0.0
+    },
+    "topology": "        GPU0    GPU1    GPU2    GPU3    GPU4    GPU5    GPU6    GPU7    NIC0    NIC1    NIC2    NIC3    NIC4    NIC5    NIC6    NIC7    CPU Affinity    NUMA Affinity\nGPU0     X      NV18    NV18    NV18    NV18    NV18    NV18    NV18    PIX     NODE    NODE    NODE    SYS     SYS     SYS     SYS     0-55            0\nGPU1    NV18     X      NV18    NV18    NV18    NV18    NV18    NV18    NODE    PIX     NODE    NODE    SYS     SYS     SYS     SYS     0-55            0\nGPU2    NV18    NV18     X      NV18    NV18    NV18    NV18    NV18    NODE    NODE    PIX     NODE    SYS     SYS     SYS     SYS     0-55            0\nGPU3    NV18    NV18    NV18     X      NV18    NV18    NV18    NV18    NODE    NODE    NODE    PIX     SYS     SYS     SYS     SYS     0-55            0\nGPU4    NV18    NV18    NV18    NV18     X      NV18    NV18    NV18    SYS     SYS     SYS     SYS     PIX     NODE    NODE    NODE    56-111          1\nGPU5    NV18    NV18    NV18    NV18    NV18     X      NV18    NV18    SYS     SYS     SYS     SYS     NODE    PIX     NODE    NODE    56-111          1\nGPU6    NV18    NV18    NV18    NV18    NV18    NV18     X      NV18    SYS     SYS     SYS     SYS     NODE    NODE    PIX     NODE    56-111          1\nGPU7    NV18    NV18    NV18    NV18    NV18    NV18    NV18     X      SYS     SYS     SYS     SYS     NODE    NODE    NODE    PIX     56-111          1\nNIC0    PIX     NODE    NODE    NODE    SYS     SYS     SYS     SYS      X      NODE    NODE    NODE    SYS     SYS     SYS     SYS\nNIC1    NODE    PIX     NODE    NODE    SYS     SYS     SYS     SYS     NODE     X      NODE    NODE    SYS     SYS     SYS     SYS\nNIC2    NODE    NODE    PIX     NODE    SYS     SYS     SYS     SYS     NODE    NODE     X      NODE    SYS     SYS     SYS     SYS\nNIC3    NODE    NODE    NODE    PIX     SYS     SYS     SYS     SYS     NODE    NODE    NODE     X      SYS     SYS     SYS     SYS\nNIC4    SYS     SYS     SYS     SYS     PIX     NODE    NODE    NODE    SYS     SYS     SYS     SYS      X      NODE    NODE    NODE\nNIC5    SYS     SYS     SYS     SYS     NODE    PIX     NODE    NODE    SYS     SYS     SYS     SYS     NODE     X      NODE    NODE\nNIC6    SYS     SYS     SYS     SYS     NODE    NODE    PIX     NODE    SYS     SYS     SYS     SYS     NODE    NODE     X      NODE\nNIC7    SYS     SYS     SYS     SYS     NODE    NODE    NODE    PIX     SYS     SYS     SYS     SYS     NODE    NODE    NODE     X\n\nLegend:\n  X    = Self\n  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)\n  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node\n  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)\n  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)\n  PIX  = Connection traversing at most a single PCIe bridge\n  NV#  = Connection traversing a bonded set of # NVLinks\n\nNIC Legend:\n  NIC0: mlx5_0\n  NIC1: mlx5_1\n  NIC2: mlx5_2\n  NIC3: mlx5_3\n  NIC4: mlx5_4\n  NIC5: mlx5_5\n  NIC6: mlx5_6\n  NIC7: mlx5_7\n"
+  },
+  "faults": [
+    {
+      "id": "hw_power_brake",
+      "title": "The power system tells the GPUs to brake",
+      "platform": "hgx_h100_sxm5",
+      "kind": "telemetry",
+      "samples": 3,
+      "origin": {
+        "scope": "compute node",
+        "part": "Power delivery: PSU, power distribution board or facility feed",
+        "evidence": {
+          "label": "documented",
+          "sources": [
+            "https://docs.nvidia.com/deploy/nvml-api/620/api/group__nvmlClocksEventReasons.html",
+            "https://github.com/NVIDIA/NVSentinel/issues/1666"
+          ],
+          "note": "NVML names the system power supply as an example. The NVSentinel report traces a real case to a datacenter power event."
+        }
+      },
+      "signals": [
+        {
+          "field": "event_reasons",
+          "value": [
+            "HW_SLOWDOWN",
+            "HW_POWER_BRAKE_SLOWDOWN"
+          ],
+          "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
+          "evidence": {
+            "label": "documented",
+            "sources": [
+              "https://docs.nvidia.com/deploy/nvidia-smi/index.html",
+              "https://github.com/NVIDIA/NVSentinel/issues/1666"
+            ],
+            "note": "Mask 0x88. The NVSentinel report lists 136 (0x88) as observed on a GB200 NVL72 cluster."
+          }
+        },
+        {
+          "field": "temperature_gpu_c",
+          "value": [
+            63,
+            62,
+            61
+          ],
+          "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
+          "evidence": {
+            "label": "synthetic",
+            "note": "The GPU cools slightly once power drops."
+          }
+        },
+        {
+          "field": "clocks_sm_mhz",
+          "value": 450,
+          "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
+          "evidence": {
+            "label": "inferred",
+            "note": "No public H100 reading found. Scaled from two real ones: an A100 brakes to 288 MHz (20.4% of its 1410 MHz maximum) and a V100 to 360 MHz (24.7% of its 1455 MHz maximum). That gives 404 to 490 MHz on a 1980 MHz GPU, and 450 is near the middle.",
+            "calculation": "1980 * (288 / 1410 + 360 / 1455) / 2 = 447.2",
+            "sources": [
+              "https://arxiv.org/abs/2308.12908",
+              "https://forums.developer.nvidia.com/t/hw-power-brake-slowdown/72351",
+              "https://forums.developer.nvidia.com/t/power-consumption-of-gpus-does-not-go-above-100w-nvidia-smi/256737"
+            ]
+          }
+        },
+        {
+          "field": "power_draw_w",
+          "value": 290.0,
+          "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
+          "evidence": {
+            "label": "inferred",
+            "note": "No public H100 reading found. Scaled from a V100 that drew 103.59 W of its 250 W limit at 97% utilization while braked.",
+            "calculation": "700 * 103.59 / 250 = 290",
+            "sources": [
+              "https://forums.developer.nvidia.com/t/hw-power-brake-slowdown/72351"
+            ]
+          }
+        },
+        {
+          "field": "power_limit_w",
+          "value": 700.0,
+          "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
+          "evidence": {
+            "label": "documented",
+            "sources": [
+              "https://www.nvidia.com/en-us/data-center/h100/"
+            ],
+            "note": "A brake does not change the configured limit."
+          }
+        }
+      ],
+      "layers": {
+        "L0": {
+          "effect": "The hardware cuts the core clock by a factor of 2 or more.",
+          "evidence": {
+            "label": "documented",
+            "sources": [
+              "https://docs.nvidia.com/deploy/nvml-api/620/api/group__nvmlClocksEventReasons.html"
+            ]
+          }
+        },
+        "L1": {
+          "effect": "nvidia-smi shows HW Slowdown and HW Power Brake Slowdown together.",
+          "evidence": {
+            "label": "documented",
+            "sources": [
+              "https://docs.nvidia.com/deploy/nvidia-smi/index.html"
+            ]
+          }
+        },
+        "L2": {
+          "effect": "No link change expected.",
+          "evidence": {
+            "label": "inferred",
+            "note": "The brake acts on GPU clocks. No source found that shows a link change."
+          }
+        },
+        "L3": {
+          "effect": "Compute stretches to 308 ms on every braked GPU.",
+          "evidence": {
+            "label": "inferred",
+            "note": "Assumes compute time scales with 1 / SM clock.",
+            "calculation": "70 * 1980 / 450 = 308"
+          }
+        },
+        "L4": {
+          "effect": "The training step grows from 85 ms to 323 ms, close to four times slower.",
+          "evidence": {
+            "label": "inferred",
+            "note": "Assumes compute time scales with 1 / SM clock.",
+            "calculation": "70 * 1980 / 450 + 15 = 323"
+          }
+        }
+      },
+      "expected": {
+        "command": "gpu-triage throttle",
+        "verdict": "HW_POWER_BRAKE",
+        "next_action": "Check PSU redundancy, the power distribution board and the BMC SEL."
+      },
+      "step": {
+        "compute_ms": 308.0,
+        "sync_ms": 15,
+        "wait_ms": 0.0,
+        "total_ms": 323.0,
+        "increase_pct": 280.0
+      },
+      "reading": {
+        "temperature_gpu_c": 61,
+        "power_draw_w": 290.0,
+        "power_limit_w": 700.0,
+        "clocks_sm_mhz": 450,
+        "mask": "0x0000000000000088"
+      }
+    },
+    {
+      "id": "rail_off_pix",
+      "title": "One GPU loses its direct path to its own NIC",
+      "platform": "hgx_h100_sxm5",
+      "kind": "topology",
+      "origin": {
+        "scope": "rail",
+        "part": "PCIe path between GPU 3 and NIC 3",
+        "evidence": {
+          "label": "inferred",
+          "note": "No public report found of a hardware fault that moves a rail from PIX to SYS. AMD's cluster guide describes a failing PCIe path as a link running below its normal speed or width.",
+          "sources": [
+            "https://instinct.docs.amd.com/projects/cluster-documentation/latest/how-to/troubleshooting.html"
+          ]
+        }
+      },
+      "signals": [
+        {
+          "field": "topology_link",
+          "value": {
+            "a": "GPU3",
+            "b": "NIC3",
+            "link": "SYS"
+          },
+          "shown_by": "nvidia-smi topo -m",
+          "evidence": {
+            "label": "synthetic",
+            "note": "One matched rail reads SYS where PIX is expected. The value is written in both directions of the matrix."
+          }
+        }
+      ],
+      "step_sync_ms": {
+        "value": 38,
+        "evidence": {
+          "label": "synthetic",
+          "note": "Lab All-Reduce time between compute nodes. The healthy value is 15 ms."
+        }
+      },
+      "layers": {
+        "L0": {
+          "effect": "No change on the GPU die.",
+          "evidence": {
+            "label": "inferred",
+            "note": "The fault is on the PCIe path."
+          }
+        },
+        "L1": {
+          "effect": "nvidia-smi shows healthy clocks, power and temperature on GPU 3.",
+          "evidence": {
+            "label": "inferred",
+            "note": "The fault is on the PCIe path."
+          }
+        },
+        "L2": {
+          "effect": "GPU 3 reaches NIC 3 across the link between NUMA nodes.",
+          "evidence": {
+            "label": "documented",
+            "sources": [
+              "https://docs.nvidia.com/deploy/nvidia-smi/index.html"
+            ],
+            "note": "SYS means the path crosses PCIe and the interconnect between NUMA nodes."
+          }
+        },
+        "L3": {
+          "effect": "All-Reduce between compute nodes takes 38 ms instead of 15 ms. A test inside one compute node stays normal because it uses NVLink.",
+          "evidence": {
+            "label": "synthetic",
+            "note": "38 ms is a lab value. That the single-node test stays normal is reasoned, not measured."
+          }
+        },
+        "L4": {
+          "effect": "The training step grows from 85 ms to 108 ms.",
+          "evidence": {
+            "label": "synthetic",
+            "note": "Calculated from the lab times.",
+            "calculation": "70 + 38 = 108"
+          }
+        }
+      },
+      "expected": {
+        "command": "gpu-triage triage",
+        "verdict": "FAIL",
+        "finding": "RAIL_NOT_PIX",
+        "next_action": "Drain the compute node, then check the PCIe path between GPU 3 and NIC 3."
+      },
+      "step": {
+        "compute_ms": 70,
+        "sync_ms": 38,
+        "wait_ms": 0.0,
+        "total_ms": 108,
+        "increase_pct": 27.1
+      },
+      "topology": "        GPU0    GPU1    GPU2    GPU3    GPU4    GPU5    GPU6    GPU7    NIC0    NIC1    NIC2    NIC3    NIC4    NIC5    NIC6    NIC7    CPU Affinity    NUMA Affinity\nGPU0     X      NV18    NV18    NV18    NV18    NV18    NV18    NV18    PIX     NODE    NODE    NODE    SYS     SYS     SYS     SYS     0-55            0\nGPU1    NV18     X      NV18    NV18    NV18    NV18    NV18    NV18    NODE    PIX     NODE    NODE    SYS     SYS     SYS     SYS     0-55            0\nGPU2    NV18    NV18     X      NV18    NV18    NV18    NV18    NV18    NODE    NODE    PIX     NODE    SYS     SYS     SYS     SYS     0-55            0\nGPU3    NV18    NV18    NV18     X      NV18    NV18    NV18    NV18    NODE    NODE    NODE    SYS     SYS     SYS     SYS     SYS     0-55            0\nGPU4    NV18    NV18    NV18    NV18     X      NV18    NV18    NV18    SYS     SYS     SYS     SYS     PIX     NODE    NODE    NODE    56-111          1\nGPU5    NV18    NV18    NV18    NV18    NV18     X      NV18    NV18    SYS     SYS     SYS     SYS     NODE    PIX     NODE    NODE    56-111          1\nGPU6    NV18    NV18    NV18    NV18    NV18    NV18     X      NV18    SYS     SYS     SYS     SYS     NODE    NODE    PIX     NODE    56-111          1\nGPU7    NV18    NV18    NV18    NV18    NV18    NV18    NV18     X      SYS     SYS     SYS     SYS     NODE    NODE    NODE    PIX     56-111          1\nNIC0    PIX     NODE    NODE    NODE    SYS     SYS     SYS     SYS      X      NODE    NODE    NODE    SYS     SYS     SYS     SYS\nNIC1    NODE    PIX     NODE    NODE    SYS     SYS     SYS     SYS     NODE     X      NODE    NODE    SYS     SYS     SYS     SYS\nNIC2    NODE    NODE    PIX     NODE    SYS     SYS     SYS     SYS     NODE    NODE     X      NODE    SYS     SYS     SYS     SYS\nNIC3    NODE    NODE    NODE    SYS     SYS     SYS     SYS     SYS     NODE    NODE    NODE     X      SYS     SYS     SYS     SYS\nNIC4    SYS     SYS     SYS     SYS     PIX     NODE    NODE    NODE    SYS     SYS     SYS     SYS      X      NODE    NODE    NODE\nNIC5    SYS     SYS     SYS     SYS     NODE    PIX     NODE    NODE    SYS     SYS     SYS     SYS     NODE     X      NODE    NODE\nNIC6    SYS     SYS     SYS     SYS     NODE    NODE    PIX     NODE    SYS     SYS     SYS     SYS     NODE    NODE     X      NODE\nNIC7    SYS     SYS     SYS     SYS     NODE    NODE    NODE    PIX     SYS     SYS     SYS     SYS     NODE    NODE    NODE     X\n\nLegend:\n  X    = Self\n  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)\n  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node\n  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)\n  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)\n  PIX  = Connection traversing at most a single PCIe bridge\n  NV#  = Connection traversing a bonded set of # NVLinks\n\nNIC Legend:\n  NIC0: mlx5_0\n  NIC1: mlx5_1\n  NIC2: mlx5_2\n  NIC3: mlx5_3\n  NIC4: mlx5_4\n  NIC5: mlx5_5\n  NIC6: mlx5_6\n  NIC7: mlx5_7\n"
+    },
+    {
+      "id": "sw_power_cap",
+      "title": "A lowered power limit slows every GPU evenly",
+      "platform": "hgx_h100_sxm5",
+      "kind": "telemetry",
+      "samples": 10,
+      "origin": {
+        "scope": "compute node",
+        "part": "Power limit set by software on all eight GPUs",
+        "evidence": {
+          "label": "inferred",
+          "note": "The flag proves a limit is active. It does not say who set it."
+        }
+      },
+      "signals": [
+        {
+          "field": "event_reasons",
+          "value": [
+            "SW_POWER_CAP"
+          ],
+          "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
+          "evidence": {
+            "label": "documented",
+            "sources": [
+              "https://docs.nvidia.com/deploy/nvml-api/620/api/group__nvmlClocksEventReasons.html",
+              "https://docs.nvidia.com/deploy/nvidia-smi/index.html"
+            ],
+            "note": "Clocks are reduced because the GPU would exceed its power limit."
+          }
+        },
+        {
+          "field": "temperature_gpu_c",
+          "value": 55,
+          "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
+          "evidence": {
+            "label": "synthetic",
+            "note": "Less power means a cooler GPU."
+          }
+        },
+        {
+          "field": "clocks_sm_mhz",
+          "value": 1605,
+          "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
+          "evidence": {
+            "label": "synthetic",
+            "note": "The cube law estimates 1770 MHz at 500 W, so 1605 MHz does not come from that formula."
+          }
+        },
+        {
+          "field": "power_draw_w",
+          "value": 498.2,
+          "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
+          "evidence": {
+            "label": "synthetic",
+            "note": "Just under the limit."
+          }
+        },
+        {
+          "field": "power_limit_w",
+          "value": 500.0,
+          "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
+          "evidence": {
+            "label": "synthetic",
+            "note": "A site policy chosen for the lab."
+          }
+        }
+      ],
+      "layers": {
+        "L0": {
+          "effect": "Lower clocks let the GPU stay inside the power limit.",
+          "evidence": {
+            "label": "documented",
+            "sources": [
+              "https://docs.nvidia.com/deploy/nvml-api/620/api/group__nvmlClocksEventReasons.html"
+            ]
+          }
+        },
+        "L1": {
+          "effect": "All eight GPUs show SW Power Cap and sit just under 500 W.",
+          "evidence": {
+            "label": "synthetic",
+            "note": "Lab values."
+          }
+        },
+        "L2": {
+          "effect": "No fabric change.",
+          "evidence": {
+            "label": "inferred",
+            "note": "The fault does not touch a link."
+          }
+        },
+        "L3": {
+          "effect": "Every GPU needs 86.4 ms of compute, so none of them waits.",
+          "evidence": {
+            "label": "inferred",
+            "note": "Assumes compute time scales with 1 / SM clock.",
+            "calculation": "70 * 1980 / 1605 = 86.4"
+          }
+        },
+        "L4": {
+          "effect": "The training step grows from 85 ms to 101.4 ms.",
+          "evidence": {
+            "label": "inferred",
+            "note": "Assumes compute time scales with 1 / SM clock.",
+            "calculation": "70 * 1980 / 1605 + 15 = 101.4"
+          }
+        }
+      },
+      "expected": {
+        "command": "gpu-triage throttle",
+        "verdict": "SW_POWER_CAP",
+        "next_action": "Find who set the limit and confirm it is intentional."
+      },
+      "step": {
+        "compute_ms": 86.4,
+        "sync_ms": 15,
+        "wait_ms": 0.0,
+        "total_ms": 101.4,
+        "increase_pct": 19.2
+      },
+      "reading": {
+        "temperature_gpu_c": 55,
+        "power_draw_w": 498.2,
+        "power_limit_w": 500.0,
+        "clocks_sm_mhz": 1605,
+        "mask": "0x0000000000000004"
+      }
+    },
+    {
+      "id": "thermal_slowdown",
+      "title": "One GPU overheats and software slows it down",
+      "platform": "hgx_h100_sxm5",
+      "kind": "telemetry",
+      "samples": 15,
+      "origin": {
+        "scope": "gpu",
+        "part": "GPU cooling path: airflow, heatsink or thermal interface",
+        "evidence": {
+          "label": "inferred",
+          "note": "The flag proves the GPU is too warm. It does not say which cooling part failed."
+        }
+      },
+      "signals": [
+        {
+          "field": "event_reasons",
+          "value": [
+            "SW_THERMAL_SLOWDOWN"
+          ],
+          "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
+          "evidence": {
+            "label": "documented",
+            "sources": [
+              "https://docs.nvidia.com/deploy/nvml-api/620/api/group__nvmlClocksEventReasons.html",
+              "https://docs.nvidia.com/deploy/nvidia-smi/index.html"
+            ],
+            "note": "Software lowers the clocks to keep the GPU at or below its maximum operating temperature."
+          }
+        },
+        {
+          "field": "temperature_gpu_c",
+          "value": 84,
+          "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
+          "evidence": {
+            "label": "synthetic",
+            "note": "Above the 83 C maximum operating line and below the 85 C hardware slowdown line."
+          }
+        },
+        {
+          "field": "clocks_sm_mhz",
+          "start": 1680,
+          "end": 1395,
+          "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
+          "evidence": {
+            "label": "synthetic",
+            "note": "A gradual software cut of less than half, so no hardware slowdown bit is set."
+          }
+        },
+        {
+          "field": "power_draw_w",
+          "start": 612.0,
+          "end": 488.0,
+          "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
+          "evidence": {
+            "label": "synthetic",
+            "note": "Power falls with the clock."
+          }
+        },
+        {
+          "field": "power_limit_w",
+          "value": 700.0,
+          "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
+          "evidence": {
+            "label": "documented",
+            "sources": [
+              "https://www.nvidia.com/en-us/data-center/h100/"
+            ]
+          }
+        }
+      ],
+      "layers": {
+        "L0": {
+          "effect": "The GPU die is above its maximum operating temperature.",
+          "evidence": {
+            "label": "synthetic",
+            "note": "84 C against the lab line of 83 C."
+          }
+        },
+        "L1": {
+          "effect": "nvidia-smi shows SW Thermal Slowdown and the SM clock falls 29.55% to 1395 MHz.",
+          "evidence": {
+            "label": "synthetic",
+            "note": "Calculated from the lab clocks.",
+            "calculation": "(1980 - 1395) / 1980 * 100 = 29.55"
+          }
+        },
+        "L2": {
+          "effect": "No fabric change. NVLink and the NIC rails keep their healthy readings.",
+          "evidence": {
+            "label": "inferred",
+            "note": "The fault does not touch a link."
+          }
+        },
+        "L3": {
+          "effect": "The slow GPU needs 99.4 ms of compute, so the other seven wait 29.4 ms.",
+          "evidence": {
+            "label": "inferred",
+            "note": "Assumes compute time scales with 1 / SM clock.",
+            "calculation": "70 * 1980 / 1395 = 99.4"
+          }
+        },
+        "L4": {
+          "effect": "The training step grows from 85 ms to 114.4 ms.",
+          "evidence": {
+            "label": "inferred",
+            "note": "Assumes compute time scales with 1 / SM clock.",
+            "calculation": "70 * 1980 / 1395 + 15 = 114.4"
+          }
+        }
+      },
+      "expected": {
+        "command": "gpu-triage throttle",
+        "verdict": "THERMAL_SLOWDOWN",
+        "next_action": "Do not RMA the GPU. Check fans, intake airflow and heatsink seating first."
+      },
+      "step": {
+        "compute_ms": 99.4,
+        "sync_ms": 15,
+        "wait_ms": 29.4,
+        "total_ms": 114.4,
+        "increase_pct": 34.5
+      },
+      "reading": {
+        "temperature_gpu_c": 84,
+        "power_draw_w": 488.0,
+        "power_limit_w": 700.0,
+        "clocks_sm_mhz": 1395.0,
+        "mask": "0x0000000000000020"
+      }
+    }
+  ]
+}

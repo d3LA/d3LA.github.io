@@ -1,0 +1,36 @@
+# d3LA portfolio
+
+AI infrastructure portfolio. Vite, React and TypeScript with hash routing, deployed to GitHub Pages from `master`.
+
+## Commands
+- Install: `npm ci`
+- Develop: `npm run dev`
+- Check before every PR: `npm run typecheck && npm run lint && npm run build`
+
+## Structure
+- `src/data/`: profile, notes and stack content
+- `src/modules/learn/registry.tsx`: register Learn modules here
+- `#/stack` (Silicon to Tokens) is its own top-level tab
+
+## Rules
+- Fault values come from the exported fault library. Never type them into a component.
+- Show evidence labels wherever a value is synthetic or inferred.
+- Public, personal and open-source work only. No employer systems, tools, procedures or data.
+- Ask before changing the certifications list.
+
+## Design
+- Themes: Light and Warm Lab Dark, with Auto following the OS. In dark mode every surface is dark, cards included.
+- Dark palette: `#131311` base, `#1e1d1a` surface, `#f2ede4` text, `#e09f3e` amber, `#5eead4` teal.
+- No horizontal page overflow from 360 px up. Long commands scroll inside their own box.
+- Support keyboard use and reduced motion.
+
+## Writing
+- Formal, plain and direct. Normal capitalization. No Oxford commas and no em-dashes.
+- No "not X, but Y" contrasts, staged openers, dramatic closers or buzzwords.
+- Say "NVIDIA AIIO", "Building in public" and "throttle state". Never "clamp".
+- Say which node is meant: compute node or NUMA node.
+- Show the command with its output, in the exact format that tool prints.
+
+## Pull requests
+- Check Light and Warm Lab Dark at 360, 768 and 1280 px.
+- Never merge. The maintainer merges.

@@ -1,3 +1,19 @@
+import {
+  FACTS,
+  FULL_CLOCK,
+  HEALTHY,
+  HOT_GPU,
+  NODE_READINGS,
+  POWER_BRAKE,
+  POWER_CAP,
+  SITE_VALUES,
+  THERMAL,
+  clockDrop,
+  cubeLawClock,
+  powerText,
+  shortMask,
+  smiValues,
+} from './faults'
 import type { StackLayer } from './layers'
 
 export type NoteCallout = {
@@ -33,31 +49,19 @@ export type Note = {
   footnote?: string
 }
 
-export const TOPO_MATRIX = `$ nvidia-smi topo -m
-        GPU0   GPU1   GPU2   GPU3   GPU4   GPU5   GPU6   GPU7   NIC0   NIC1   NIC2   NIC3   NIC4   NIC5   NIC6   NIC7        CPU Affinity  NUMA Affinity
-GPU0       X   NV18   NV18   NV18   NV18   NV18   NV18   NV18    PIX   NODE   NODE   NODE    SYS    SYS    SYS    SYS        0-55,112-167              0
-GPU1    NV18      X   NV18   NV18   NV18   NV18   NV18   NV18   NODE    PIX   NODE   NODE    SYS    SYS    SYS    SYS        0-55,112-167              0
-GPU2    NV18   NV18      X   NV18   NV18   NV18   NV18   NV18   NODE   NODE    PIX   NODE    SYS    SYS    SYS    SYS        0-55,112-167              0
-GPU3    NV18   NV18   NV18      X   NV18   NV18   NV18   NV18   NODE   NODE   NODE    PIX    SYS    SYS    SYS    SYS        0-55,112-167              0
-GPU4    NV18   NV18   NV18   NV18      X   NV18   NV18   NV18    SYS    SYS    SYS    SYS    PIX   NODE   NODE   NODE      56-111,168-223              1
-GPU5    NV18   NV18   NV18   NV18   NV18      X   NV18   NV18    SYS    SYS    SYS    SYS   NODE    PIX   NODE   NODE      56-111,168-223              1
-GPU6    NV18   NV18   NV18   NV18   NV18   NV18      X   NV18    SYS    SYS    SYS    SYS   NODE   NODE    PIX   NODE      56-111,168-223              1
-GPU7    NV18   NV18   NV18   NV18   NV18   NV18   NV18      X    SYS    SYS    SYS    SYS   NODE   NODE   NODE    PIX      56-111,168-223              1
-NIC0     PIX   NODE   NODE   NODE    SYS    SYS    SYS    SYS      X   NODE   NODE   NODE    SYS    SYS    SYS    SYS        0-55,112-167              0
-NIC1    NODE    PIX   NODE   NODE    SYS    SYS    SYS    SYS   NODE      X   NODE   NODE    SYS    SYS    SYS    SYS        0-55,112-167              0
-NIC2    NODE   NODE    PIX   NODE    SYS    SYS    SYS    SYS   NODE   NODE      X   NODE    SYS    SYS    SYS    SYS        0-55,112-167              0
-NIC3    NODE   NODE   NODE    PIX    SYS    SYS    SYS    SYS   NODE   NODE   NODE      X    SYS    SYS    SYS    SYS        0-55,112-167              0
-NIC4     SYS    SYS    SYS    SYS    PIX   NODE   NODE   NODE    SYS    SYS    SYS    SYS      X   NODE   NODE   NODE      56-111,168-223              1
-NIC5     SYS    SYS    SYS    SYS   NODE    PIX   NODE   NODE    SYS    SYS    SYS    SYS   NODE      X   NODE   NODE      56-111,168-223              1
-NIC6     SYS    SYS    SYS    SYS   NODE   NODE    PIX   NODE    SYS    SYS    SYS    SYS   NODE   NODE      X   NODE      56-111,168-223              1
-NIC7     SYS    SYS    SYS    SYS   NODE   NODE   NODE    PIX    SYS    SYS    SYS    SYS   NODE   NODE   NODE      X      56-111,168-223              1
+export const TOPO_MATRIX = `$ nvidia-smi topo -m\n${HEALTHY.topology.trimEnd()}`
 
-Legend:
-  X    = Self
-  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g. UPI/xGMI)
-  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node
-  PIX  = Connection traversing at most a single PCIe bridge
-  NV#  = Connection traversing a bonded set of # NVLinks`
+const hot = THERMAL.reading
+const cap = POWER_CAP.reading
+const brake = POWER_BRAKE.reading
+const healthyGpu = NODE_READINGS.healthy[HOT_GPU]
+const limitW = FACTS.max_power_limit_w.value
+const maxTemp = FACTS.max_operating_temp_c.value
+const computeMs = HEALTHY.step.compute_ms
+
+function powerCut(watts: number): string {
+  return `${Math.round((1 - watts / limitW) * 100)}%`
+}
 
 // Append Day 3, Day 4, ... here. Keep slug stable once published.
 export const notes: Note[] = [
@@ -137,7 +141,7 @@ export const notes: Note[] = [
       {
         paragraphs: [
           'In distributed training, training step time is the primary health metric ML engineers watch. One training step covers the forward pass, gradient computation in the backward pass, gradient synchronization across all GPUs via All-Reduce (the collective communication step where every GPU exchanges and averages its computed gradients with all other GPUs so every rank updates to the same weights before starting the next step) and the weight update.',
-          'Every rank has to reach the All-Reduce sync barrier before the next step starts. If all eight GPUs on an H100/H200 node run healthy at 1980 MHz, compute finishes in 70 ms and All-Reduce sync takes 15 ms for an 85 ms step. If one GPU throttles by ~30% to 1395 MHz, its compute stretches to 100 ms, leaving the other seven healthy GPUs sitting idle for 30 ms waiting at the barrier and pushing the whole step to 115 ms.',
+          `Every rank has to reach the All-Reduce sync barrier before the next step starts. In this lab example, all eight GPUs on an H100/H200 compute node run healthy at ${FULL_CLOCK} MHz, compute finishes in ${computeMs} ms and All-Reduce sync takes ${HEALTHY.step.sync_ms} ms for an ${HEALTHY.step.total_ms} ms step. If one GPU throttles by ${clockDrop(hot)} to ${hot.clocks_sm_mhz} MHz, its compute stretches to ${THERMAL.step.compute_ms} ms, leaving the other seven healthy GPUs idle for ${THERMAL.step.wait_ms} ms at the barrier and pushing the whole step to ${THERMAL.step.total_ms} ms.`,
           'At cluster scale, one throttled GPU can stall 1,000+ healthy GPUs at that same sync barrier. A fan, thermal interface or PSU issue on the data center floor surfaces directly as a step-time regression at the training layer.',
         ],
         visual: 'straggler-step-timeline',
@@ -146,25 +150,25 @@ export const notes: Note[] = [
         heading: 'Reading nvidia-smi During a Straggler Event',
         paragraphs: [
           'When an ML engineer pages operations about a slow rank, nvidia-smi separates the three throttle states in a few seconds by comparing temperature, power draw against the active limit, SM clock and the throttle bitmask (clocks_throttle_reasons.active).',
-          'Query GPU 7 for this tray. FAN 6 sits on the front-right intake wall above the GPU 3 to GPU 7 lane. When FAN 6 stalls, upstream GPU 3 still runs warm at 78 °C and 1980 MHz, while downstream GPU 7 breathes pre-heated exhaust and hits the thermal wall first.',
+          `Query GPU 7 for this tray. FAN 6 sits on the front-right intake wall above the GPU 3 to GPU 7 lane. When FAN 6 stalls, upstream GPU 3 still runs warm at ${SITE_VALUES.upstreamTempC} °C and ${FULL_CLOCK} MHz, while downstream GPU 7 breathes pre-heated exhaust and passes its ${maxTemp} °C maximum operating temperature first.`,
         ],
         code: `$ nvidia-smi -i 7 --query-gpu=timestamp,index,temperature.gpu,power.draw,power.limit,clocks.current.sm,clocks_throttle_reasons.active --format=csv
 # Healthy baseline (P0)
 timestamp, index, temperature.gpu, power.draw [W], power.limit [W], clocks.current.sm [MHz], clocks_throttle_reasons.active
-2026/12/27 14:10:00.112, 7, 62, 685.40 W, 700.00 W, 1980 MHz, 0x0000000000000000
+2026/12/27 14:10:00.112, 7, ${smiValues(healthyGpu)}
 
-# Snapshot A: 14:28 Thermal Slowdown (SW + HW)
-2026/12/27 14:28:00.104, 7, 88, 488.15 W, 700.00 W, 1395 MHz, 0x0000000000000060
+# Snapshot A: 14:28 SW Thermal Slowdown
+2026/12/27 14:28:00.104, 7, ${smiValues(hot)}
 
 # Snapshot B: 14:48 SW Power Cap (Rack / Fleet Power Manager)
-2026/12/27 14:48:00.098, 7, 55, 498.20 W, 500.00 W, 1605 MHz, 0x0000000000000004
+2026/12/27 14:48:00.098, 7, ${smiValues(cap)}
 
-# Hardware Power Brake (CPLD PWR_BRK#)
-2026/12/27 14:52:14.003, 7, 58, 210.60 W, 700.00 W, 615 MHz, 0x0000000000000080`,
+# Hardware Power Brake (PWR_BRK#)
+2026/12/27 14:52:14.003, 7, ${smiValues(brake)}`,
         bullets: [
-          'THERMAL_SLOWDOWN (0x60): Temperature hits the slowdown line (88 °C), SM clock drops (1395 MHz) and power falls well below the 700 W limit (488 W) because the silicon is backing off to protect itself from heat. This points to cooling or airflow rather than a bad GPU.',
-          'SW_POWER_CAP (0x04): Silicon stays cool (55 °C), power hugs a lowered limit (498 / 500 W) and clocks trim uniformly across all eight GPUs (1605 MHz). Check Fleet Power Manager, Redfish PowerLimit, Slurm nvidia-smi -pl or PSU/PDB shelf policy.',
-          'HW_POWER_BRAKE (0x80): The board CPLD¹ asserts the PWR_BRK# pin directly to the GPUs, bypassing Linux and slamming clocks down to protect the tray. Check PSU redundancy, PDB rails and the BMC System Event Log (SEL) for Over-Current Protection (OCP)¹ or rail droop.',
+          `THERMAL_SLOWDOWN (${shortMask(hot.mask)}): The GPU passes its maximum operating temperature (${hot.temperature_gpu_c} °C against ${maxTemp} °C), software lowers the SM clock to ${hot.clocks_sm_mhz} MHz and power falls to ${powerText(hot)}. This points to cooling or airflow before a bad GPU. HW Thermal Slowdown (0x40) is the harder stop. It always arrives with HW Slowdown (0x08) and cuts the clock by half or more.`,
+          `SW_POWER_CAP (${shortMask(cap.mask)}): Silicon stays cool (${cap.temperature_gpu_c} °C), power hugs a lowered limit (${powerText(cap)}) and clocks trim uniformly across all eight GPUs (${cap.clocks_sm_mhz} MHz). Check Fleet Power Manager, Redfish PowerLimit, Slurm nvidia-smi -pl or PSU/PDB shelf policy.`,
+          `HW_POWER_BRAKE (${shortMask(brake.mask)}): The system asserts the PWR_BRK# pin on the GPUs and the hardware cuts the clock (${brake.clocks_sm_mhz} MHz, ${powerText(brake)}). The mask holds two flags, HW Slowdown (0x08) and HW Power Brake (0x80), which are active together. Check PSU redundancy, PDB¹ rails and the BMC System Event Log (SEL) for Over-Current Protection (OCP)¹ or rail droop.`,
         ],
         visual: 'hgx-tray-throttle-sim',
       },
@@ -172,15 +176,15 @@ timestamp, index, temperature.gpu, power.draw [W], power.limit [W], clocks.curre
         heading: 'The Physics: Dynamic Power Scaling and the PWR_BRK# Timing Window',
         paragraphs: [
           'Dynamic switching power in CMOS silicon follows P = C · V² · f, where C is switching capacitance, V is supply voltage and f is clock frequency. Because lower clock speeds also allow the voltage regulator (VRM)¹ to step down supply voltage (V ∝ f over the operating range), dynamic power scales roughly with the cube of frequency (P ∝ f³).',
-          'That cube-law relationship is why a Fleet Power Manager works so well during rack power events. Cutting GPU power by ~29% (700 W down to 500 W) only reduces SM clock by ~19% (1980 MHz down to 1605 MHz), and applying the cap evenly across all eight GPUs avoids creating a single straggler.',
-          'Hardware power brake (0x80) operates on a completely different timescale. If a PSU drops out on a loaded tray, the surviving PSUs have roughly a 15 ms hold-up window before their output voltage collapses or trips OCP. Linux telemetry polling and software power caps are too slow for that window, so the CPLD asserts PWR_BRK# in under 100 µs to cut GPU current draw before the tray powers off.',
+          `That cube-law relationship is why a power cap costs less speed than it saves in power. For a ${powerCut(cap.power_limit_w)} cut (${limitW} W down to ${cap.power_limit_w} W) the rule estimates about ${cubeLawClock(cap.power_limit_w)} MHz. It is a best case, because memory and leakage power do not fall with the clock. This lab sample uses ${cap.clocks_sm_mhz} MHz, a ${clockDrop(cap)} drop. Applying the cap evenly across all eight GPUs avoids creating a single straggler.`,
+          'The hardware power brake works on a much shorter timescale. As an example, one 2,000 W server PSU specification holds its output for 10 ms after input power is lost, at up to 70% load. Software that polls once a second or once a minute is too slow for that window. The PCIe standard gives an add-in card 10 µs to cut its power once the brake signal is asserted. No public figure was found for an SXM GPU. Sources are in the evidence table under the tray simulator when the power brake is selected.',
         ],
         formula: {
           title: 'Clock slowdown from the SM clock drop',
           lines: [
             'slowdown % = (baseline_clock - min_sm_clock) / baseline_clock × 100',
-            '1980 MHz → 1395 MHz = 29.55% thermal straggler tax. One GPU stalls seven healthy GPUs.',
-            '1980 MHz → 1605 MHz = 18.94% uniform power-cap tax. All eight GPUs stay balanced.',
+            `${FULL_CLOCK} MHz → ${hot.clocks_sm_mhz} MHz = ${clockDrop(hot)} thermal straggler tax. One GPU stalls seven healthy GPUs.`,
+            `${FULL_CLOCK} MHz → ${cap.clocks_sm_mhz} MHz = ${clockDrop(cap)} uniform power-cap tax. All eight GPUs stay balanced.`,
           ],
         },
       },
@@ -190,7 +194,7 @@ timestamp, index, temperature.gpu, power.draw [W], power.limit [W], clocks.curre
           'Once nvidia-smi isolates the throttle state, physical inspection depends on the cooling architecture:',
         ],
         bullets: [
-          'Air-cooled H100/H200 trays: Verify fan tachometers, front intake airflow, rack blanking panels, thermal interface material (TIM)¹ and heatsink seating for 0x60. Trace the PSU, PDB¹ and VRM power path for 0x80.',
+          'Air-cooled H100/H200 trays: Verify fan tachometers, front intake airflow, rack blanking panels, thermal interface material (TIM)¹ and heatsink seating for a thermal flag. Trace the PSU, PDB¹ and VRM¹ power path for a power brake.',
           'Liquid-cooled GB200/GB300/VR200 trays: Check inlet/outlet delta-T, cold-plate temperature sensors, quick-disconnect seating, Coolant Distribution Unit (CDU)¹ flow and leak rope status for thermal throttling. Check supply voltage from the PDB to the Bianca compute boards for power faults.',
         ],
         calloutTitle: 'Worked Case: Same Node, Two Different Drains',
@@ -198,7 +202,7 @@ timestamp, index, temperature.gpu, power.draw [W], power.limit [W], clocks.curre
           {
             title: 'GPU 7 · DRAIN_THERMAL',
             tone: 'thermal',
-            body: '88 °C · 488 / 700 W · SW and HW Thermal Slowdown active. FAN 6 stalled and starved the right-hand lane, so GPU 7 hit the slowdown line while power fell well below 700 W. Keep the node drained for a fan module swap and thermal validation before considering an RMA.',
+            body: `${hot.temperature_gpu_c} °C · ${powerText(hot)} · SW Thermal Slowdown active. FAN 6 stalled and starved the right-hand lane, so GPU 7 passed its maximum operating temperature while power fell well below ${limitW} W. Keep the compute node drained for a fan module swap and thermal validation before considering an RMA.`,
           },
           {
             title: 'GPU 5 · DRAIN_RMA',

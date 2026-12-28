@@ -1,18 +1,24 @@
 import { useMemo, useState } from 'react'
+import { EvidencePanel } from '../../components/EvidencePanel'
+import {
+  FULL_CLOCK,
+  HEALTHY,
+  HEALTHY_POWER_TEXT,
+  HEALTHY_TEMP_TEXT,
+  HOT_GPU,
+  NODE_READINGS,
+  POWER_BRAKE,
+  POWER_CAP,
+  SITE_VALUES,
+  THERMAL,
+  UPSTREAM_GPU,
+  powerText,
+  shortMask,
+  type NodeState,
+} from '../../data/faults'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { PacketPath } from '../learn/topo/PacketPath'
 import { MONO, ModeToggle, NoteFigure } from './noteVizShared'
-
-type Mode = 'healthy' | 'thermal' | 'cap' | 'brake'
-
-type GpuReadout = {
-  temp: number
-  power: number
-  limit: number
-  clock: number
-  hot?: boolean
-  warm?: boolean
-}
 
 const FAN_XS = [108, 268, 428, 588, 748, 1000]
 const GPU_W = 243
@@ -22,8 +28,13 @@ const GPU_GAP_Y = 12
 const GPU_ORIGIN_X = 36
 const GPU_ORIGIN_Y = 184
 
+const FANS_OK = [true, true, true, true, true, true]
+const hot = THERMAL.reading
+const cap = POWER_CAP.reading
+const brake = POWER_BRAKE.reading
+
 const MODES: Record<
-  Mode,
+  NodeState,
   {
     label: string
     mask: string
@@ -33,92 +44,68 @@ const MODES: Record<
     psuTrip: number | null
     fleetCap: boolean
     pwrBrk: boolean
-    gpus: GpuReadout[]
     caption: string
   }
 > = {
   healthy: {
     label: 'Healthy (P0)',
-    mask: '0x000000000000',
+    mask: HEALTHY.readings[0].mask,
     path: 'M 114 500 L 114 476 L 156 476',
     pathColor: 'var(--accent)',
-    fansOk: [true, true, true, true, true, true],
+    fansOk: FANS_OK,
     psuTrip: null,
     fleetCap: false,
     pwrBrk: false,
-    gpus: Array.from({ length: 8 }, () => ({
-      temp: 62,
-      power: 685,
-      limit: 700,
-      clock: 1980,
-    })),
-    caption:
-      'Healthy P0: 62 °C, 685 / 700 W and 1980 MHz. Front fans pull cold-aisle air into the baseboard. Rear PSUs feed PDB, then VRM, then all eight GPUs.',
+    caption: `Healthy P0: ${HEALTHY_TEMP_TEXT}, ${HEALTHY_POWER_TEXT} and ${FULL_CLOCK} MHz. Front fans pull cold-aisle air into the baseboard. Rear PSUs feed PDB, then VRM, then all eight GPUs.`,
   },
   thermal: {
-    label: '14:28 Thermal (0x60)',
-    mask: '0x000000000060',
+    label: `14:28 Thermal (${shortMask(hot.mask)})`,
+    mask: hot.mask,
     path: 'M 1000 148 L 1000 396',
     pathColor: 'var(--amber)',
     fansOk: [true, true, true, true, true, false],
     psuTrip: null,
     fleetCap: false,
     pwrBrk: false,
-    gpus: Array.from({ length: 8 }, (_, index) => {
-      if (index === 7) {
-        return { temp: 88, power: 488, limit: 700, clock: 1395, hot: true }
-      }
-      if (index === 3) {
-        return { temp: 78, power: 685, limit: 700, clock: 1980, warm: true }
-      }
-      return { temp: 62, power: 685, limit: 700, clock: 1980 }
-    }),
-    caption:
-      '14:28 thermal throttling: FAN 6 stalls and starves the right-hand lane. Upstream GPU 3 warms to 78 °C. Downstream GPU 7 breathes pre-heated exhaust and hits 88 °C, 488 / 700 W and 1395 MHz. Mask 0x60 is THERMAL_SLOWDOWN.',
+    caption: `14:28 thermal throttling: FAN 6 stalls and starves the right-hand lane. Upstream GPU 3 warms to ${SITE_VALUES.upstreamTempC} °C. Downstream GPU 7 breathes pre-heated exhaust and reaches ${hot.temperature_gpu_c} °C, ${powerText(hot)} and ${hot.clocks_sm_mhz} MHz. Mask ${shortMask(hot.mask)} is THERMAL_SLOWDOWN.`,
   },
   cap: {
-    label: '14:48 SW Cap (0x04)',
-    mask: '0x000000000004',
+    label: `14:48 SW Cap (${shortMask(cap.mask)})`,
+    mask: cap.mask,
     path: 'M 796 426 L 796 408 L 540 408 L 540 396',
     pathColor: 'var(--accent-2)',
-    fansOk: [true, true, true, true, true, true],
+    fansOk: FANS_OK,
     psuTrip: null,
     fleetCap: true,
     pwrBrk: false,
-    gpus: Array.from({ length: 8 }, () => ({
-      temp: 55,
-      power: 498,
-      limit: 500,
-      clock: 1605,
-    })),
-    caption:
-      '14:48 software cap: Fleet Power Manager holds 500 W. All eight GPUs sit at 55 °C, 498 / 500 W and 1605 MHz.',
+    caption: `14:48 software cap: Fleet Power Manager holds ${cap.power_limit_w} W. All eight GPUs sit at ${cap.temperature_gpu_c} °C, ${powerText(cap)} and ${cap.clocks_sm_mhz} MHz.`,
   },
   brake: {
-    label: 'HW Brake (0x80)',
-    mask: '0x000000000080',
+    label: `HW Brake (${shortMask(brake.mask)})`,
+    mask: brake.mask,
     path: 'M 282 500 L 282 484 L 796 484 L 796 476',
     pathColor: 'var(--red)',
-    fansOk: [true, true, true, true, true, true],
+    fansOk: FANS_OK,
     psuTrip: 2,
     fleetCap: false,
     pwrBrk: true,
-    gpus: Array.from({ length: 8 }, () => ({
-      temp: 58,
-      power: 210,
-      limit: 700,
-      clock: 615,
-    })),
-    caption:
-      'Hardware brake: PSU 2 trips, the CPLD asserts PWR_BRK# and all eight GPUs drop to 58 °C, 210 / 700 W and 615 MHz.',
+    caption: `Hardware brake: PSU 2 trips, the system asserts PWR_BRK# and all eight GPUs drop to ${brake.clocks_sm_mhz} MHz and ${powerText(brake)}.`,
   },
 }
 
-function gpuFill(mode: Mode, gpu: GpuReadout): string {
-  if (mode === 'thermal' && gpu.hot) {
+type GpuRole = 'hot' | 'warm' | undefined
+
+function gpuRole(mode: NodeState, index: number): GpuRole {
+  if (mode !== 'thermal') return undefined
+  if (index === HOT_GPU) return 'hot'
+  return index === UPSTREAM_GPU ? 'warm' : undefined
+}
+
+function gpuFill(mode: NodeState, role: GpuRole): string {
+  if (role === 'hot') {
     return 'color-mix(in srgb, var(--amber) 32%, var(--svg-chip))'
   }
-  if (mode === 'thermal' && gpu.warm) {
+  if (role === 'warm') {
     return 'color-mix(in srgb, var(--amber) 14%, var(--svg-chip))'
   }
   if (mode === 'cap') {
@@ -130,9 +117,9 @@ function gpuFill(mode: Mode, gpu: GpuReadout): string {
   return 'var(--svg-chip)'
 }
 
-function gpuStroke(mode: Mode, gpu: GpuReadout): string {
-  if (mode === 'thermal' && gpu.hot) return 'var(--amber)'
-  if (mode === 'thermal' && gpu.warm) return 'color-mix(in srgb, var(--amber) 70%, var(--line-strong))'
+function gpuStroke(mode: NodeState, role: GpuRole): string {
+  if (role === 'hot') return 'var(--amber)'
+  if (role === 'warm') return 'color-mix(in srgb, var(--amber) 70%, var(--line-strong))'
   if (mode === 'cap') return 'var(--accent-2)'
   if (mode === 'brake') return 'var(--red)'
   return 'var(--line-strong)'
@@ -148,7 +135,7 @@ function gpuBox(index: number): { x: number; y: number } {
 }
 
 export function HgxTrayThrottleSim() {
-  const [mode, setMode] = useState<Mode>('healthy')
+  const [mode, setMode] = useState<NodeState>('healthy')
   const reduced = usePrefersReducedMotion()
   const scene = MODES[mode]
   const fanClass = useMemo(
@@ -164,16 +151,16 @@ export function HgxTrayThrottleSim() {
       controls={
         <ModeToggle
           value={mode}
-          onChange={(id) => setMode(id as Mode)}
-          options={[
-            { id: 'healthy', label: 'Healthy (P0)' },
-            { id: 'thermal', label: '14:28 Thermal (0x60)' },
-            { id: 'cap', label: '14:48 SW Cap (0x04)' },
-            { id: 'brake', label: 'HW Brake (0x80)' },
-          ]}
+          onChange={(id) => setMode(id as NodeState)}
+          options={Object.entries(MODES).map(([id, { label }]) => ({ id, label }))}
         />
       }
-      caption={scene.caption}
+      caption={
+        <>
+          {scene.caption}
+          <EvidencePanel state={mode} />
+        </>
+      }
     >
       <svg
         viewBox="0 0 1080 588"
@@ -252,8 +239,9 @@ export function HgxTrayThrottleSim() {
           HGX SXM5 BASEBOARD · GPU 0–7 · mask {scene.mask}
         </text>
 
-        {scene.gpus.map((gpu, index) => {
+        {NODE_READINGS[mode].map((reading, index) => {
           const { x, y } = gpuBox(index)
+          const role = gpuRole(mode, index)
           return (
             <g key={`gpu-${index}`}>
               <rect
@@ -262,29 +250,29 @@ export function HgxTrayThrottleSim() {
                 width={GPU_W}
                 height={GPU_H}
                 rx="12"
-                fill={gpuFill(mode, gpu)}
-                stroke={gpuStroke(mode, gpu)}
-                strokeWidth={mode === 'thermal' && (gpu.hot || gpu.warm) ? 2.2 : 1.2}
+                fill={gpuFill(mode, role)}
+                stroke={gpuStroke(mode, role)}
+                strokeWidth={role ? 2.2 : 1.2}
               />
               <text x={x + 14} y={y + 22} fill="var(--text)" fontSize="13" fontFamily={MONO}>
                 GPU {index}
               </text>
               <text x={x + 14} y={y + 44} fill="var(--muted)" fontSize="12" fontFamily={MONO}>
-                {gpu.temp} °C · {gpu.power} / {gpu.limit} W
+                {reading.temperature_gpu_c} °C · {powerText(reading)}
               </text>
               <text x={x + 14} y={y + 66} fill="var(--muted)" fontSize="12" fontFamily={MONO}>
-                {gpu.clock} MHz
+                {reading.clocks_sm_mhz} MHz
               </text>
               <text
                 x={x + 14}
                 y={y + 86}
-                fill={gpu.hot || gpu.warm ? 'var(--amber)' : 'var(--faint)'}
+                fill={role ? 'var(--amber)' : 'var(--faint)'}
                 fontSize="11"
                 fontFamily={MONO}
               >
-                {gpu.hot
+                {role === 'hot'
                   ? 'THERMAL_SLOWDOWN'
-                  : gpu.warm
+                  : role === 'warm'
                     ? 'WARM · UPSTREAM'
                     : mode === 'brake'
                       ? 'HW_POWER_BRAKE'
@@ -344,7 +332,7 @@ export function HgxTrayThrottleSim() {
           fontSize="11"
           fontFamily={MONO}
         >
-          {scene.pwrBrk ? 'PWR_BRK# LOW' : scene.fleetCap ? '500 W cap' : 'PWR_BRK# idle'}
+          {scene.pwrBrk ? 'PWR_BRK# LOW' : scene.fleetCap ? `${cap.power_limit_w} W cap` : 'PWR_BRK# idle'}
         </text>
 
         <text x="1044" y="492" textAnchor="end" fill="var(--muted)" fontSize="12" fontFamily={MONO}>

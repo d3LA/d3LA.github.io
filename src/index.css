@@ -1637,3 +1637,63 @@ select {
     display: none;
   }
 }
+
+.evidence {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 14px;
+  background: var(--bg-card);
+  font-size: 0.88rem;
+  min-width: 0;
+}
+
+.evidence-lead {
+  margin: 0;
+}
+
+.evidence-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+}
+
+.evidence-label {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.72rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 1px 6px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.evidence-label.is-inferred {
+  border-color: var(--amber);
+}
+
+.evidence-label.is-documented {
+  border-color: var(--accent);
+}
+
+.evidence summary {
+  cursor: pointer;
+}
+
+.evidence td p {
+  margin: 0 0 4px;
+}
+
+.evidence td a {
+  display: block;
+}
+
+.rack .evidence {
+  margin: 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+}

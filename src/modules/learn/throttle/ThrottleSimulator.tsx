@@ -1,33 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { EvidencePanel } from '../../../components/EvidencePanel'
+import { FACTS, SMI_COMMAND, powerText, smiOutput } from '../../../data/faults'
 import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion'
 import { DrainTriage } from './DrainTriage'
 import { FloorTriageTable, PowerCalculator } from './PowerCalculator'
-import { scenarios, type Scenario, type ScenarioId } from './scenarios'
-
-function fullMask(mask: string): string {
-  return `0x${Number.parseInt(mask, 16).toString(16).padStart(16, '0')}`
-}
-
-function gpuMask(state: Scenario['gpus'][number]['state']): string {
-  if (state === 'slow') return fullMask('0x60')
-  if (state === 'cap') return fullMask('0x04')
-  if (state === 'brake') return fullMask('0x80')
-  return fullMask('0x0')
-}
+import { scenarios, type GpuState, type Scenario } from './scenarios'
 
 function scenarioLog(scenario: Scenario): string {
-  const rows = scenario.gpus.map(
-    (gpu, index) =>
-      `${index}, ${gpu.temp}, ${gpu.power.toFixed(2)} W, ${gpu.limit.toFixed(2)} W, ${gpu.clock} MHz, ${gpuMask(gpu.state)}`,
-  )
-  return [
-    '$ nvidia-smi --query-gpu=index,temperature.gpu,power.draw,power.limit,clocks.current.sm,clocks_throttle_reasons.active --format=csv',
-    'index, temperature.gpu, power.draw [W], power.limit [W], clocks.current.sm [MHz], clocks_throttle_reasons.active',
-    ...rows,
-  ].join('\n')
+  return `$ ${SMI_COMMAND}\n${smiOutput(scenario.gpus.map((gpu) => gpu.reading))}`
 }
 
-function gpuFill(state: string): string {
+function gpuFill(state: GpuState): string {
   switch (state) {
     case 'slow':
       return 'color-mix(in srgb, var(--amber) 32%, var(--svg-chip))'
@@ -45,7 +28,7 @@ function gpuFill(state: string): string {
 }
 
 export function ThrottleSimulator() {
-  const [scenarioId, setScenarioId] = useState<ScenarioId>('healthy')
+  const [scenarioId, setScenarioId] = useState<Scenario['id']>('healthy')
   const [playing, setPlaying] = useState(true)
   const [playMs, setPlayMs] = useState(0)
   const reduced = usePrefersReducedMotion()
@@ -56,7 +39,7 @@ export function ThrottleSimulator() {
     if (!playing || reduced) return
     let raf = 0
     let last = performance.now()
-    const loopMs = scenario.stepMs + 16
+    const loopMs = scenario.step.total_ms + 16
     const tick = (now: number) => {
       const dt = now - last
       last = now
@@ -67,10 +50,10 @@ export function ThrottleSimulator() {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [playing, reduced, scenario.stepMs])
+  }, [playing, reduced, scenario.step.total_ms])
 
   const maxCompute = Math.max(...scenario.computeMs)
-  const sync = 18
+  const sync = scenario.step.sync_ms
   const windowMs = maxCompute + sync + 8
   const head = Math.min(playMs, windowMs)
   const atBarrier = head >= maxCompute
@@ -197,10 +180,10 @@ export function ThrottleSimulator() {
                   GPU {index}
                 </text>
                 <text x={x + 10} y={y + 34} fill="var(--muted)" fontSize="10" fontFamily="IBM Plex Mono, monospace">
-                  {gpu.temp}°C · {gpu.power}/{gpu.limit}W
+                  {gpu.reading.temperature_gpu_c} °C · {powerText(gpu.reading)}
                 </text>
                 <text x={x + 10} y={y + 48} fill="var(--muted)" fontSize="10" fontFamily="IBM Plex Mono, monospace">
-                  {gpu.clock} MHz
+                  {gpu.reading.clocks_sm_mhz} MHz
                 </text>
                 <rect x={x + 10} y={y + 56} width="200" height="6" rx="3" fill="var(--chip)" />
                 <rect
@@ -237,7 +220,7 @@ export function ThrottleSimulator() {
           <rect
             x="280"
             y="444"
-            width={scenario.pwrBrk ? 56 : scenario.fleetCap ? 134 : 180}
+            width={(188 * scenario.gpus[0].reading.power_draw_w) / FACTS.max_power_limit_w.value}
             height="6"
             rx="3"
             fill={scenario.pwrBrk ? 'var(--red)' : scenario.fleetCap ? 'var(--accent-2)' : 'var(--accent)'}
@@ -256,7 +239,7 @@ export function ThrottleSimulator() {
             CPLD / BMC
           </text>
           <text x="512" y="430" fill={scenario.fleetCap ? 'var(--accent-2)' : 'var(--muted)'} fontSize="11">
-            Fleet Power Manager {scenario.fleetCap ? '· 500 W cap' : '· idle'}
+            Fleet Power Manager {scenario.fleetCap ? `· ${scenario.gpus[0].reading.power_limit_w} W cap` : '· idle'}
           </text>
           <text x="512" y="446" fill={scenario.pwrBrk ? 'var(--red)' : 'var(--muted)'} fontSize="11">
             {scenario.pwrBrk ? 'PWR_BRK# LOW' : 'PWR_BRK# idle'}
@@ -301,6 +284,7 @@ export function ThrottleSimulator() {
         <p className="module-tag">{scenario.label}</p>
         <p>{scenario.summary}</p>
       </article>
+      <EvidencePanel state={scenario.id} />
 
       <section className="section">
         <h3>Synchronized All-Reduce straggler barrier</h3>
