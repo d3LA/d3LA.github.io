@@ -9,7 +9,8 @@
     "typecheck": "tsc -b --pretty false",
     "lint": "oxlint",
     "check:faults": "node scripts/check-fault-numbers.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "verify": "npm run build && node scripts/verify-site.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^6.0.1",
