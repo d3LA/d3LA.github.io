@@ -1,13 +1,15 @@
 import { useState } from 'react'
+import { RAIL_LINK } from '../../data/faults'
 import { PacketPath } from '../learn/topo/PacketPath'
 import { Chip, MONO, ModeToggle, NoteFigure } from './noteVizShared'
 
 const INTRA_A = 'M 96 120 L 96 160 L 240 160 L 240 120'
 const INTRA_B = 'M 736 120 L 736 160 L 880 160 L 880 120'
-const INTER_HEALTHY =
-  'M 280 96 L 470 96 L 470 424 L 280 424 L 470 424 L 470 520 L 590 520 L 590 380 L 590 520 L 1100 520 L 1100 424 L 920 424 L 1100 424 L 1100 96 L 920 96'
-const INTER_BROKEN =
-  'M 200 96 L 36 96 L 36 318 L 516 318 L 516 424 L 280 424 L 470 424 L 470 520 L 590 520 L 590 380 L 590 520 L 1100 520 L 1100 424 L 920 424 L 1100 424 L 1100 96 L 920 96'
+// Both routes enter the PCIe switch at its right edge, clear of the labels.
+const NODE_B =
+  'L 590 520 L 590 380 L 590 520 L 940 520 L 940 424 L 920 424 L 940 424 L 1060 424 L 1060 348 L 1100 348 L 1100 96 L 920 96'
+const INTER_HEALTHY = `M 280 96 L 470 96 L 470 348 L 430 348 L 430 424 L 280 424 L 300 424 L 300 520 ${NODE_B}`
+const INTER_BROKEN = `M 280 96 L 470 96 L 470 348 L 430 348 L 430 306 L 140 306 L 140 284 L 57 284 L 57 520 ${NODE_B}`
 
 export function NcclTwoNodeDiagram() {
   const [mode, setMode] = useState<'healthy' | 'broken'>('healthy')
@@ -23,14 +25,14 @@ export function NcclTwoNodeDiagram() {
           onChange={(id) => setMode(id as 'healthy' | 'broken')}
           options={[
             { id: 'healthy', label: 'Healthy Rail: PIX' },
-            { id: 'broken', label: 'Broken Rail: GPU 3 ↔ NIC 3 = SYS' },
+            { id: 'broken', label: `Wrong Slot: GPU 3 ↔ NIC 3 = ${RAIL_LINK}` },
           ]}
         />
       }
       caption={
         healthy
           ? 'Intra-node NCCL uses NVSwitch. Inter-node NCCL goes GPU 3 to PCIe Gen5 switch to NIC 3 to IB/RoCE to Node B NIC 3 to Node B GPU 3 without using the CPUs.'
-          : 'GPU 3 ↔ NIC 3 reads SYS. Inter-node NCCL leaves the PCIe switch and crosses the CPU and UPI.'
+          : `GPU 3 ↔ NIC 3 reads ${RAIL_LINK}. The card for NIC 3 was plugged into a slot that does not share a PCIe switch with GPU 3. Inter-node NCCL traffic for GPU 3 goes through the host bridges of CPU 0 and stays off UPI.`
       }
     >
       <svg
@@ -39,7 +41,7 @@ export function NcclTwoNodeDiagram() {
         aria-label={
           healthy
             ? 'Healthy two-node NCCL over NVLink and PIX GPUDirect RDMA'
-            : 'Broken GPU 3 to NIC 3 SYS rail forcing NCCL through CPU and UPI'
+            : 'NIC 3 in the wrong slot, so NCCL traffic from GPU 3 goes through CPU 0 to reach it'
         }
         style={{ width: '100%', height: 'auto', display: 'block' }}
       >
@@ -90,7 +92,7 @@ export function NcclTwoNodeDiagram() {
           w={140}
           h={44}
           label="CPU 0"
-          sub={healthy ? 'idle' : 'SYS hop'}
+          sub={healthy ? 'idle' : `${RAIL_LINK} hop`}
           dim={healthy}
           stroke={healthy ? 'var(--line-strong)' : 'var(--amber)'}
         />
@@ -101,19 +103,10 @@ export function NcclTwoNodeDiagram() {
           h={44}
           label="CPU 1"
           sub="NUMA 1"
-          dim={healthy}
-          stroke={healthy ? 'var(--line-strong)' : 'var(--amber)'}
+          dim
         />
-        <line
-          x1="188"
-          y1="262"
-          x2="348"
-          y2="262"
-          stroke={healthy ? 'var(--line-strong)' : 'var(--amber)'}
-          strokeWidth={healthy ? 1.6 : 3}
-          opacity={healthy ? 0.35 : 1}
-        />
-        <text x="268" y="300" textAnchor="middle" fill={healthy ? 'var(--faint)' : 'var(--amber)'} fontSize="11" fontFamily={MONO}>
+        <line x1="188" y1="262" x2="348" y2="262" stroke="var(--line-strong)" strokeWidth="1.6" opacity="0.35" />
+        <text x="268" y="252" textAnchor="middle" fill="var(--faint)" fontSize="11" fontFamily={MONO}>
           UPI / xGMI
         </text>
 
@@ -122,15 +115,27 @@ export function NcclTwoNodeDiagram() {
         <line x1="816" y1="262" x2="976" y2="262" stroke="var(--line-strong)" strokeWidth="1.6" opacity="0.35" />
 
         <Chip
-          x={48}
+          x={168}
           y={328}
-          w={400}
+          w={280}
           h={40}
           label="PCIe Gen5 Switch"
-          sub={healthy ? 'direct rail' : 'left unused'}
-          dim={!healthy}
-          stroke={healthy ? 'var(--accent)' : 'var(--red)'}
+          sub={healthy ? 'direct rail' : 'NIC 3 is not on this switch'}
+          stroke={healthy ? 'var(--accent)' : 'var(--amber)'}
         />
+        <rect
+          x={healthy ? 48 : 200}
+          y="400"
+          width="80"
+          height="48"
+          rx="10"
+          fill="none"
+          stroke="var(--line-strong)"
+          strokeDasharray="5 4"
+        />
+        <text x={healthy ? 88 : 240} y="428" textAnchor="middle" fill="var(--muted)" fontSize="10" fontFamily={MONO}>
+          {healthy ? 'other slot' : 'empty slot'}
+        </text>
         <Chip
           x={676}
           y={328}
@@ -142,7 +147,7 @@ export function NcclTwoNodeDiagram() {
         />
 
         <Chip
-          x={200}
+          x={healthy ? 200 : 48}
           y={400}
           w={80}
           h={48}
@@ -178,8 +183,8 @@ export function NcclTwoNodeDiagram() {
         </text>
 
         {healthy ? null : (
-          <text x="292" y="392" fill="var(--red)" fontSize="12" fontFamily={MONO}>
-            GPU 3 ↔ NIC 3 = SYS
+          <text x="140" y="478" fill="var(--red)" fontSize="12" fontFamily={MONO}>
+            GPU 3 ↔ NIC 3 = {RAIL_LINK}
           </text>
         )}
 
@@ -195,7 +200,7 @@ export function NcclTwoNodeDiagram() {
           <g>
             <rect x="250" y="612" width="680" height="40" rx="10" fill="color-mix(in srgb, var(--red) 14%, var(--svg-chip))" stroke="var(--red)" />
             <text x="590" y="637" textAnchor="middle" fill="var(--red)" fontSize="13" fontFamily={MONO}>
-              Hardware / PCIe / BIOS fault. Check the rail before NCCL tuning.
+              NIC 3 is in the wrong slot. Check the slot map before NCCL tuning.
             </text>
           </g>
         ) : (

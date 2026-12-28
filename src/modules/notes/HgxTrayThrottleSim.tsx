@@ -41,7 +41,7 @@ const MODES: Record<
     path: string
     pathColor: string
     fansOk: boolean[]
-    psuTrip: number | null
+    failedPsus: number[]
     fleetCap: boolean
     pwrBrk: boolean
     caption: string
@@ -53,7 +53,7 @@ const MODES: Record<
     path: 'M 114 500 L 114 476 L 156 476',
     pathColor: 'var(--accent)',
     fansOk: FANS_OK,
-    psuTrip: null,
+    failedPsus: [],
     fleetCap: false,
     pwrBrk: false,
     caption: `Healthy P0: ${HEALTHY_TEMP_TEXT}, ${HEALTHY_POWER_TEXT} and ${FULL_CLOCK} MHz. Front fans pull cold-aisle air into the baseboard. Rear PSUs feed PDB, then VRM, then all eight GPUs.`,
@@ -64,7 +64,7 @@ const MODES: Record<
     path: 'M 1000 148 L 1000 396',
     pathColor: 'var(--amber)',
     fansOk: [true, true, true, true, true, false],
-    psuTrip: null,
+    failedPsus: [],
     fleetCap: false,
     pwrBrk: false,
     caption: `14:28 thermal throttling: FAN 6 stalls and starves the right-hand lane. Upstream GPU 3 warms to ${SITE_VALUES.upstreamTempC} °C. Downstream GPU 7 breathes pre-heated exhaust and reaches ${hot.temperature_gpu_c} °C, ${powerText(hot)} and ${hot.clocks_sm_mhz} MHz. Mask ${shortMask(hot.mask)} is THERMAL_SLOWDOWN.`,
@@ -75,7 +75,7 @@ const MODES: Record<
     path: 'M 796 426 L 796 408 L 540 408 L 540 396',
     pathColor: 'var(--accent-2)',
     fansOk: FANS_OK,
-    psuTrip: null,
+    failedPsus: [],
     fleetCap: true,
     pwrBrk: false,
     caption: `14:48 software cap: Fleet Power Manager holds ${cap.power_limit_w} W. All eight GPUs sit at ${cap.temperature_gpu_c} °C, ${powerText(cap)} and ${cap.clocks_sm_mhz} MHz.`,
@@ -83,13 +83,13 @@ const MODES: Record<
   brake: {
     label: `HW Brake (${shortMask(brake.mask)})`,
     mask: brake.mask,
-    path: 'M 282 500 L 282 484 L 796 484 L 796 476',
+    path: 'M 282 500 L 282 484 L 450 484 L 450 500 L 450 484 L 796 484 L 796 476',
     pathColor: 'var(--red)',
     fansOk: FANS_OK,
-    psuTrip: 2,
+    failedPsus: [2, 3],
     fleetCap: false,
     pwrBrk: true,
-    caption: `Hardware brake: PSU 2 trips, the system asserts PWR_BRK# and all eight GPUs drop to ${brake.clocks_sm_mhz} MHz and ${powerText(brake)}.`,
+    caption: `Hardware brake: PSU 2 and PSU 3 fail, the system asserts PWR_BRK# and all eight GPUs drop to ${brake.clocks_sm_mhz} MHz and ${powerText(brake)}.`,
   },
 }
 
@@ -340,7 +340,7 @@ export function HgxTrayThrottleSim() {
         </text>
 
         {[1, 2, 3, 4, 5, 6].map((psu) => {
-          const tripped = scene.psuTrip === psu
+          const failed = scene.failedPsus.includes(psu)
           const x = 36 + (psu - 1) * 168
           return (
             <g key={`psu-${psu}`}>
@@ -350,19 +350,19 @@ export function HgxTrayThrottleSim() {
                 width="156"
                 height="48"
                 rx="8"
-                fill={tripped ? 'color-mix(in srgb, var(--red) 28%, var(--bg-inset))' : 'var(--bg-inset)'}
-                stroke={tripped ? 'var(--red)' : 'var(--line-strong)'}
+                fill={failed ? 'color-mix(in srgb, var(--red) 28%, var(--bg-inset))' : 'var(--bg-inset)'}
+                stroke={failed ? 'var(--red)' : 'var(--line-strong)'}
               />
               <text
                 x={x + 78}
                 y="529"
                 textAnchor="middle"
-                fill={tripped ? 'var(--red)' : 'var(--text)'}
+                fill={failed ? 'var(--red)' : 'var(--text)'}
                 fontSize="12"
                 fontFamily={MONO}
               >
                 PSU {psu}
-                {tripped ? ' TRIP' : ''}
+                {failed ? ' FAIL' : ''}
               </text>
             </g>
           )

@@ -6,6 +6,7 @@ import {
   NODE_READINGS,
   POWER_BRAKE,
   POWER_CAP,
+  RAIL_LINK,
   SITE_VALUES,
   THERMAL,
   clockDrop,
@@ -111,9 +112,9 @@ export const notes: Note[] = [
         paragraphs: [
           'PIX is the intra-NUMA direct rail. GPU 0 and NIC 0 share a PCIe Gen5 switch, so GPUDirect RDMA can move data from HBM onto 400 Gb/s InfiniBand or RoCE without going through the CPU.',
           'NODE is an intra-NUMA misaligned pair. GPU 0 and NIC 1 sit on the same CPU socket on different rails, so traffic goes through the CPU PCIe host bridges. That is expected for non-matching pairs.',
-          'SYS is the inter-NUMA cross-socket path. Traffic crosses from CPU Socket 0 to CPU Socket 1 over UPI or xGMI¹, which adds latency and costs bandwidth. GPU 0 to NIC 4 reading SYS is normal, and GPU 3 to NIC 3 reading SYS is a triage FAIL.',
-          'NCCL moves tensors inside a compute node over NVLink and NVSwitch and across compute nodes over InfiniBand or RoCE NICs using GPUDirect RDMA. If GPU 3 ↔ NIC 3 drops from PIX to SYS, multi-node NCCL leaves the direct PCIe path and goes through the CPU and UPI.',
-          'NCCL uses the PCIe path the hardware provides, so a SYS reading on that primary pair is a topology fault. Check the rail before changing NCCL config.',
+          'SYS is the inter-NUMA cross-socket path. Traffic crosses from CPU Socket 0 to CPU Socket 1 over UPI or xGMI¹, which adds latency and costs bandwidth. GPU 0 to NIC 4 reading SYS is normal. GPU 3 to NIC 3 reading anything except PIX is a triage FAIL.',
+          `NCCL moves tensors inside a compute node over NVLink and NVSwitch and across compute nodes over InfiniBand or RoCE NICs using GPUDirect RDMA. If the card for NIC 3 is plugged into another slot on the same CPU, away from the PCIe switch GPU 3 uses, the pair reads ${RAIL_LINK} and multi-node traffic for GPU 3 goes through the PCIe host bridges of CPU 0.`,
+          'The label describes which switches and CPUs sit between two devices. It does not measure how well the link works. A slow link should still read PIX, and a dead link should remove the NIC from the matrix. Both are inferred from the NVIDIA label definitions. A changed label on a matched pair points to a card in another slot.',
         ],
         visual: 'nccl-two-node-rail',
       },
@@ -121,8 +122,8 @@ export const notes: Note[] = [
         heading: 'Floor & Bridge-Call Triage',
         steps: [
           'Check nvidia-smi topo -m against the expected baseline: all-to-all NV18 for GPUs and 1:1 PIX for GPU i ↔ NIC i.',
-          'Isolate the affected GPU/NIC pair and run targeted health queries (nvidia-smi -q, PCIe link width and speed and NIC link status) to find why the path degraded.',
-          'If a primary rail reads SYS, trace that rail’s physical PCIe path: riser/slot seating, PCIe switch, BIOS ACS setting or cable re-seat. Attach the matrix output to the ticket before changing NCCL config.',
+          'Isolate the affected GPU/NIC pair and run targeted health queries (nvidia-smi -q, PCIe link width and speed and NIC link status). A slow link should keep its PIX label, so the matrix alone does not clear it.',
+          'If a matched pair does not read PIX, drain the compute node and check which PCIe slot the NIC is in against the slot map for that server. Attach the matrix output to the ticket before changing NCCL config.',
         ],
       },
     ],
@@ -166,9 +167,9 @@ timestamp, index, temperature.gpu, power.draw [W], power.limit [W], clocks.curre
 # Hardware Power Brake (PWR_BRK#)
 2026/12/27 14:52:14.003, 7, ${smiValues(brake)}`,
         bullets: [
-          `THERMAL_SLOWDOWN (${shortMask(hot.mask)}): The GPU passes its maximum operating temperature (${hot.temperature_gpu_c} °C against ${maxTemp} °C), software lowers the SM clock to ${hot.clocks_sm_mhz} MHz and power falls to ${powerText(hot)}. This points to cooling or airflow before a bad GPU. HW Thermal Slowdown (0x40) is the harder stop. It always arrives with HW Slowdown (0x08) and cuts the clock by half or more.`,
+          `THERMAL_SLOWDOWN (${shortMask(hot.mask)}): The GPU passes its maximum operating temperature (${hot.temperature_gpu_c} °C against ${maxTemp} °C), software lowers the SM clock to ${hot.clocks_sm_mhz} MHz and power falls to ${powerText(hot)}. This points to cooling or airflow before a bad GPU. NVIDIA sets the same flag when the GPU memory passes its own limit, so check both temperatures. HW Thermal Slowdown (0x40) is the harder stop. It always arrives with HW Slowdown (0x08) and cuts the clock by half or more.`,
           `SW_POWER_CAP (${shortMask(cap.mask)}): Silicon stays cool (${cap.temperature_gpu_c} °C), power hugs a lowered limit (${powerText(cap)}) and clocks trim uniformly across all eight GPUs (${cap.clocks_sm_mhz} MHz). Check Fleet Power Manager, Redfish PowerLimit, Slurm nvidia-smi -pl or PSU/PDB shelf policy.`,
-          `HW_POWER_BRAKE (${shortMask(brake.mask)}): The system asserts the PWR_BRK# pin on the GPUs and the hardware cuts the clock (${brake.clocks_sm_mhz} MHz, ${powerText(brake)}). The mask holds two flags, HW Slowdown (0x08) and HW Power Brake (0x80), which are active together. Check PSU redundancy, PDB¹ rails and the BMC System Event Log (SEL) for Over-Current Protection (OCP)¹ or rail droop.`,
+          `HW_POWER_BRAKE (${shortMask(brake.mask)}): The system asserts the PWR_BRK# pin on the GPUs and the hardware cuts the clock (${brake.clocks_sm_mhz} MHz, ${powerText(brake)}). The mask holds two flags, HW Slowdown (0x08) and HW Power Brake (0x80), which are active together. Look for two or more failed PSUs or a facility feed event. Check PSU redundancy, PDB¹ rails and the BMC System Event Log (SEL) for Over-Current Protection (OCP)¹ or rail droop.`,
         ],
         visual: 'hgx-tray-throttle-sim',
       },
@@ -195,7 +196,7 @@ timestamp, index, temperature.gpu, power.draw [W], power.limit [W], clocks.curre
         ],
         bullets: [
           'Air-cooled H100/H200 trays: Verify fan tachometers, front intake airflow, rack blanking panels, thermal interface material (TIM)¹ and heatsink seating for a thermal flag. Trace the PSU, PDB¹ and VRM¹ power path for a power brake.',
-          'Liquid-cooled GB200/GB300/VR200 trays: Check inlet/outlet delta-T, cold-plate temperature sensors, quick-disconnect seating, Coolant Distribution Unit (CDU)¹ flow and leak rope status for thermal throttling. Check supply voltage from the PDB to the Bianca compute boards for power faults.',
+          'Liquid-cooled GB200/GB300/VR200 trays: Check inlet/outlet delta-T, cold-plate temperature sensors, quick-disconnect seating, Coolant Distribution Unit (CDU)¹ flow and leak rope status for thermal throttling. Check supply voltage from the PDB to the compute boards for power faults.',
         ],
         calloutTitle: 'Worked Case: Same Node, Two Different Drains',
         callout: [

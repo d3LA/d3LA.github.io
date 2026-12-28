@@ -11,6 +11,7 @@ const allowed = new Set(['src/data/faults.ts'])
 const RETIRED = [
   ['615 MHz', /\b615\s*MHz/g],
   ['0x60', /\b0x0*60\b/g],
+  ['450 MHz', /\b450\s*MHz/g],
 ]
 
 const escape = (value) => String(value).replace('.', '\\.')
@@ -45,6 +46,9 @@ for (const reading of readings) {
   const mask = Number.parseInt(reading.mask, 16)
   if (mask > 0) add(`0x${mask.toString(16)}`, `\\b0x0*${mask.toString(16)}\\b`)
 }
+
+// The rail reading is a fault value too, and an older version showed SYS.
+add('GPU 3 to NIC 3 label', 'GPU 3 (↔|to) NIC 3 (=|reads|reading) (SYS|NODE|PHB|PXB)\\b')
 
 for (const { step } of [library.healthy, ...library.faults]) {
   for (const ms of [step.total_ms, step.compute_ms, step.sync_ms]) {

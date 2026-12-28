@@ -34,9 +34,10 @@ export type Fault = {
   id: string
   title: string
   origin: { scope: string; part: string; evidence: Evidence }
-  signals: { field: string; shown_by: string; evidence: Evidence }[]
+  signals: { field: string; value: unknown; shown_by: string; evidence: Evidence }[]
   layers: Record<LayerId, { effect: string; evidence: Evidence }>
   step: Step
+  expected: { next_action: string }
 }
 
 type TelemetryFault = Fault & { reading: Reading }
@@ -79,6 +80,15 @@ export const KIT = { commit: LIBRARY.kit_commit.slice(0, 7), url: LIBRARY.kit_ur
 
 const FULL_POWER = FACTS.max_power_limit_w.value
 export const FULL_CLOCK = FACTS.full_clock_mhz.value
+
+/** The label nvidia-smi topo -m prints for GPU 3 and NIC 3 in the rail fault. */
+export const RAIL_LINK = railLink()
+
+function railLink(): string {
+  const signal = RAIL.signals.find((item) => item.field === 'topology_link')
+  if (!signal) throw new Error('rail_off_pix has no signal topology_link')
+  return (signal.value as { link: string }).link
+}
 
 // Values the site adds for its own illustrations. The kit does not model them.
 export const SITE_VALUES = {
@@ -127,6 +137,11 @@ export const HEALTHY_POWER_TEXT = `about ${Math.round(meanWatts / 10) * 10} / ${
 
 export function stepIncrease(step: Step): string {
   return `+${Math.round(step.increase_pct)}%`
+}
+
+/** How many times longer a step takes than the healthy one. */
+export function timesSlower(step: Step): string {
+  return `${(step.total_ms / HEALTHY.step.total_ms).toFixed(1)} times`
 }
 
 /** Clock drop from full speed in percent, as the kit reports it. */
@@ -202,7 +217,7 @@ const BANDWIDTH_ROW: EvidenceRow = {
 
 const HEALTHY_EVIDENCE = LIBRARY.platform.healthy_samples.evidence
 
-export const EVIDENCE: Record<NodeState | 'sys', EvidenceRow[]> = {
+export const EVIDENCE: Record<NodeState | 'rail', EvidenceRow[]> = {
   healthy: [
     { name: 'GPU temperature', value: HEALTHY_TEMP_TEXT, evidence: HEALTHY_EVIDENCE },
     { name: 'SM clock', value: `${FULL_CLOCK} MHz`, evidence: FACTS.full_clock_mhz.evidence },
@@ -252,8 +267,8 @@ export const EVIDENCE: Record<NodeState | 'sys', EvidenceRow[]> = {
     },
     LOG_ROW,
   ],
-  sys: [
-    signalRow(RAIL, 'topology_link', 'GPU 3 to NIC 3', 'SYS'),
+  rail: [
+    signalRow(RAIL, 'topology_link', 'GPU 3 to NIC 3', RAIL_LINK),
     { name: 'All-Reduce', value: `${RAIL.step.sync_ms} ms`, evidence: RAIL.layers.L3.evidence },
     { name: 'Training step', value: `${RAIL.step.total_ms} ms`, evidence: RAIL.layers.L4.evidence },
     { name: 'Where it starts', value: RAIL.origin.part, evidence: RAIL.origin.evidence },
