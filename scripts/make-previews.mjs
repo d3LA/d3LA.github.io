@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { CHROME, PREVIEW_HEIGHT, PREVIEW_WIDTH, SITE, loadDrawingData, loadSite, previewFile, previewText } from './pages.mjs'
+import { CHROME, PREVIEW_HEIGHT, PREVIEW_WIDTH, SITE, loadDrawingData, loadSite, previewFile, previewText, removeFolder } from './pages.mjs'
 
 const run = promisify(execFile)
 const FOLDER = 'public/previews'
@@ -163,5 +163,5 @@ for (const page of pages) {
   ])
   drawn += 1
 }
-rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+await removeFolder(temp)
 console.log(`Drew ${drawn} pictures, ${pages.length} in total`)
