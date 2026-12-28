@@ -1,11 +1,12 @@
 // Draws the picture that LinkedIn and X show for each page. Run it with
-// `npm run previews` after a page is added or its title changes.
+// `npm run previews` after a page is added or its title changes. The words and
+// layers in the drawings come from the site's own data.
 import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { CHROME, PREVIEW_HEIGHT, PREVIEW_WIDTH, SITE, loadSite, previewFile, previewText } from './pages.mjs'
+import { CHROME, PREVIEW_HEIGHT, PREVIEW_WIDTH, SITE, loadDrawingData, loadSite, previewFile, previewText } from './pages.mjs'
 
 const run = promisify(execFile)
 const FOLDER = 'public/previews'
@@ -20,38 +21,116 @@ const FONTS = [
   font('Plex Sans', 'ibm-plex-sans', 400),
   font('Plex Sans', 'ibm-plex-sans', 700),
   font('Plex Mono', 'ibm-plex-mono', 500),
+  font('Plex Mono', 'ibm-plex-mono', 700),
 ].join('')
 
 const escape = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
 
-/** Sixteen lanes, eight of them closed: the picture from the first video. */
-function lanes() {
-  let shapes = ''
-  for (let lane = 0; lane < 16; lane += 1) {
-    const x = 6 + lane * 17
-    const open = lane < 8
-    for (let y = -40 + ((lane * 37) % 60); y < PREVIEW_HEIGHT; y += 74) {
-      shapes += open
-        ? `<rect x="${x}" y="${y}" width="9" height="42" rx="4" fill="#5eead4"/>`
-        : `<rect x="${x + 0.5}" y="${y + 0.5}" width="8" height="41" rx="4" fill="none" stroke="#e09f3e" stroke-opacity=".55"/>`
-    }
-  }
-  return `<svg width="284" height="${PREVIEW_HEIGHT}">${shapes}</svg>`
+const TEAL = '#5eead4'
+const AMBER = '#e09f3e'
+const TEXT = '#f2ede4'
+const MUTED = '#b5aea1'
+const LINE = '#4a463c'
+const PANEL = '#1e1d1a'
+
+// Each drawing fills a box 440 wide and 630 high. LinkedIn can show the whole
+// picture as small as 128 px wide, so shapes stay large and words stay short.
+const text = (x, y, size, color, words, extra = '') =>
+  `<text x="${x}" y="${y}" font-size="${size}" font-weight="700" fill="${color}" text-anchor="middle" ${extra}>${escape(words)}</text>`
+
+function question() {
+  const choice = (y, words) =>
+    `<rect x="30" y="${y}" width="370" height="96" rx="22" fill="${PANEL}" stroke="${LINE}" stroke-width="4"/>` +
+    text(215, y + 65, 48, TEXT, words)
+  return text(215, 218, 210, AMBER, '?') + choice(268, 'Drain') + choice(380, 'Watch') + choice(492, 'Ignore')
 }
 
-function html(page) {
+function matrix({ topology }) {
+  const [header, ...lines] = topology.trimEnd().split('\n')
+  const columns = header.trim().split(/\s+/)
+  const label = (gpu, nic) => {
+    const cells = lines.find((line) => line.startsWith(gpu)).trim().split(/\s+/)
+    return cells[columns.indexOf(nic) + 1]
+  }
+  const mono = `font-family="Plex Mono"`
+  let shapes = ''
+  for (const [row, gpu] of ['GPU2', 'GPU3', 'GPU4'].entries()) {
+    for (const [column, nic] of ['NIC2', 'NIC3', 'NIC4'].entries()) {
+      const words = label(gpu, nic)
+      const good = words === 'PIX'
+      const x = 10 + column * 138
+      const y = 114 + row * 138
+      shapes +=
+        `<rect x="${x}" y="${y}" width="126" height="126" rx="18" fill="${good ? TEAL : PANEL}"/>` +
+        text(x + 63, y + 77, 42, good ? '#131311' : MUTED, words, mono)
+    }
+  }
+  return shapes
+}
+
+function clock() {
+  return (
+    text(215, 172, 46, MUTED, 'GPU clock') +
+    `<path d="M20 230V520H410" fill="none" stroke="${LINE}" stroke-width="8" stroke-linecap="round"/>` +
+    `<path d="M44 280H206" fill="none" stroke="${TEAL}" stroke-width="22" stroke-linecap="round"/>` +
+    `<path d="M206 280L248 456H404" fill="none" stroke="${AMBER}" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>`
+  )
+}
+
+function layers({ layers: list }) {
+  return [...list]
+    .reverse()
+    .map((layer, index) => {
+      const y = 82 + index * 95
+      const [fill, color] = index === 0 ? [TEAL, '#131311'] : index === list.length - 1 ? [AMBER, '#131311'] : [PANEL, TEXT]
+      return (
+        `<rect x="10" y="${y}" width="402" height="82" rx="18" fill="${fill}"/>` +
+        text(211, y + 55, 40, color, `${layer.id} ${layer.shortName}`)
+      )
+    })
+    .join('')
+}
+
+// A page that is not listed gets larger text and no drawing.
+const DRAWINGS = {
+  '/learn/topo': matrix,
+  '/learn/throttle': clock,
+  '/learn/scenarios': question,
+  '/stack': layers,
+  '/notes/reading-nvidia-smi-topo-m': matrix,
+  '/notes/thermal-slowdown-vs-power-cap-vs-pwr-brk': clock,
+}
+
+// Shrinks a long title until the address at the bottom fits.
+const FIT = `document.fonts.ready.then(() => {
+  const address = document.querySelector('.address')
+  const title = document.querySelector('h1')
+  let size = parseFloat(getComputedStyle(title).fontSize)
+  while (size > 30 && (address.getBoundingClientRect().bottom > ${PREVIEW_HEIGHT - 50} || title.scrollWidth > title.clientWidth)) {
+    size -= 2
+    title.style.fontSize = size + 'px'
+  }
+})`
+
+function html(page, data) {
   const { kicker, title, summary } = previewText(page)
-  const size = title.length > 70 ? 54 : title.length > 40 ? 66 : title.length > 20 ? 72 : 84
+  const draw = DRAWINGS[page.path]
+  const long = title.length > 40
+  const size = draw ? (title.length > 70 ? 52 : long ? 62 : title.length > 20 ? 66 : 80) : title.length > 20 ? 104 : 150
   return `<!doctype html><meta charset="utf-8"><style>${FONTS}
 *{box-sizing:border-box;margin:0}
-body{width:${PREVIEW_WIDTH}px;height:${PREVIEW_HEIGHT}px;overflow:hidden;background:#131311;color:#f2ede4;font-family:'Plex Sans',sans-serif;display:grid;grid-template-columns:1fr 284px}
-main{padding:64px 56px 60px 72px;display:flex;flex-direction:column}
-.kicker{font:500 30px 'Plex Mono',monospace;color:#e09f3e}
-h1{font-size:${size}px;font-weight:700;line-height:1.12;letter-spacing:-.015em;margin-top:26px;text-wrap:balance}
-.summary{font:400 34px/1.35 'Plex Sans',sans-serif;color:#b5aea1;margin-top:26px;text-wrap:pretty}
-.address{margin-top:auto;font:500 26px 'Plex Mono',monospace;color:#b5aea1}
-.address b{font-weight:500;color:#5eead4}
-</style><main><p class="kicker">${escape(kicker)}</p><h1>${escape(title).replace(' · ', '<br>')}</h1><p class="summary">${escape(summary)}</p><p class="address"><b>d3LA</b> · ${SITE.replace('https://', '')}</p></main>${lanes()}`
+body{width:${PREVIEW_WIDTH}px;height:${PREVIEW_HEIGHT}px;overflow:hidden;background:#131311;color:${TEXT};font-family:'Plex Sans',sans-serif;display:flex}
+main{flex:1;min-width:0;padding:60px 40px 56px 64px;display:flex;flex-direction:column}
+.kicker{font:500 34px 'Plex Mono',monospace;color:${AMBER}}
+h1{font-size:${size}px;font-weight:700;line-height:1.1;letter-spacing:-.015em;margin-top:24px;text-wrap:balance}
+.address{padding-top:24px}
+.summary{font:400 ${draw ? 34 : 44}px/1.32 'Plex Sans',sans-serif;color:${MUTED};margin-top:24px;text-wrap:pretty}
+.address{margin-top:auto;font:500 30px 'Plex Mono',monospace;color:${MUTED}}
+.address b{font-weight:500;color:${TEAL}}
+svg{flex:none;font-family:'Plex Sans'}
+</style><main><p class="kicker">${escape(kicker)}</p><h1>${escape(title).replace(' · ', '<br>')}</h1><p class="summary">${escape(summary)}</p><p class="address"><b>d3LA</b> · ${SITE.replace('https://', '')}</p></main>${
+    draw ? `<svg width="450" height="${PREVIEW_HEIGHT}">${draw(data)}</svg>` : ''
+  }<script>${FIT}</script>`
 }
 
 if (!CHROME) {
@@ -59,7 +138,7 @@ if (!CHROME) {
   process.exit(2)
 }
 
-const { pages } = await loadSite()
+const [{ pages }, data] = await Promise.all([loadSite(), loadDrawingData()])
 mkdirSync(FOLDER, { recursive: true })
 const wanted = new Set(pages.map((page) => previewFile(page).replace('previews/', '')))
 for (const file of readdirSync(FOLDER)) {
@@ -70,9 +149,9 @@ const temp = mkdtempSync(join(tmpdir(), 'previews-'))
 let drawn = 0
 for (const page of pages) {
   const target = resolve('public', previewFile(page))
-  if (existsSync(target) && !process.argv.includes('--all')) continue
+  if (existsSync(target)) continue
   const source = join(temp, `${drawn}.html`)
-  writeFileSync(source, html(page))
+  writeFileSync(source, html(page, data))
   await run(CHROME, [
     '--headless',
     '--hide-scrollbars',
