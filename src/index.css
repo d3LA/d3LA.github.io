@@ -694,10 +694,25 @@ h2 {
   width: 100%;
 }
 
+.scenario-row .scenario-group,
 .scenario-row .scenario-step {
-  min-width: 48px;
   min-height: 44px;
-  text-align: center;
+}
+
+.scenario-label {
+  margin: 18px 0 -4px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.scenario-row .scenario-group {
+  padding: 10px 16px;
+  border-radius: 99px;
+}
+
+.scenario-group .muted {
+  margin-left: 8px;
+  font-size: 0.86rem;
 }
 
 .field-scenario h4 {
@@ -1354,6 +1369,10 @@ select {
 @media (max-width: 720px) {
   .kit-sample:not(.active) .muted {
     display: none;
+  }
+
+  .scenario-row .scenario-step {
+    width: 100%;
   }
 }
 

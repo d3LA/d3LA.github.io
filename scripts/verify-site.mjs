@@ -122,11 +122,17 @@ async function usePage() {
   }
 
   checkWidth('on load')
+  const groups = () => [...main.querySelectorAll('.scenario-group')]
   const steps = () => [...main.querySelectorAll('.scenario-step')]
-  for (let index = 0; index < steps().length; index += 1) {
-    steps()[index].click()
+  const titles = new Set()
+  const promised = Number.parseInt(main.querySelector('.scenario-row ~ [role="status"]')?.textContent, 10)
+  const open = async (button) => {
+    button.click()
     await settle()
+  }
+  async function answerScenario() {
     const title = main.querySelector('.field-scenario h3').textContent
+    titles.add(title)
     const choices = () => [...main.querySelectorAll('.scenario-choice')]
     let right = 0
     for (let pick = 0; pick < choices().length; pick += 1) {
@@ -144,13 +150,25 @@ async function usePage() {
         problems.push(`"${title}" has a documented claim with no source link`)
       }
     }
-    count.scenarios += 1
+  }
+  for (let group = 0; group < groups().length; group += 1) {
+    await open(groups()[group])
+    checkWidth(`in group ${group + 1}`)
+    if (!steps().length) problems.push(`"${groups()[group].textContent}" has no scenarios`)
+    for (let step = 0; step < steps().length; step += 1) {
+      await open(steps()[step])
+      await answerScenario()
+    }
+  }
+  count.scenarios = titles.size
+  if (groups().length && titles.size !== promised) {
+    problems.push(`the groups show ${titles.size} scenarios and the page says ${promised}`)
   }
 
   const buttons = () =>
     [...main.querySelectorAll('button:not(:disabled)')].filter(
       // checkKit presses the button that loads Python.
-      (button) => !button.matches('.scenario-step, .scenario-choice, .kit-start'),
+      (button) => !button.matches('.scenario-group, .scenario-step, .scenario-choice, .kit-start'),
     )
   for (let index = 0; index < Math.min(buttons().length, 200); index += 1) {
     const button = buttons()[index]

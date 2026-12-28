@@ -21,7 +21,7 @@ bash scripts/check-fault-library.sh ../gpu-node-triage-kit
 
 - a page is blank, missing or logs an error
 - anything runs off the page
-- a field scenario does not have exactly one right answer
+- a field scenario does not have exactly one right answer or does not show in a group
 - a `documented` claim in a scenario has no source link
 - a footnote link leaves the page, or Back loses the reader's place
 - an address or an old `/#/` link opens the wrong page
