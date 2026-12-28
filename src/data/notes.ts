@@ -6,12 +6,18 @@ export type NoteCallout = {
   tone?: 'thermal' | 'rma'
 }
 
+export type NoteFormula = {
+  title: string
+  lines: string[]
+}
+
 export type NoteSection = {
   heading?: string
   paragraphs?: string[]
   bullets?: string[]
   steps?: string[]
   code?: string
+  formula?: NoteFormula
   calloutTitle?: string
   callout?: NoteCallout[]
   visual?: string | string[]
@@ -27,7 +33,8 @@ export type Note = {
   footnote?: string
 }
 
-const TOPO_MATRIX = `        GPU0   GPU1   GPU2   GPU3   GPU4   GPU5   GPU6   GPU7   NIC0   NIC1   NIC2   NIC3   NIC4   NIC5   NIC6   NIC7        CPU Affinity  NUMA Affinity
+export const TOPO_MATRIX = `$ nvidia-smi topo -m
+        GPU0   GPU1   GPU2   GPU3   GPU4   GPU5   GPU6   GPU7   NIC0   NIC1   NIC2   NIC3   NIC4   NIC5   NIC6   NIC7        CPU Affinity  NUMA Affinity
 GPU0       X   NV18   NV18   NV18   NV18   NV18   NV18   NV18    PIX   NODE   NODE   NODE    SYS    SYS    SYS    SYS        0-55,112-167              0
 GPU1    NV18      X   NV18   NV18   NV18   NV18   NV18   NV18   NODE    PIX   NODE   NODE    SYS    SYS    SYS    SYS        0-55,112-167              0
 GPU2    NV18   NV18      X   NV18   NV18   NV18   NV18   NV18   NODE   NODE    PIX   NODE    SYS    SYS    SYS    SYS        0-55,112-167              0
@@ -139,12 +146,21 @@ export const notes: Note[] = [
         heading: 'Reading nvidia-smi During a Straggler Event',
         paragraphs: [
           'When an ML engineer pages operations about a slow rank, nvidia-smi separates the three throttle states in a few seconds by comparing temperature, power draw against the active limit, SM clock and the throttle bitmask (clocks_throttle_reasons.active).',
+          'Query GPU 7 for this tray. FAN 6 sits on the front-right intake wall above the GPU 3 to GPU 7 lane. When FAN 6 stalls, upstream GPU 3 still runs warm at 78 °C and 1980 MHz, while downstream GPU 7 breathes pre-heated exhaust and hits the thermal wall first.',
         ],
-        code: `State                  Temp     Power / Limit    SM Clock   Throttle Mask   Root Cause
-Healthy Baseline       62 °C    685 / 700 W      1980 MHz   0x000000000000  Normal P0 operation
-Snapshot A (14:28)     88 °C    488 / 700 W      1395 MHz   0x000000000060  THERMAL_SLOWDOWN (SW + HW)
-Snapshot B (14:48)     55 °C    498 / 500 W      1605 MHz   0x000000000004  SW_POWER_CAP (Rack / FPM)
-Hardware Brake         58 °C    210 / 700 W       615 MHz   0x000000000080  HW_POWER_BRAKE (PWR_BRK#)`,
+        code: `$ nvidia-smi -i 7 --query-gpu=timestamp,index,temperature.gpu,power.draw,power.limit,clocks.current.sm,clocks_throttle_reasons.active --format=csv
+# Healthy baseline (P0)
+timestamp, index, temperature.gpu, power.draw [W], power.limit [W], clocks.current.sm [MHz], clocks_throttle_reasons.active
+2026/12/27 14:10:00.112, 7, 62, 685.40 W, 700.00 W, 1980 MHz, 0x0000000000000000
+
+# Snapshot A: 14:28 Thermal Slowdown (SW + HW)
+2026/12/27 14:28:00.104, 7, 88, 488.15 W, 700.00 W, 1395 MHz, 0x0000000000000060
+
+# Snapshot B: 14:48 SW Power Cap (Rack / Fleet Power Manager)
+2026/12/27 14:48:00.098, 7, 55, 498.20 W, 500.00 W, 1605 MHz, 0x0000000000000004
+
+# Hardware Power Brake (CPLD PWR_BRK#)
+2026/12/27 14:52:14.003, 7, 58, 210.60 W, 700.00 W, 615 MHz, 0x0000000000000080`,
         bullets: [
           'THERMAL_SLOWDOWN (0x60): Temperature hits the slowdown line (88 °C), SM clock drops (1395 MHz) and power falls well below the 700 W limit (488 W) because the silicon is backing off to protect itself from heat. This points to cooling or airflow rather than a bad GPU.',
           'SW_POWER_CAP (0x04): Silicon stays cool (55 °C), power hugs a lowered limit (498 / 500 W) and clocks trim uniformly across all eight GPUs (1605 MHz). Check Fleet Power Manager, Redfish PowerLimit, Slurm nvidia-smi -pl or PSU/PDB shelf policy.',
@@ -159,9 +175,14 @@ Hardware Brake         58 °C    210 / 700 W       615 MHz   0x000000000080  HW_
           'That cube-law relationship is why a Fleet Power Manager works so well during rack power events. Cutting GPU power by ~29% (700 W down to 500 W) only reduces SM clock by ~19% (1980 MHz down to 1605 MHz), and applying the cap evenly across all eight GPUs avoids creating a single straggler.',
           'Hardware power brake (0x80) operates on a completely different timescale. If a PSU drops out on a loaded tray, the surviving PSUs have roughly a 15 ms hold-up window before their output voltage collapses or trips OCP. Linux telemetry polling and software power caps are too slow for that window, so the CPLD asserts PWR_BRK# in under 100 µs to cut GPU current draw before the tray powers off.',
         ],
-        code: `slowdown % = (baseline_clock - min_sm_clock) / baseline_clock × 100
-1980 MHz → 1395 MHz  = 29.55% thermal straggler tax (1 GPU stalls 7 healthy GPUs)
-1980 MHz → 1605 MHz  = 18.94% uniform power-cap tax (all 8 GPUs stay balanced)`,
+        formula: {
+          title: 'Clock slowdown from the SM clock drop',
+          lines: [
+            'slowdown % = (baseline_clock - min_sm_clock) / baseline_clock × 100',
+            '1980 MHz → 1395 MHz = 29.55% thermal straggler tax. One GPU stalls seven healthy GPUs.',
+            '1980 MHz → 1605 MHz = 18.94% uniform power-cap tax. All eight GPUs stay balanced.',
+          ],
+        },
       },
       {
         heading: 'Floor Split and Worked Triage Case',
@@ -175,9 +196,9 @@ Hardware Brake         58 °C    210 / 700 W       615 MHz   0x000000000080  HW_
         calloutTitle: 'Worked Case: Same Node, Two Different Drains',
         callout: [
           {
-            title: 'GPU 3 · DRAIN_THERMAL',
+            title: 'GPU 7 · DRAIN_THERMAL',
             tone: 'thermal',
-            body: '86 °C · 492 / 700 W · SW and HW Thermal Slowdown active. Temperature hit the slowdown line while power fell well below 700 W. Keep the node drained until airflow, fans, TIM and heatsink seating are verified before considering an RMA.',
+            body: '88 °C · 488 / 700 W · SW and HW Thermal Slowdown active. FAN 6 stalled and starved the right-hand lane, so GPU 7 hit the slowdown line while power fell well below 700 W. Keep the node drained for a fan module swap and thermal validation before considering an RMA.',
           },
           {
             title: 'GPU 5 · DRAIN_RMA',

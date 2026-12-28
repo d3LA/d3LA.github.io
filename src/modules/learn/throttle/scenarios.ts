@@ -5,7 +5,7 @@ export type GpuTelemetry = {
   power: number
   limit: number
   clock: number
-  state: 'ok' | 'slow' | 'cap' | 'brake' | 'wait'
+  state: 'ok' | 'warm' | 'slow' | 'cap' | 'brake' | 'wait'
 }
 
 export type Scenario = {
@@ -51,18 +51,22 @@ export const scenarios: Scenario[] = [
     label: 'Thermal Slowdown (0x60)',
     mask: '0x60',
     summary:
-      'Front FAN 2 stalls. GPU 3 hits 88 °C (>85 °C slowdown), drops to 488/700 W and 1395 MHz. Seven healthy GPUs sit idle in red straggler wait (70–100 ms) on GPU 3.',
-    fans: [true, false, true, true, true, true],
+      'Front FAN 6 stalls and starves the right-hand lane. GPU 3 runs warm at 78 °C and 1980 MHz. GPU 7 hits 88 °C, drops to 488/700 W and 1395 MHz. The other GPUs sit idle in red straggler wait on GPU 7.',
+    fans: [true, true, true, true, true, false],
     psuTrip: null,
     pwrBrk: false,
     fleetCap: false,
     stepMs: 120,
-    computeMs: [70, 70, 70, 100, 70, 70, 70, 70],
-    gpus: Array.from({ length: 8 }, (_, index) =>
-      index === 3
-        ? healthyGpu({ temp: 88, power: 488, clock: 1395, state: 'slow' })
-        : healthyGpu({ state: 'wait' }),
-    ),
+    computeMs: [70, 70, 70, 70, 70, 70, 70, 100],
+    gpus: Array.from({ length: 8 }, (_, index) => {
+      if (index === 7) {
+        return healthyGpu({ temp: 88, power: 488, clock: 1395, state: 'slow' })
+      }
+      if (index === 3) {
+        return healthyGpu({ temp: 78, state: 'warm' })
+      }
+      return healthyGpu({ state: 'wait' })
+    }),
   },
   {
     id: 'powercap',

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TOPO_MATRIX } from '../../../data/notes'
 import { PacketPath } from './PacketPath'
 import {
   GPU_IDS,
@@ -98,6 +99,7 @@ export function TopoVisualizer() {
         source in the selector. Live{' '}
         <span className="mono">nvidia-smi topo -m</span> map.
       </p>
+      <pre className="learn-log">{TOPO_MATRIX}</pre>
 
       <div className="preset-row">
         {PRESETS.map((item) => (

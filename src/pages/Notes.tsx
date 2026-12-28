@@ -83,6 +83,16 @@ export function NoteDetail() {
             </p>
           ))}
           {section.code ? <pre>{section.code}</pre> : null}
+          {section.formula ? (
+            <aside className="note-formula">
+              <p className="module-tag">{section.formula.title}</p>
+              {section.formula.lines.map((line) => (
+                <p className="mono" key={line}>
+                  {line}
+                </p>
+              ))}
+            </aside>
+          ) : null}
           {section.bullets ? (
             <ul className="list">
               {section.bullets.map((item) => (

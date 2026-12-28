@@ -791,12 +791,15 @@ th {
   margin-top: 22px;
 }
 
+.note-body .lede,
 .note-body p,
-.note-body li {
-  max-width: 74ch;
+.note-body li,
+.note-visual figcaption {
+  max-width: 100%;
 }
 
-.note-body pre {
+.note-body pre,
+.learn-log {
   overflow: auto;
   background: var(--bg-inset);
   border: 1px solid var(--line);
@@ -805,6 +808,32 @@ th {
   font-family: 'IBM Plex Mono', ui-monospace, monospace;
   font-size: 0.72rem;
   line-height: 1.4;
+}
+
+.learn-log {
+  margin: 14px 0 0;
+}
+
+.note-formula {
+  margin: 16px 0 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow);
+}
+
+.note-formula p {
+  margin: 0;
+}
+
+.note-formula p + p {
+  margin-top: 8px;
+}
+
+.note-formula .mono {
+  font-size: 0.86rem;
+  line-height: 1.45;
 }
 
 .stack-filter {
@@ -929,7 +958,6 @@ th {
 
 .note-visual figcaption {
   margin-top: 10px;
-  max-width: 74ch;
   font-size: 0.92rem;
 }
 
@@ -1361,13 +1389,13 @@ select {
 .rack-command {
   margin: 0 0 10px;
   padding: 10px 12px;
-  overflow-x: auto;
+  max-height: 280px;
+  overflow: auto;
   border: 1px solid var(--line);
   background: var(--bg-inset);
   color: var(--text);
   font-size: 0.78rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  white-space: pre;
 }
 
 .rack-grid {

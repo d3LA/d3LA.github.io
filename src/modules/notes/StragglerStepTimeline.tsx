@@ -49,7 +49,7 @@ export function StragglerStepTimeline() {
   return (
     <NoteFigure
       kicker="Visual 01 · Straggler step timeline"
-      title="Healthy 85 ms step vs GPU 3 throttled at 1395 MHz"
+      title="Healthy 85 ms step vs GPU 7 throttled at 1395 MHz"
       controls={
         <ModeToggle
           value={mode}
@@ -62,7 +62,7 @@ export function StragglerStepTimeline() {
             { id: 'healthy', label: 'Healthy (85 ms step)' },
             {
               id: 'throttled',
-              label: 'GPU 3 Throttled at 1395 MHz (115 ms step)',
+              label: 'GPU 7 Throttled at 1395 MHz (115 ms step)',
             },
           ]}
         />
@@ -74,7 +74,7 @@ export function StragglerStepTimeline() {
         role="img"
         aria-label={
           throttled
-            ? 'GPU 3 throttled timeline stretching the training step to 115 ms'
+            ? 'GPU 7 throttled timeline stretching the training step to 115 ms'
             : 'Healthy 85 ms training step with all eight GPUs finishing compute together'
         }
         style={{ width: '100%', height: 'auto', display: 'block' }}
@@ -82,7 +82,7 @@ export function StragglerStepTimeline() {
         <rect x="20" y="16" width="1040" height="328" rx="18" fill="var(--svg-panel)" stroke="var(--line)" />
 
         <text x="40" y="48" fill="var(--muted)" fontSize="12" fontFamily={MONO}>
-          {throttled ? 'GPU 3 at 1395 MHz · 115 ms step' : 'All 8 GPUs at 1980 MHz · 85 ms step'}
+          {throttled ? 'GPU 7 at 1395 MHz · 115 ms step' : 'All 8 GPUs at 1980 MHz · 85 ms step'}
         </text>
         <text x="1040" y="48" textAnchor="end" fill="var(--muted)" fontSize="12" fontFamily={MONO}>
           t = {shownMs.toFixed(0)} ms
@@ -91,14 +91,14 @@ export function StragglerStepTimeline() {
         {[
           {
             y: 78,
-            label: 'GPU 0–2, 4–7',
+            label: 'GPU 0–6',
             clock: '1980 MHz',
             computeEnd: healthyComputeEnd,
             wait: throttled,
           },
           {
             y: 168,
-            label: 'GPU 3',
+            label: 'GPU 7',
             clock: throttled ? '1395 MHz' : '1980 MHz',
             computeEnd: stragglerComputeEnd,
             wait: false,
@@ -163,7 +163,7 @@ export function StragglerStepTimeline() {
                 fontSize="10"
                 fontFamily={MONO}
               >
-                Idle waiting on GPU 3
+                Idle waiting on GPU 7
               </text>
             ) : null}
             <text
