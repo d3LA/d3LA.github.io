@@ -65,7 +65,7 @@ export function previewText({ kicker, title, summary }) {
 
 // Raise this after changing how the pictures look, then run `npm run previews`.
 // A new name also stops LinkedIn and X from showing the picture they saved before.
-const PREVIEW_DESIGN = 2
+const PREVIEW_DESIGN = 4
 
 /** The name changes when the picture changes, so an outdated picture cannot be used. */
 export function previewFile(page) {

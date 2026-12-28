@@ -33,8 +33,10 @@ const MUTED = '#b5aea1'
 const LINE = '#4a463c'
 const PANEL = '#1e1d1a'
 
-// Each drawing fills a box 440 wide and 630 high. LinkedIn can show the whole
+// Each drawing fills a box 412 wide and 630 high. LinkedIn can show the whole
 // picture as small as 128 px wide, so shapes stay large and words stay short.
+// A LinkedIn draft also trims 40 px off the left and right, so nothing goes
+// closer than 80 px to a side.
 const text = (x, y, size, color, words, extra = '') =>
   `<text x="${x}" y="${y}" font-size="${size}" font-weight="700" fill="${color}" text-anchor="middle" ${extra}>${escape(words)}</text>`
 
@@ -120,16 +122,16 @@ function html(page, data) {
   return `<!doctype html><meta charset="utf-8"><style>${FONTS}
 *{box-sizing:border-box;margin:0}
 body{width:${PREVIEW_WIDTH}px;height:${PREVIEW_HEIGHT}px;overflow:hidden;background:#131311;color:${TEXT};font-family:'Plex Sans',sans-serif;display:flex}
-main{flex:1;min-width:0;padding:60px 40px 56px 64px;display:flex;flex-direction:column}
+main{flex:1;min-width:0;padding:60px ${draw ? 24 : 88}px 56px 88px;display:flex;flex-direction:column}
 .kicker{font:500 34px 'Plex Mono',monospace;color:${AMBER}}
-h1{font-size:${size}px;font-weight:700;line-height:1.1;letter-spacing:-.015em;margin-top:24px;text-wrap:balance}
+h1{font-size:${size}px;font-weight:700;line-height:1.1;letter-spacing:-.015em;margin-top:24px;${title.length > 20 ? 'text-wrap:balance' : 'white-space:nowrap'}}
 .address{padding-top:24px}
 .summary{font:400 ${draw ? 34 : 44}px/1.32 'Plex Sans',sans-serif;color:${MUTED};margin-top:24px;text-wrap:pretty}
 .address{margin-top:auto;font:500 30px 'Plex Mono',monospace;color:${MUTED}}
 .address b{font-weight:500;color:${TEAL}}
 svg{flex:none;font-family:'Plex Sans'}
 </style><main><p class="kicker">${escape(kicker)}</p><h1>${escape(title).replace(' · ', '<br>')}</h1><p class="summary">${escape(summary)}</p><p class="address"><b>d3LA</b> · ${SITE.replace('https://', '')}</p></main>${
-    draw ? `<svg width="450" height="${PREVIEW_HEIGHT}">${draw(data)}</svg>` : ''
+    draw ? `<svg width="500" height="${PREVIEW_HEIGHT}">${draw(data)}</svg>` : ''
   }<script>${FIT}</script>`
 }
 

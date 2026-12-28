@@ -15,14 +15,15 @@ export const pages: Page[] = [
     path: '/',
     kicker: 'Portfolio',
     title: 'dela · AI Infrastructure Engineering',
-    summary: 'AI hardware and data center operations, silicon to tokens.',
+    summary:
+      'AI hardware and data center operations, silicon to tokens. Open-source GPU triage tools, interactive lessons and notes.',
   },
   {
     path: '/projects',
     kicker: 'Public builds',
     title: 'Projects',
     summary:
-      'Personal open-source tools, interactive visualizers and public engineering notes.',
+      'Personal open-source work: a GPU node triage kit, interactive visualizers and public engineering notes with sources.',
   },
   {
     path: '/learn',
@@ -49,7 +50,7 @@ export const pages: Page[] = [
     kicker: 'Building in public',
     title: 'Notes',
     summary:
-      'Short technical write-ups from GPU node triage and throttle diagnostics.',
+      'Short technical write-ups on GPU node triage. Each one shows the commands, the real output format and the sources.',
   },
   ...notes.map((note) => ({
     path: `/notes/${note.slug}`,
