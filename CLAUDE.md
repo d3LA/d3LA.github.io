@@ -1,6 +1,6 @@
 # d3LA portfolio
 
-AI infrastructure portfolio. Vite, React and TypeScript with hash routing, deployed to GitHub Pages from `master`.
+AI infrastructure portfolio. Vite, React and TypeScript with one address per page, deployed to GitHub Pages from `master`.
 
 ## Commands
 - Install: `npm ci`
@@ -10,7 +10,9 @@ AI infrastructure portfolio. Vite, React and TypeScript with hash routing, deplo
 ## Structure
 - `src/data/`: profile, notes and stack content
 - `src/modules/learn/registry.tsx`: register Learn modules here
-- `#/stack` (Silicon to Tokens) is its own top-level tab
+- `src/data/pages.ts`: every address with its title and summary. After a change here or in a title, run `npm run previews`
+- `src/oldLinks.ts`: keeps links with `/#/` working. Keep slugs stable once published
+- `/stack` (Silicon to Tokens) is its own top-level tab
 
 ## Rules
 - Fault values come from the exported fault library. Never type them into a component.

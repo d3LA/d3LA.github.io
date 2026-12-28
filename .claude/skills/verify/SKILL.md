@@ -22,18 +22,22 @@ bash scripts/check-fault-library.sh ../gpu-node-triage-kit
 - anything runs off the page
 - a field scenario does not have exactly one right answer
 - a `documented` claim in a scenario has no source link
+- a footnote link leaves the page
+- an address or an old `/#/` link opens the wrong page
+- a page has no title, summary or picture for LinkedIn and X
 
-It finds pages by following links, so a new page is covered once something links to it.
+It finds pages by following links and compares them with `src/data/pages.ts`, so a page that nothing links to also fails.
 
 ## 2. Look at what changed
 
 Open each changed page at 360 px and 1280 px in both themes. The script cannot tell if a drawing is clear, if text is readable or if a claim is true.
 
+- Look at new or changed pictures in `public/previews/`.
 - Open every new source link and confirm that it supports the claim.
 - Read new text against the Writing rules in `CLAUDE.md`.
 
 ## 3. Report
 
-Put the result line from `npm run verify` in the pull request. Also say what was not checked. The script does not cover keyboard use, screen readers, Safari or Firefox.
+Put the result line from `npm run verify` in the pull request. Also say what was not checked. The script does not cover keyboard use, screen readers, Safari, Firefox or how LinkedIn and X draw the preview card.
 
 If a check fails, fix the site. Change a check only when the check is wrong, and say so in the pull request.

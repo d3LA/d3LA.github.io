@@ -256,7 +256,7 @@ export const STACK_LAYERS: StackLayer[] = [
       },
       {
         label: 'Learn Module 02',
-        to: '/learn?module=02',
+        to: '/learn/throttle',
         detail: 'Tray simulator, floor triage table and DRAIN_THERMAL versus DRAIN_RMA.',
       },
     ],
@@ -283,7 +283,7 @@ export const STACK_LAYERS: StackLayer[] = [
       },
       {
         label: 'Learn Module 01',
-        to: '/learn?module=01',
+        to: '/learn/topo',
         detail: 'Node topology visualizer and two NODE readings on the same compute node.',
       },
     ],

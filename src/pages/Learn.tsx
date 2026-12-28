@@ -1,12 +1,15 @@
-import { useSearchParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { LayerBadges } from '../components/StackLayerFilter'
 import { learnModules } from '../modules/learn/registry'
+import { NotFound } from './NotFound'
 
 export function Learn() {
-  const [params, setParams] = useSearchParams()
-  const requested = params.get('module')
-  const current =
-    learnModules.find((mod) => mod.id === requested) ?? learnModules[0]
+  const { slug } = useParams()
+  const current = slug
+    ? learnModules.find((mod) => mod.slug === slug)
+    : learnModules[0]
+
+  if (!current) return <NotFound />
 
   return (
     <>
@@ -19,21 +22,21 @@ export function Learn() {
           the call yourself.
         </p>
       </div>
-      <div className="learn-nav">
+      <nav className="learn-nav" aria-label="Learn sections">
         {learnModules.map((mod) => (
-          <button
+          <Link
             key={mod.id}
-            type="button"
-            className={current?.id === mod.id ? 'active' : undefined}
-            onClick={() => setParams({ module: mod.id })}
+            to={`/learn/${mod.slug}`}
+            className={current.id === mod.id ? 'active' : undefined}
+            aria-current={current.id === mod.id ? 'page' : undefined}
           >
             <strong>{mod.title}</strong>
             <LayerBadges layers={mod.layers} lead={false} />
             <span className="muted">{mod.blurb}</span>
-          </button>
+          </Link>
         ))}
-      </div>
-      {current ? <current.View /> : null}
+      </nav>
+      <current.View />
     </>
   )
 }

@@ -293,7 +293,6 @@ select {
 }
 
 .btn,
-.learn-nav button,
 .preset-row button,
 .scenario-row button {
   cursor: pointer;
@@ -577,7 +576,7 @@ h2 {
   margin: 22px 0 20px;
 }
 
-.learn-nav button,
+.learn-nav a,
 .preset-row button,
 .scenario-row button,
 .gpu-picks button,
@@ -590,13 +589,17 @@ h2 {
   text-align: left;
 }
 
-.learn-nav button.active,
+.learn-nav a.active,
 .preset-row button.active,
 .scenario-row button.active,
 .gpu-picks button.active,
 .gpu-card.active {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, var(--bg-inset));
+}
+
+.learn-nav a {
+  text-decoration: none;
 }
 
 .learn-nav strong {

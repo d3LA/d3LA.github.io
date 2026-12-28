@@ -38,7 +38,7 @@ export const projects: Project[] = [
   {
     id: 'learn-visualizers',
     title: 'Interactive Learn visualizers',
-    href: '#/learn',
+    href: '/learn',
     summary:
       'Public educational maps of NVLink versus PCIe topology, plus thermal slowdown, rack power caps, PWR_BRK# and field scenarios where you make the call.',
     tags: ['Learn', 'Topology', 'Throttle diagnostics'],
