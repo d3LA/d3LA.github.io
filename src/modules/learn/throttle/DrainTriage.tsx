@@ -1,9 +1,9 @@
 import { useState } from 'react'
 
-type FaultId = 'gpu3' | 'gpu5'
+type FaultId = 'gpu7' | 'gpu5'
 
 export function DrainTriage() {
-  const [active, setActive] = useState<FaultId>('gpu3')
+  const [active, setActive] = useState<FaultId>('gpu7')
 
   return (
     <section className="section">
@@ -15,21 +15,22 @@ export function DrainTriage() {
       </div>
       <p className="muted">
         An 8-GPU H100 node audit returned two drain candidates at the same time.
-        GPU 3 and GPU 5 both failed the keep check. nvidia-smi telemetry splits
+        GPU 7 and GPU 5 both failed the keep check. nvidia-smi telemetry splits
         the two GPUs into DRAIN_THERMAL and DRAIN_RMA.
       </p>
       <div className="callout" style={{ marginTop: 14 }}>
         <button
           type="button"
-          className={`card gpu-card thermal${active === 'gpu3' ? ' active' : ''}`}
-          onClick={() => setActive('gpu3')}
+          className={`card gpu-card thermal${active === 'gpu7' ? ' active' : ''}`}
+          onClick={() => setActive('gpu7')}
         >
-          <p className="module-tag">GPU 3 · DRAIN_THERMAL</p>
-          <h3>86 °C · 492 / 700 W · SW+HW thermal slowdown</h3>
+          <p className="module-tag">GPU 7 · DRAIN_THERMAL</p>
+          <h3>88 °C · 488 / 700 W · SW+HW thermal slowdown</h3>
           <p className="muted">
-            Temperature hit the slowdown line while power fell well below 700 W.
-            Keep the node drained until airflow, fans, TIM and heatsink seating
-            are verified before considering an RMA.
+            FAN 6 stalled and starved the right-hand lane. GPU 7 hit the
+            slowdown line while power fell well below 700 W. Keep the node
+            drained for a fan module swap and thermal validation before
+            considering an RMA.
           </p>
         </button>
         <button
@@ -47,26 +48,27 @@ export function DrainTriage() {
         </button>
       </div>
       <article className="card" style={{ marginTop: 12 }}>
-        {active === 'gpu3' ? (
+        {active === 'gpu7' ? (
           <>
-            <h3>GPU 3 reasoning: DRAIN_THERMAL</h3>
+            <h3>GPU 7 reasoning: DRAIN_THERMAL</h3>
             <ol className="list">
               <li>
-                Read temperature first. 86 °C sits on the slowdown line, so the
+                Read temperature first. 88 °C sits on the slowdown line, so the
                 silicon is already protecting itself from heat.
               </li>
               <li>
-                Compare power against the 700 W limit. 492 / 700 W means the GPU
+                Compare power against the 700 W limit. 488 / 700 W means the GPU
                 backed clocks and voltage down. A healthy H100 under load would
                 sit much closer to 700 W.
               </li>
               <li>
                 Confirm the throttle mask. SW and HW thermal slowdown active
-                points to cooling or airflow on the tray.
+                points to cooling or airflow on the tray. FAN 6 stall starves
+                GPU 7 behind warm upstream GPU 3.
               </li>
               <li>
-                Keep the drain as DRAIN_THERMAL. GPU 3 is a thermal throttle
-                event. Verify fans, intake, TIM and heatsink seating before
+                Keep the drain as DRAIN_THERMAL. GPU 7 is a thermal throttle
+                event. Swap the FAN 6 module and run thermal validation before
                 anyone opens an RMA.
               </li>
             </ol>

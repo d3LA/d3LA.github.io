@@ -204,7 +204,7 @@ export const STACK_LAYERS: StackLayer[] = [
     specs: [
       { label: 'Healthy baseline', value: '62 °C · 685 / 700 W · 1980 MHz · mask 0x0' },
       { label: '0x60 thermal Snapshot A', value: '88 °C · 488 / 700 W · 1395 MHz · mask 0x60' },
-      { label: 'GPU 3 worked drain', value: '86 °C · 492 / 700 W · DRAIN_THERMAL' },
+      { label: 'GPU 7 worked drain', value: '88 °C · 488 / 700 W · DRAIN_THERMAL' },
       { label: '0x04 SW power cap Snapshot B', value: '55 °C · 498 / 500 W · 1605 MHz · mask 0x04' },
       { label: '0x80 hardware power brake', value: '58 °C · 210 / 700 W · 615 MHz · mask 0x80' },
       { label: 'PWR_BRK# timing', value: 'CPLD <100 µs vs ~15 ms PSU hold-up' },
@@ -363,7 +363,7 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
     id: 'thermal',
     label: 'Thermal 0x60',
     stepReadout: '115 ms +35% STEP',
-    verdict: 'DRAIN_THERMAL on GPU 3',
+    verdict: 'DRAIN_THERMAL on GPU 7',
     statuses: {
       L0: 'NOMINAL',
       L1: 'FAULT ORIGIN',
@@ -373,35 +373,39 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
     },
     telemetry: {
       L0: 'P = C · V² · f · clocks back off with voltage',
-      L1: '88 °C · 488 / 700 W · 1395 MHz · mask 0x60',
+      L1: 'GPU 7 88 °C · 488 / 700 W · 1395 MHz · mask 0x60',
       L2: 'PIX rails intact · fabric stays healthy',
-      L3: '100 ms + 15 ms = 115 ms · 7 GPUs wait on GPU 3',
+      L3: '100 ms + 15 ms = 115 ms · 7 GPUs wait on GPU 7',
       L4: '+35% step regression · 115 ms training step',
     },
     ripple: {
-      L0: 'GPU 3 silicon is still electrically intact. The die reached 88 °C, so the package thermal path cuts SM clock from 1980 MHz to 1395 MHz. NVLink lanes stay up while the slower clock stretches compute on that GPU.',
-      L1: 'Cooling or airflow degrades on GPU 3, pushing silicon temperature to 88 °C. The GPU cuts SM clock from 1980 MHz to 1395 MHz (0x60) and power falls to 488 / 700 W to protect the die.',
-      L2: 'PIX rails and the NV18 mesh stay intact on this snapshot. The slowdown sits on GPU 3 compute. Fabric readings stay healthy, so the extra step time comes from the thermal clock cut.',
-      L3: "GPU 3's compute phase stretches from 70 ms to 100 ms. Because All-Reduce is a blocking barrier, the other seven healthy GPUs finish at 70 ms and sit idle for 30 ms waiting on GPU 3.",
+      L0: 'GPU 7 silicon is still electrically intact. The die reached 88 °C, so the package thermal path cuts SM clock from 1980 MHz to 1395 MHz. NVLink lanes stay up while the slower clock stretches compute on that GPU.',
+      L1: 'FAN 6 stalls on the front-right intake wall and starves the GPU 3 to GPU 7 lane. GPU 3 runs warm at 78 °C. GPU 7 hits 88 °C, cuts SM clock to 1395 MHz (0x60) and drops to 488 / 700 W.',
+      L2: 'PIX rails and the NV18 mesh stay intact on this snapshot. The slowdown sits on GPU 7 compute. Fabric readings stay healthy, so the extra step time comes from the thermal clock cut.',
+      L3: "GPU 7's compute phase stretches from 70 ms to 100 ms. Because All-Reduce is a blocking barrier, the other seven GPUs finish at 70 ms and sit idle for 30 ms waiting on GPU 7.",
       L4: 'Training step time jumps from 85 ms to 115 ms (+35%), cutting throughput across every node synchronized to that job.',
     },
     proof: {
       L0: {
         ...L0_PROOF,
         lookFor:
-          'Confirm the 18 NVLink lanes stay active while GPU 3 SM clock sits at 1395 MHz.',
+          'Confirm the 18 NVLink lanes stay active while GPU 7 SM clock sits at 1395 MHz.',
       },
       L1: {
         ...L1_SMI_PROOF,
         output: smiCsv(
-          Array.from({ length: 8 }, (_, index) =>
-            index === 3
-              ? csvRow(3, 88, '488.15', '700.00', 1395, '0x0000000000000060')
-              : csvRow(index, 62, '685.40', '700.00', 1980, '0x0000000000000000'),
-          ),
+          Array.from({ length: 8 }, (_, index) => {
+            if (index === 7) {
+              return csvRow(7, 88, '488.15', '700.00', 1395, '0x0000000000000060')
+            }
+            if (index === 3) {
+              return csvRow(3, 78, '685.40', '700.00', 1980, '0x0000000000000000')
+            }
+            return csvRow(index, 62, '685.40', '700.00', 1980, '0x0000000000000000')
+          }),
         ),
         lookFor:
-          'Look for GPU 3 at 88 °C, 488 / 700 W, 1395 MHz and mask 0x60.',
+          'Look for GPU 7 at 88 °C, 488 / 700 W, 1395 MHz and mask 0x60. GPU 3 should sit warm at 78 °C.',
       },
       L2: {
         ...L2_PROOF,

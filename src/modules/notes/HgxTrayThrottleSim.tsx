@@ -11,9 +11,10 @@ type GpuReadout = {
   limit: number
   clock: number
   hot?: boolean
+  warm?: boolean
 }
 
-const FAN_XS = [108, 268, 428, 588, 748, 908]
+const FAN_XS = [108, 268, 428, 588, 748, 1000]
 const GPU_W = 243
 const GPU_H = 100
 const GPU_GAP_X = 12
@@ -57,19 +58,23 @@ const MODES: Record<
   thermal: {
     label: '14:28 Thermal (0x60)',
     mask: '0x000000000060',
-    path: 'M 268 160 L 922 160 L 922 184',
+    path: 'M 1000 148 L 1000 396',
     pathColor: 'var(--amber)',
-    fansOk: [true, false, true, true, true, true],
+    fansOk: [true, true, true, true, true, false],
     psuTrip: null,
     fleetCap: false,
     pwrBrk: false,
-    gpus: Array.from({ length: 8 }, (_, index) =>
-      index === 3
-        ? { temp: 88, power: 488, limit: 700, clock: 1395, hot: true }
-        : { temp: 62, power: 685, limit: 700, clock: 1980 },
-    ),
+    gpus: Array.from({ length: 8 }, (_, index) => {
+      if (index === 7) {
+        return { temp: 88, power: 488, limit: 700, clock: 1395, hot: true }
+      }
+      if (index === 3) {
+        return { temp: 78, power: 685, limit: 700, clock: 1980, warm: true }
+      }
+      return { temp: 62, power: 685, limit: 700, clock: 1980 }
+    }),
     caption:
-      '14:28 thermal throttling: FAN 2 stalls, GPU 3 hits 88 °C, 488 / 700 W and 1395 MHz. Mask 0x60 is THERMAL_SLOWDOWN.',
+      '14:28 thermal throttling: FAN 6 stalls and starves the right-hand lane. Upstream GPU 3 warms to 78 °C. Downstream GPU 7 breathes pre-heated exhaust and hits 88 °C, 488 / 700 W and 1395 MHz. Mask 0x60 is THERMAL_SLOWDOWN.',
   },
   cap: {
     label: '14:48 SW Cap (0x04)',
@@ -113,6 +118,9 @@ function gpuFill(mode: Mode, gpu: GpuReadout): string {
   if (mode === 'thermal' && gpu.hot) {
     return 'color-mix(in srgb, var(--amber) 32%, var(--svg-chip))'
   }
+  if (mode === 'thermal' && gpu.warm) {
+    return 'color-mix(in srgb, var(--amber) 14%, var(--svg-chip))'
+  }
   if (mode === 'cap') {
     return 'color-mix(in srgb, var(--accent-2) 22%, var(--svg-chip))'
   }
@@ -124,6 +132,7 @@ function gpuFill(mode: Mode, gpu: GpuReadout): string {
 
 function gpuStroke(mode: Mode, gpu: GpuReadout): string {
   if (mode === 'thermal' && gpu.hot) return 'var(--amber)'
+  if (mode === 'thermal' && gpu.warm) return 'color-mix(in srgb, var(--amber) 70%, var(--line-strong))'
   if (mode === 'cap') return 'var(--accent-2)'
   if (mode === 'brake') return 'var(--red)'
   return 'var(--line-strong)'
@@ -191,7 +200,7 @@ export function HgxTrayThrottleSim() {
         </text>
         {scene.fansOk.map((ok, index) => {
           const x = FAN_XS[index]
-          const feedsGpu3 = mode === 'thermal' && index === 1
+          const feedsLane6 = mode === 'thermal' && index === 5
           return (
             <g key={`fan-${index}`}>
               <circle
@@ -200,7 +209,7 @@ export function HgxTrayThrottleSim() {
                 r="18"
                 fill="var(--svg-chip)"
                 stroke={ok ? 'var(--accent)' : 'var(--red)'}
-                strokeWidth={feedsGpu3 ? 2.2 : 1.2}
+                strokeWidth={feedsLane6 ? 2.2 : 1.2}
               />
               <g transform={`translate(${x} 96)`}>
                 <g className={ok ? fanClass : 'fan-rotor'}>
@@ -255,7 +264,7 @@ export function HgxTrayThrottleSim() {
                 rx="12"
                 fill={gpuFill(mode, gpu)}
                 stroke={gpuStroke(mode, gpu)}
-                strokeWidth={mode === 'thermal' && gpu.hot ? 2.2 : 1.2}
+                strokeWidth={mode === 'thermal' && (gpu.hot || gpu.warm) ? 2.2 : 1.2}
               />
               <text x={x + 14} y={y + 22} fill="var(--text)" fontSize="13" fontFamily={MONO}>
                 GPU {index}
@@ -269,17 +278,19 @@ export function HgxTrayThrottleSim() {
               <text
                 x={x + 14}
                 y={y + 86}
-                fill={gpu.hot ? 'var(--amber)' : 'var(--faint)'}
+                fill={gpu.hot || gpu.warm ? 'var(--amber)' : 'var(--faint)'}
                 fontSize="11"
                 fontFamily={MONO}
               >
                 {gpu.hot
                   ? 'THERMAL_SLOWDOWN'
-                  : mode === 'brake'
-                    ? 'HW_POWER_BRAKE'
-                    : mode === 'cap'
-                      ? 'SW_POWER_CAP'
-                      : 'P0'}
+                  : gpu.warm
+                    ? 'WARM · UPSTREAM'
+                    : mode === 'brake'
+                      ? 'HW_POWER_BRAKE'
+                      : mode === 'cap'
+                        ? 'SW_POWER_CAP'
+                        : 'P0'}
               </text>
             </g>
           )

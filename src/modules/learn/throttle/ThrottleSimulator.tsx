@@ -31,6 +31,8 @@ function gpuFill(state: string): string {
   switch (state) {
     case 'slow':
       return 'color-mix(in srgb, var(--amber) 32%, var(--svg-chip))'
+    case 'warm':
+      return 'color-mix(in srgb, var(--amber) 14%, var(--svg-chip))'
     case 'cap':
       return 'color-mix(in srgb, var(--accent-2) 26%, var(--svg-chip))'
     case 'brake':
