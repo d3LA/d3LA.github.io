@@ -1,6 +1,11 @@
 import { useState } from 'react'
+import { FACTS, THERMAL, powerText } from '../../../data/faults'
 
 type FaultId = 'gpu7' | 'gpu5'
+
+const hot = THERMAL.reading
+const limitW = FACTS.max_power_limit_w.value
+const maxTemp = FACTS.max_operating_temp_c.value
 
 export function DrainTriage() {
   const [active, setActive] = useState<FaultId>('gpu7')
@@ -25,11 +30,13 @@ export function DrainTriage() {
           onClick={() => setActive('gpu7')}
         >
           <p className="module-tag">GPU 7 · DRAIN_THERMAL</p>
-          <h3>88 °C · 488 / 700 W · SW+HW thermal slowdown</h3>
+          <h3>
+            {hot.temperature_gpu_c} °C · {powerText(hot)} · SW thermal slowdown
+          </h3>
           <p className="muted">
-            FAN 6 stalled and starved the right-hand lane. GPU 7 hit the
-            slowdown line while power fell well below 700 W. Keep the node
-            drained for a fan module swap and thermal validation before
+            FAN 6 stalled and starved the right-hand lane. GPU 7 passed its
+            maximum operating temperature while power fell well below {limitW}{' '}
+            W. Keep the compute node drained for a fan module swap and thermal validation before
             considering an RMA.
           </p>
         </button>
@@ -53,17 +60,17 @@ export function DrainTriage() {
             <h3>GPU 7 reasoning: DRAIN_THERMAL</h3>
             <ol className="list">
               <li>
-                Read temperature first. 88 °C sits on the slowdown line, so the
-                silicon is already protecting itself from heat.
+                Read temperature first. {hot.temperature_gpu_c} °C is above the{' '}
+                {maxTemp} °C maximum operating temperature, so software is
+                already lowering the clock.
               </li>
               <li>
-                Compare power against the 700 W limit. 488 / 700 W means the GPU
-                backed clocks and voltage down. A healthy H100 under load would
-                sit much closer to 700 W.
+                Compare power against the {limitW} W limit. {powerText(hot)} means
+                the GPU backed clocks and voltage down. A healthy H100 under full
+                load would sit much closer to {limitW} W.
               </li>
               <li>
-                Confirm the throttle mask. SW and HW thermal slowdown active
-                points to cooling or airflow on the tray. FAN 6 stall starves
+                Confirm the throttle mask. SW Thermal Slowdown active points to cooling or airflow on the tray. FAN 6 stall starves
                 GPU 7 behind warm upstream GPU 3.
               </li>
               <li>

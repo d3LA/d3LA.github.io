@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { EvidencePanel } from '../components/EvidencePanel'
 import {
   STACK_LAYERS,
   TRACE_SCENARIOS,
@@ -22,6 +23,7 @@ export function Stack() {
   const scenario = scenarioById(scenarioId)
   const layer = layerById(layerId)
   const proof = scenario.proof[layer.id]
+  const effectLabel = scenario.layerEvidence?.[layer.id].evidence.label
 
   return (
     <div className="rack">
@@ -109,12 +111,15 @@ export function Stack() {
           <section className="rack-ripple" aria-label="Why it ripples up">
             <p className="rack-kicker">
               Why it ripples up · {layer.id} · {scenario.statuses[layer.id]}
+              {effectLabel ? ` · ${effectLabel}` : ''}
             </p>
             <h2>
               {layer.id} · {layer.name}
             </h2>
             <p>{scenario.ripple[layer.id]}</p>
           </section>
+
+          <EvidencePanel state={scenario.id} />
 
           <section className="rack-owns" aria-label="What this layer owns">
             <p className="rack-kicker">What this layer owns</p>

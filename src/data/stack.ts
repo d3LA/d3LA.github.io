@@ -1,4 +1,27 @@
-import { TOPO_MATRIX } from './notes'
+import {
+  FACTS,
+  FULL_CLOCK,
+  HEALTHY,
+  HEALTHY_POWER_TEXT,
+  HEALTHY_TEMP_TEXT,
+  HOT_GPU,
+  NODE_READINGS,
+  POWER_BRAKE,
+  POWER_CAP,
+  RAIL,
+  SITE_VALUES,
+  SMI_COMMAND,
+  THERMAL,
+  cubeLawClock,
+  powerText,
+  readingText,
+  shortMask,
+  smiOutput,
+  stepIncrease,
+  type Evidence,
+  type NodeState,
+  type Step,
+} from './faults'
 
 export type StackLayerId = 'L0' | 'L1' | 'L2' | 'L3' | 'L4'
 
@@ -28,24 +51,6 @@ export type ProofCommand = {
   lookFor: string
 }
 
-function csvRow(
-  index: number,
-  temp: number,
-  power: string,
-  limit: string,
-  clock: number,
-  mask: string,
-): string {
-  return `${index}, ${temp}, ${power} W, ${limit} W, ${clock} MHz, ${mask}`
-}
-
-function smiCsv(rows: string[]): string {
-  return [
-    'index, temperature.gpu, power.draw [W], power.limit [W], clocks.sm [MHz], clocks_throttle_reasons.active',
-    ...rows,
-  ].join('\n')
-}
-
 function nvlinkStatus(): string {
   const lines: string[] = []
   for (let gpu = 0; gpu < 8; gpu += 1) {
@@ -57,31 +62,63 @@ function nvlinkStatus(): string {
   return lines.join('\n')
 }
 
-function allReduceLog(scale: number): string {
-  const sizes = [
-    [8388608, 2097152, 104.4, 80.35, 140.62],
-    [16777216, 4194304, 164.73, 101.85, 178.23],
-    [33554432, 8388608, 273.62, 122.59, 214.53],
-    [67108864, 16777216, 485.4, 138.27, 241.97],
-    [134217728, 33554432, 915.13, 146.66, 256.66],
-    [268435456, 67108864, 1788.91, 150.05, 262.59],
-    [536870912, 134217728, 2354.67, 228.0, 399.0],
-    [1073741824, 268435456, 3929.18, 273.27, 478.22],
-    [2147483648, 536870912, 7803.41, 275.2, 481.6],
-  ] as const
-  const rows = sizes.map(([size, count, time, algbw, busbw]) => {
-    const scaledTime = time * scale
-    const scaledAlg = algbw / scale
-    const scaledBus = busbw / scale
-    return `${String(size).padStart(12)} ${String(count).padStart(12)}   float     sum ${scaledTime.toFixed(2).padStart(8)} ${scaledAlg.toFixed(2).padStart(7)} ${scaledBus.toFixed(2).padStart(7)}      0`
-  })
+// Table format from nccl-tests, src/util.cu:
+// https://github.com/NVIDIA/nccl-tests/blob/master/src/util.cu
+// The bandwidth figures are synthetic. The average is the plain mean of the busbw column.
+function allReduceLog(): string {
+  const rows = [
+    [8388608, 104.4, 80.35, 140.62],
+    [16777216, 164.73, 101.85, 178.23],
+    [33554432, 273.62, 122.59, 214.53],
+    [67108864, 485.4, 138.27, 241.97],
+    [134217728, 915.13, 146.66, 256.66],
+    [268435456, 1788.91, 150.05, 262.59],
+    [536870912, 2354.67, 228.0, 399.0],
+    [1073741824, 3929.18, 273.27, 478.22],
+    [2147483648, 7803.41, 275.2, 481.6],
+  ]
+  const line = (cells: string[]) =>
+    cells.map((cell, index) => cell.padStart([12, 12, 8, 6, 6, 7, 6, 6, 6, 7, 6, 6, 6][index])).join('  ')
+  const header = (cells: string[]) => `#${line(cells).slice(1)}`
+  const mean = rows.reduce((sum, row) => sum + row[3], 0) / rows.length
   return [
-    '# nThread 1 nGpus 8 minBytes 8388608 maxBytes 2147483648',
-    '#       size         count    type    redop    time   algbw   busbw  #wrong',
-    '#        (B)    (elements)                     (us)  (GB/s)  (GB/s)',
-    ...rows,
-    `# Avg bus bandwidth    : ${(481.6 / scale).toFixed(2)}`,
+    '# nThread 1 nGpus 8 minBytes 8388608 maxBytes 2147483648 step: 2(factor) warmup iters: 1 iters: 20 agg iters: 1 validation: 1 graph: 0 unalign: 0',
+    '#',
+    `${header(['', '', '', '', ''])}           out-of-place                       in-place`,
+    header(['size', 'count', 'type', 'redop', 'root', 'time', 'algbw', 'busbw', '#wrong', 'time', 'algbw', 'busbw', '#wrong']),
+    header(['(B)', '(elements)', '', '', '', '(us)', '(GB/s)', '(GB/s)', '', '(us)', '(GB/s)', '(GB/s)', '']),
+    ...rows.map(([size, time, algbw, busbw]) => {
+      const result = [time.toFixed(2), algbw.toFixed(2), busbw.toFixed(2), '0']
+      return line([String(size), String(size / 4), 'float', 'sum', '-1', ...result, ...result])
+    }),
+    '# Out of bounds values : 0 OK',
+    `# Avg bus bandwidth    : ${Number(mean.toPrecision(6))} `,
+    '#',
+    '# Collective test concluded: all_reduce_perf',
   ].join('\n')
+}
+
+/** Example log from a training job: how long each rank computes and then waits. */
+function rankLog(step: Step, slowRank?: number): string {
+  return Array.from({ length: 8 }, (_, rank) => {
+    const early = slowRank !== undefined && rank !== slowRank
+    const compute = early ? HEALTHY.step.compute_ms : step.compute_ms
+    const wait = early ? step.wait_ms : 0
+    return `rank=${rank} compute_ms=${compute.toFixed(1)} wait_ms=${wait.toFixed(1)} allreduce_ms=${step.sync_ms.toFixed(1)}`
+  }).join('\n')
+}
+
+/** Example log from a training job. Tokens and rack power are synthetic. */
+function trainLog(time: string, firstStep: number, step: Step, state: NodeState): string {
+  const tokens = (SITE_VALUES.tokensPerSec * HEALTHY.step.total_ms) / step.total_ms
+  const gpuWatts = NODE_READINGS[state].reduce((sum, reading) => sum + reading.power_draw_w, 0)
+  const rackKw = (gpuWatts / 1000 + SITE_VALUES.otherNodeKw).toFixed(1)
+  return [0, -0.0005, -0.0015, 0.0003]
+    .map((drift, index) => {
+      const tps = Math.round((tokens * (1 + drift)) / 10) * 10
+      return `2026-12-27T${time}:0${index}Z step=${firstStep + index} step_ms=${Math.round(step.total_ms)} tokens_per_sec=${tps} rack_kw=${rackKw}`
+    })
+    .join('\n')
 }
 
 export type NvlinkExplainer = {
@@ -109,13 +146,8 @@ export type TraceScenario = {
   telemetry: Record<StackLayerId, string>
   ripple: Record<StackLayerId, string>
   proof: Record<StackLayerId, ProofCommand>
+  layerEvidence?: Record<StackLayerId, { effect: string; evidence: Evidence }>
 }
-
-const HEALTHY_SMI = smiCsv(
-  Array.from({ length: 8 }, (_, index) =>
-    csvRow(index, 62, '685.40', '700.00', 1980, '0x0000000000000000'),
-  ),
-)
 
 const L0_PROOF: ProofCommand = {
   command: 'nvidia-smi nvlink -s',
@@ -125,44 +157,41 @@ const L0_PROOF: ProofCommand = {
 }
 
 const L1_SMI_PROOF: ProofCommand = {
-  command:
-    'nvidia-smi --query-gpu=index,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv',
-  output: HEALTHY_SMI,
+  command: SMI_COMMAND,
+  output: smiOutput(NODE_READINGS.healthy),
   lookFor:
-    'Compare temperature, power against the active limit, SM clock and the throttle mask on every GPU.',
+    'Compare temperature, power against the active limit, SM clock and the slowdown flags on every GPU.',
 }
-
-const TOPO_STDOUT = TOPO_MATRIX.replace(/^\$ nvidia-smi topo -m\n/, '')
-
-const SYS_FAULT_TOPO = TOPO_STDOUT.replace(
-  'GPU3    NV18   NV18   NV18      X   NV18   NV18   NV18   NV18   NODE   NODE   NODE    PIX    SYS    SYS    SYS    SYS',
-  'GPU3    NV18   NV18   NV18      X   NV18   NV18   NV18   NV18   NODE   NODE   NODE    SYS    SYS    SYS    SYS    SYS',
-)
 
 const L2_PROOF: ProofCommand = {
   command: 'nvidia-smi topo -m',
-  output: TOPO_STDOUT,
+  output: HEALTHY.topology,
   lookFor: 'Verify all-to-all NV18 and 1:1 PIX for GPU i ↔ NIC i.',
 }
 
 const L3_PROOF: ProofCommand = {
   command: 'all_reduce_perf -b 8M -e 2G -f 2 -g 8',
-  output: allReduceLog(1),
-  lookFor:
-    'Measure collective sync bandwidth and look for a single-rank straggler.',
+  output: allReduceLog(),
+  lookFor: 'Compare the bus bandwidth with the last known-good run on the same compute node.',
 }
+
+const L3_RANK_COMMAND = "grep 'compute_ms' /var/log/train/job-1842.ranks | tail -n 8"
 
 const L4_PROOF: ProofCommand = {
   command: "grep -E 'step_ms|tokens_per_sec' /var/log/train/job-1842.metrics | tail -n 4",
-  output: [
-    '2026-12-27T14:10:00Z step=1204 step_ms=85 tokens_per_sec=18420 rack_kw=8.6',
-    '2026-12-27T14:10:01Z step=1205 step_ms=85 tokens_per_sec=18410 rack_kw=8.6',
-    '2026-12-27T14:10:02Z step=1206 step_ms=86 tokens_per_sec=18390 rack_kw=8.6',
-    '2026-12-27T14:10:03Z step=1207 step_ms=85 tokens_per_sec=18425 rack_kw=8.6',
-  ].join('\n'),
-  lookFor:
-    'Track step-time p50/p99 and tokens/sec per rack kW across the job window.',
+  output: trainLog('14:10', 1204, HEALTHY.step, 'healthy'),
+  lookFor: 'Track step-time p50/p99 and tokens/sec per rack kW across the job window.',
 }
+
+function stepSum(step: Step): string {
+  return `${step.compute_ms} ms + ${step.sync_ms} ms = ${step.total_ms} ms`
+}
+
+const healthyStep = `${HEALTHY.step.total_ms} ms`
+const hot = THERMAL.reading
+const cap = POWER_CAP.reading
+const brake = POWER_BRAKE.reading
+const limitW = FACTS.max_power_limit_w.value
 
 export const STACK_LAYERS: StackLayer[] = [
   {
@@ -202,12 +231,18 @@ export const STACK_LAYERS: StackLayer[] = [
     owns:
       'The physical 8-GPU tray, including PSUs, PDB, VRMs, CPLD/BMC, fans or liquid cold plates and the nvidia-smi telemetry that reports their health.',
     specs: [
-      { label: 'Healthy baseline', value: '62 °C · 685 / 700 W · 1980 MHz · mask 0x0' },
-      { label: '0x60 thermal Snapshot A', value: '88 °C · 488 / 700 W · 1395 MHz · mask 0x60' },
-      { label: 'GPU 7 worked drain', value: '88 °C · 488 / 700 W · DRAIN_THERMAL' },
-      { label: '0x04 SW power cap Snapshot B', value: '55 °C · 498 / 500 W · 1605 MHz · mask 0x04' },
-      { label: '0x80 hardware power brake', value: '58 °C · 210 / 700 W · 615 MHz · mask 0x80' },
-      { label: 'PWR_BRK# timing', value: 'CPLD <100 µs vs ~15 ms PSU hold-up' },
+      {
+        label: 'Healthy baseline',
+        value: `${HEALTHY_TEMP_TEXT} · ${HEALTHY_POWER_TEXT} · ${FULL_CLOCK} MHz · mask 0x0`,
+      },
+      { label: `${shortMask(hot.mask)} thermal Snapshot A`, value: readingText(hot) },
+      {
+        label: `GPU ${HOT_GPU} worked drain`,
+        value: `${hot.temperature_gpu_c} °C · ${powerText(hot)} · DRAIN_THERMAL`,
+      },
+      { label: `${shortMask(cap.mask)} SW power cap Snapshot B`, value: readingText(cap) },
+      { label: `${shortMask(brake.mask)} hardware power brake`, value: readingText(brake) },
+      { label: 'Power brake timing', value: 'PCIe card limit 10 µs · one PSU holds up 10 ms' },
       { label: 'Air-cooled floor', value: 'H100/H200 fans, intake, TIM and heatsink seating' },
       { label: 'Liquid-cooled floor', value: 'GB200/GB300/VR200 CDU, cold plate and leak rope' },
     ],
@@ -266,9 +301,12 @@ export const STACK_LAYERS: StackLayer[] = [
     specs: [
       { label: 'Sync rule', value: 'All-Reduce waits on the slowest rank' },
       { label: 'Straggler tax', value: '1 throttled GPU stalls 1,000+ GPUs' },
-      { label: 'Healthy step', value: '70 ms + 15 ms = 85 ms' },
-      { label: 'Thermal straggler', value: '100 ms + 15 ms = 115 ms' },
-      { label: 'Uniform power cap', value: '86 ms + 15 ms = 101 ms · 0 ms idle wait' },
+      { label: 'Healthy step', value: stepSum(HEALTHY.step) },
+      { label: 'Thermal straggler', value: stepSum(THERMAL.step) },
+      {
+        label: 'Uniform power cap',
+        value: `${stepSum(POWER_CAP.step)} · ${POWER_CAP.step.wait_ms} ms idle wait`,
+      },
       { label: 'Upcoming', value: 'Sprint Days 6–9 Slurm/K8s and auto-drain' },
     ],
     links: [
@@ -293,8 +331,14 @@ export const STACK_LAYERS: StackLayer[] = [
       'The workload-level health metrics engineers and users actually feel: training step time, tokens/sec per rack kW, TTFT and TPOT.',
     specs: [
       { label: 'Health metric', value: 'Training step time' },
-      { label: '0x60 regression', value: '+35% step time under thermal throttling' },
-      { label: '0x04 uniform cap', value: '101 ms · UNIFORM +19%' },
+      {
+        label: `${shortMask(hot.mask)} regression`,
+        value: `${stepIncrease(THERMAL.step)} step time under thermal throttling`,
+      },
+      {
+        label: `${shortMask(cap.mask)} uniform cap`,
+        value: `${POWER_CAP.step.total_ms} ms · UNIFORM ${stepIncrease(POWER_CAP.step)}`,
+      },
       { label: 'Inference path', value: 'TTFT / TPOT / KV-cache HBM bandwidth' },
       { label: 'Rack efficiency', value: 'tokens/sec per rack kW under uniform power caps' },
       { label: 'Upcoming', value: 'Sprint Days 10–14 inference and tokens' },
@@ -320,7 +364,7 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
   {
     id: 'healthy',
     label: 'Healthy Baseline',
-    stepReadout: '85 ms NOMINAL',
+    stepReadout: `${healthyStep} NOMINAL`,
     verdict: 'ALL LAYERS NOMINAL',
     statuses: {
       L0: 'NOMINAL',
@@ -331,39 +375,34 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
     },
     telemetry: {
       L0: 'NVLink 4.0 · 50 Gbaud PAM4 · 900 GB/s NV18',
-      L1: '62 °C · 685 / 700 W · 1980 MHz · mask 0x0',
+      L1: `${HEALTHY_TEMP_TEXT} · ${HEALTHY_POWER_TEXT} · ${FULL_CLOCK} MHz · mask 0x0`,
       L2: 'GPU 3 ↔ NIC 3 = PIX · NV18 all-to-all',
-      L3: '70 ms compute + 15 ms All-Reduce = 85 ms',
-      L4: '85 ms step · NOMINAL tokens path',
+      L3: `${HEALTHY.step.compute_ms} ms compute + ${HEALTHY.step.sync_ms} ms All-Reduce = ${healthyStep}`,
+      L4: `${healthyStep} step · NOMINAL tokens path`,
     },
     ripple: {
-      L0: 'The GPU die and SXM5 package are holding NVLink 4.0 at 50 Gbaud PAM4. All 18 links stay up, so each GPU keeps 900 GB/s of mesh bandwidth. Package power stays inside the 700 W envelope, which lets SM clocks sit at 1980 MHz.',
-      L1: 'The tray reports 62 °C, 685 / 700 W and 1980 MHz with mask 0x0. Fans or cold plates, PSUs and VRMs are holding the node in a healthy window. Later layers can treat this as a clean step.',
-      L2: 'GPU-to-GPU traffic stays on the NV18 mesh. GPU i ↔ NIC i stays PIX, so GPUDirect RDMA uses the matched 400 Gb/s rail. Fabric delay stays inside the 15 ms All-Reduce budget.',
-      L3: 'All eight GPUs finish compute in 70 ms and enter All-Reduce together. Every rank exchanges and averages gradients, then the 15 ms sync completes. The next training step starts at 85 ms.',
-      L4: 'Training step time holds at 85 ms. Tokens/sec per rack kW stay on the healthy baseline because every rank arrives at the barrier together. Engineers and users see a stable tokens path.',
+      L0: `The GPU die and SXM5 package are holding NVLink 4.0 at 50 Gbaud PAM4. All 18 links stay up, so each GPU keeps 900 GB/s of mesh bandwidth. Package power stays inside the ${limitW} W envelope, which lets SM clocks sit at ${FULL_CLOCK} MHz.`,
+      L1: `The tray reports ${HEALTHY_TEMP_TEXT}, ${HEALTHY_POWER_TEXT} and ${FULL_CLOCK} MHz with mask 0x0. Fans or cold plates, PSUs and VRMs are holding the compute node in a healthy window. Later layers can treat this as a clean step.`,
+      L2: `GPU-to-GPU traffic stays on the NV18 mesh. GPU i ↔ NIC i stays PIX, so GPUDirect RDMA uses the matched 400 Gb/s rail. Fabric delay stays inside the ${HEALTHY.step.sync_ms} ms All-Reduce budget.`,
+      L3: `All eight GPUs finish compute in ${HEALTHY.step.compute_ms} ms and enter All-Reduce together. Every rank exchanges and averages gradients, then the ${HEALTHY.step.sync_ms} ms sync completes. The next training step starts at ${healthyStep}.`,
+      L4: `Training step time holds at ${healthyStep}. Tokens/sec per rack kW stay on the healthy baseline because every rank arrives at the barrier together. Engineers and users see a stable tokens path.`,
     },
     proof: {
       L0: L0_PROOF,
       L1: {
         ...L1_SMI_PROOF,
-        lookFor:
-          'Look for 62 °C, about 685 / 700 W, 1980 MHz and mask 0x0 on every GPU.',
+        lookFor: `Look for ${HEALTHY_TEMP_TEXT}, ${HEALTHY_POWER_TEXT}, ${FULL_CLOCK} MHz and mask 0x0 on every GPU.`,
       },
       L2: L2_PROOF,
-      L3: {
-        ...L3_PROOF,
-        lookFor:
-          'Look for balanced bus bandwidth across all 8 ranks and a sync window near 15 ms.',
-      },
+      L3: L3_PROOF,
       L4: L4_PROOF,
     },
   },
   {
     id: 'thermal',
-    label: 'Thermal 0x60',
-    stepReadout: '115 ms +35% STEP',
-    verdict: 'DRAIN_THERMAL on GPU 7',
+    label: `Thermal ${shortMask(hot.mask)}`,
+    stepReadout: `${THERMAL.step.total_ms} ms ${stepIncrease(THERMAL.step)} STEP`,
+    verdict: `DRAIN_THERMAL on GPU ${HOT_GPU}`,
     statuses: {
       L0: 'NOMINAL',
       L1: 'FAULT ORIGIN',
@@ -373,68 +412,49 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
     },
     telemetry: {
       L0: 'P = C · V² · f · clocks back off with voltage',
-      L1: 'GPU 7 88 °C · 488 / 700 W · 1395 MHz · mask 0x60',
+      L1: `GPU ${HOT_GPU} ${readingText(hot)}`,
       L2: 'PIX rails intact · fabric stays healthy',
-      L3: '100 ms + 15 ms = 115 ms · 7 GPUs wait on GPU 7',
-      L4: '+35% step regression · 115 ms training step',
+      L3: `${stepSum(THERMAL.step)} · 7 GPUs wait on GPU ${HOT_GPU}`,
+      L4: `${stepIncrease(THERMAL.step)} step regression · ${THERMAL.step.total_ms} ms training step`,
     },
     ripple: {
-      L0: 'GPU 7 silicon is still electrically intact. The die reached 88 °C, so the package thermal path cuts SM clock from 1980 MHz to 1395 MHz. NVLink lanes stay up while the slower clock stretches compute on that GPU.',
-      L1: 'FAN 6 stalls on the front-right intake wall and starves the GPU 3 to GPU 7 lane. GPU 3 runs warm at 78 °C. GPU 7 hits 88 °C, cuts SM clock to 1395 MHz (0x60) and drops to 488 / 700 W.',
-      L2: 'PIX rails and the NV18 mesh stay intact on this snapshot. The slowdown sits on GPU 7 compute. Fabric readings stay healthy, so the extra step time comes from the thermal clock cut.',
-      L3: "GPU 7's compute phase stretches from 70 ms to 100 ms. Because All-Reduce is a blocking barrier, the other seven GPUs finish at 70 ms and sit idle for 30 ms waiting on GPU 7.",
-      L4: 'Training step time jumps from 85 ms to 115 ms (+35%), cutting throughput across every node synchronized to that job.',
+      L0: `GPU ${HOT_GPU} silicon is still electrically intact. The die reached ${hot.temperature_gpu_c} °C, above its ${FACTS.max_operating_temp_c.value} °C maximum operating temperature, so software lowers the SM clock from ${FULL_CLOCK} MHz to ${hot.clocks_sm_mhz} MHz. NVLink lanes stay up while the slower clock stretches compute on that GPU.`,
+      L1: `FAN 6 stalls on the front-right intake wall and starves the GPU 3 to GPU 7 lane. GPU 3 runs warm at ${SITE_VALUES.upstreamTempC} °C. GPU 7 reaches ${hot.temperature_gpu_c} °C, drops to ${hot.clocks_sm_mhz} MHz with flag ${shortMask(hot.mask)} and falls to ${powerText(hot)}.`,
+      L2: `PIX rails and the NV18 mesh stay intact on this snapshot. The slowdown sits on GPU ${HOT_GPU} compute. Fabric readings stay healthy, so the extra step time comes from the thermal clock cut.`,
+      L3: `GPU ${HOT_GPU} stretches its compute phase from ${HEALTHY.step.compute_ms} ms to ${THERMAL.step.compute_ms} ms. Because All-Reduce is a blocking barrier, the other seven GPUs finish at ${HEALTHY.step.compute_ms} ms and sit idle for ${THERMAL.step.wait_ms} ms waiting on GPU ${HOT_GPU}.`,
+      L4: `Training step time rises from ${healthyStep} to ${THERMAL.step.total_ms} ms (${stepIncrease(THERMAL.step)}), cutting throughput on every compute node synchronized to that job.`,
     },
     proof: {
       L0: {
         ...L0_PROOF,
-        lookFor:
-          'Confirm the 18 NVLink lanes stay active while GPU 7 SM clock sits at 1395 MHz.',
+        lookFor: `Confirm the 18 NVLink lanes stay active while GPU ${HOT_GPU} SM clock sits at ${hot.clocks_sm_mhz} MHz.`,
       },
       L1: {
         ...L1_SMI_PROOF,
-        output: smiCsv(
-          Array.from({ length: 8 }, (_, index) => {
-            if (index === 7) {
-              return csvRow(7, 88, '488.15', '700.00', 1395, '0x0000000000000060')
-            }
-            if (index === 3) {
-              return csvRow(3, 78, '685.40', '700.00', 1980, '0x0000000000000000')
-            }
-            return csvRow(index, 62, '685.40', '700.00', 1980, '0x0000000000000000')
-          }),
-        ),
-        lookFor:
-          'Look for GPU 7 at 88 °C, 488 / 700 W, 1395 MHz and mask 0x60. GPU 3 should sit warm at 78 °C.',
+        output: smiOutput(NODE_READINGS.thermal),
+        lookFor: `Look for GPU ${HOT_GPU} at ${readingText(hot)}. GPU 3 should sit warm at ${SITE_VALUES.upstreamTempC} °C.`,
       },
       L2: {
         ...L2_PROOF,
-        lookFor:
-          'Confirm NV18 and PIX are still intact on this thermal snapshot.',
+        lookFor: 'Confirm NV18 and PIX are still intact on this thermal snapshot.',
       },
       L3: {
-        ...L3_PROOF,
-        output: allReduceLog(1.35),
-        lookFor:
-          'Look for one slow rank stretching the collective while the other seven wait at the barrier.',
+        command: L3_RANK_COMMAND,
+        output: rankLog(THERMAL.step, HOT_GPU),
+        lookFor: `Example job log. Look for one rank with a long compute time and the other seven waiting on it. All-Reduce itself still takes ${THERMAL.step.sync_ms} ms.`,
       },
       L4: {
         ...L4_PROOF,
-        output: [
-          '2026-12-27T14:28:00Z step=1884 step_ms=115 tokens_per_sec=13640 rack_kw=8.1',
-          '2026-12-27T14:28:01Z step=1885 step_ms=115 tokens_per_sec=13610 rack_kw=8.1',
-          '2026-12-27T14:28:02Z step=1886 step_ms=116 tokens_per_sec=13580 rack_kw=8.1',
-          '2026-12-27T14:28:03Z step=1887 step_ms=115 tokens_per_sec=13620 rack_kw=8.1',
-        ].join('\n'),
-        lookFor:
-          'Look for step time moving from 85 ms to 115 ms and tokens/sec falling on the same job.',
+        output: trainLog('14:28', 1884, THERMAL.step, 'thermal'),
+        lookFor: `Look for step time moving from ${healthyStep} to ${THERMAL.step.total_ms} ms and tokens/sec falling on the same job.`,
       },
     },
+    layerEvidence: THERMAL.layers,
   },
   {
     id: 'cap',
-    label: 'SW Power Cap 0x04',
-    stepReadout: '101 ms · UNIFORM +19%',
+    label: `SW Power Cap ${shortMask(cap.mask)}`,
+    stepReadout: `${POWER_CAP.step.total_ms} ms · UNIFORM ${stepIncrease(POWER_CAP.step)}`,
     verdict: 'CHECK FLEET POWER MANAGER / REDFISH PowerLimit / SLURM nvidia-smi -pl',
     statuses: {
       L0: 'NOMINAL',
@@ -444,59 +464,48 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
       L4: 'IMPACTED',
     },
     telemetry: {
-      L0: 'P = C · V² · f · P ∝ f³ · 700 W → 500 W trims clock ~19%',
-      L1: '55 °C · 498 / 500 W · 1605 MHz · mask 0x04',
+      L0: `P ∝ f³ estimates ${cubeLawClock(cap.power_limit_w)} MHz at ${cap.power_limit_w} W`,
+      L1: readingText(cap),
       L2: 'PIX rails intact · NV18 all-to-all',
-      L3: '86 ms compute + 15 ms All-Reduce = 101 ms · 0 ms idle wait',
-      L4: '101 ms step · UNIFORM +19%',
+      L3: `${stepSum(POWER_CAP.step)} · ${POWER_CAP.step.wait_ms} ms idle wait`,
+      L4: `${POWER_CAP.step.total_ms} ms step · UNIFORM ${stepIncrease(POWER_CAP.step)}`,
     },
     ripple: {
-      L0: 'Dynamic switching power follows P = C · V² · f. Lower clock lets the VRM drop voltage, so power scales near P ∝ f³. Cutting the tray from 700 W to 500 W (~29%) only trims SM clock from 1980 MHz to 1605 MHz (~19%).',
-      L1: 'Fleet Power Manager, Redfish PowerLimit or Slurm nvidia-smi -pl sets a 500 W cap on the tray. All eight GPUs sit at 55 °C, 498 / 500 W and 1605 MHz with mask 0x04. The cap lands evenly, so no single GPU becomes a straggler.',
-      L2: 'NV18 and PIX rails stay at their healthy readings. The 500 W policy lives on the GPUs and the power path. Fabric hop counts stay the same while clocks trim together.',
-      L3: 'All eight GPUs slow together, so compute stretches from 70 ms to 86 ms on every rank. All-Reduce still takes 15 ms and the step lands at 101 ms. Straggler idle wait stays at 0 ms because no rank finishes early.',
-      L4: 'Training step time rises from 85 ms to 101 ms, a uniform +19%. Throughput drops with the shared clock trim. Tokens/sec per rack kW change because each GPU is now drawing against a 500 W limit.',
+      L0: `Dynamic switching power follows P = C · V² · f. A lower clock lets the VRM drop voltage, so power scales near P ∝ f³. For a cut from ${limitW} W to ${cap.power_limit_w} W that rule estimates about ${cubeLawClock(cap.power_limit_w)} MHz. This lab sample sits lower, at ${cap.clocks_sm_mhz} MHz. The rule is a best case, because memory and leakage power do not fall with the clock.`,
+      L1: `Fleet Power Manager, Redfish PowerLimit or Slurm nvidia-smi -pl sets a ${cap.power_limit_w} W cap on the tray. All eight GPUs sit at ${cap.temperature_gpu_c} °C, ${powerText(cap)} and ${cap.clocks_sm_mhz} MHz with mask ${shortMask(cap.mask)}. The cap lands evenly, so no single GPU becomes a straggler.`,
+      L2: `NV18 and PIX rails stay at their healthy readings. The ${cap.power_limit_w} W policy lives on the GPUs and the power path. Fabric hop counts stay the same while clocks trim together.`,
+      L3: `All eight GPUs slow together, so compute stretches from ${HEALTHY.step.compute_ms} ms to ${POWER_CAP.step.compute_ms} ms on every rank. All-Reduce still takes ${POWER_CAP.step.sync_ms} ms and the step lands at ${POWER_CAP.step.total_ms} ms. Straggler idle wait stays at ${POWER_CAP.step.wait_ms} ms because no rank finishes early.`,
+      L4: `Training step time rises from ${healthyStep} to ${POWER_CAP.step.total_ms} ms, a uniform ${stepIncrease(POWER_CAP.step)}. Throughput drops with the shared clock trim. Tokens/sec per rack kW change because each GPU now draws against a ${cap.power_limit_w} W limit.`,
     },
     proof: {
       L0: {
         ...L0_PROOF,
-        lookFor:
-          'Confirm NVLink stays active while every GPU SM clock sits near 1605 MHz.',
+        lookFor: `Confirm NVLink stays active while every GPU SM clock sits near ${cap.clocks_sm_mhz} MHz.`,
       },
       L1: {
         ...L1_SMI_PROOF,
-        output: smiCsv(
-          Array.from({ length: 8 }, (_, index) =>
-            csvRow(index, 55, '498.20', '500.00', 1605, '0x0000000000000004'),
-          ),
-        ),
-        lookFor:
-          'Look for 55 °C, 498 / 500 W, 1605 MHz and mask 0x04 on all eight GPUs.',
+        output: smiOutput(NODE_READINGS.cap),
+        lookFor: `Look for ${readingText(cap)} on all eight GPUs.`,
       },
       L2: L2_PROOF,
       L3: {
-        ...L3_PROOF,
-        output: allReduceLog(1.19),
+        command: L3_RANK_COMMAND,
+        output: rankLog(POWER_CAP.step),
         lookFor:
-          'Look for all 8 ranks slowing together, with no single-rank straggler in the collective.',
+          'Example job log. Look for all 8 ranks slowing by the same amount with no wait time.',
       },
       L4: {
         ...L4_PROOF,
-        output: [
-          '2026-12-27T14:48:00Z step=2102 step_ms=101 tokens_per_sec=15480 rack_kw=6.2',
-          '2026-12-27T14:48:01Z step=2103 step_ms=101 tokens_per_sec=15470 rack_kw=6.2',
-          '2026-12-27T14:48:02Z step=2104 step_ms=102 tokens_per_sec=15440 rack_kw=6.2',
-          '2026-12-27T14:48:03Z step=2105 step_ms=101 tokens_per_sec=15490 rack_kw=6.2',
-        ].join('\n'),
-        lookFor:
-          'Look for a uniform 101 ms step and tokens/sec per rack kW under the 500 W cap.',
+        output: trainLog('14:48', 2102, POWER_CAP.step, 'cap'),
+        lookFor: `Look for a uniform ${POWER_CAP.step.total_ms} ms step and tokens/sec per rack kW under the ${cap.power_limit_w} W cap.`,
       },
     },
+    layerEvidence: POWER_CAP.layers,
   },
   {
     id: 'sys',
     label: 'SYS Rail Fault',
-    stepReadout: '108 ms +27% SYNC',
+    stepReadout: `${RAIL.step.total_ms} ms ${stepIncrease(RAIL.step)} STEP`,
     verdict: 'CHECK RISER / PCIe SWITCH / BIOS ACS on GPU 3 ↔ NIC 3',
     statuses: {
       L0: 'NOMINAL',
@@ -509,111 +518,94 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
       L0: 'NV18 mesh intact · 900 GB/s GPU-to-GPU',
       L1: 'GPU 3 present · clocks and thermals nominal',
       L2: 'GPU 3 ↔ NIC 3 = SYS · GPU 0 ↔ NIC 4 = SYS is normal',
-      L3: 'All-Reduce sync stretched · +27% wait on the rail',
-      L4: '108 ms step · +27% SYNC regression',
+      L3: `${stepSum(RAIL.step)} · All-Reduce waits on the rail`,
+      L4: `${RAIL.step.total_ms} ms step · ${stepIncrease(RAIL.step)} step regression`,
     },
     ripple: {
       L0: 'The NV18 mesh still delivers 900 GB/s GPU-to-GPU. Package clocks and thermals stay at the healthy baseline. The extra step time starts on the PCIe rail at L2.',
-      L1: 'GPU 3 is present and nvidia-smi still shows healthy clocks and thermals. PSUs, VRMs and cooling stay inside the healthy window. The node hardware is up, so triage moves to the matched NIC rail.',
-      L2: 'GPU 3 ↔ NIC 3 reads SYS where PIX is required. GPUDirect RDMA leaves the matched PCIe Gen5 rail and crosses the CPU interconnect. GPU 0 ↔ NIC 4 reading SYS is the normal NUMA path on this host.',
-      L3: "Multi-node All-Reduce on GPU 3 waits longer because that rank's NIC path is slower. Sync stretches past the 15 ms healthy budget. The training step moves to 108 ms, a +27% sync regression.",
-      L4: 'The 108 ms step shows up as a sync regression at the tokens layer. Step time and tokens/sec drop because the rank waits on the faulted rail. GPU clocks on this snapshot stay at the healthy baseline.',
+      L1: 'GPU 3 is present and nvidia-smi still shows healthy clocks and thermals. PSUs, VRMs and cooling stay inside the healthy window. The compute node hardware is up, so triage moves to the matched NIC rail.',
+      L2: 'GPU 3 ↔ NIC 3 reads SYS where PIX is required, in both directions of the matrix. GPUDirect RDMA leaves the matched PCIe Gen5 rail and crosses the CPU interconnect. GPU 0 ↔ NIC 4 reading SYS is the normal path between NUMA nodes on this host.',
+      L3: `All-Reduce between compute nodes waits longer because the NIC path on GPU 3 is slower. Sync stretches from ${HEALTHY.step.sync_ms} ms to ${RAIL.step.sync_ms} ms. The training step moves to ${RAIL.step.total_ms} ms.`,
+      L4: `The ${RAIL.step.total_ms} ms step is ${stepIncrease(RAIL.step)} over the healthy ${healthyStep}. Step time and tokens/sec drop because the rank waits on the faulted rail. GPU clocks on this snapshot stay at the healthy baseline.`,
     },
     proof: {
       L0: L0_PROOF,
       L1: {
         ...L1_SMI_PROOF,
-        lookFor:
-          'Look for healthy 62 °C, 685 / 700 W, 1980 MHz and mask 0x0 while the rail is under test.',
+        lookFor: `Look for healthy ${HEALTHY_TEMP_TEXT}, ${HEALTHY_POWER_TEXT}, ${FULL_CLOCK} MHz and mask 0x0 while the rail is under test.`,
       },
       L2: {
         ...L2_PROOF,
-        output: SYS_FAULT_TOPO,
+        output: RAIL.topology,
         lookFor:
-          'Look for GPU 3 ↔ NIC 3 = SYS. GPU 0 ↔ NIC 4 = SYS remains the normal NUMA reading.',
+          'Look for GPU 3 ↔ NIC 3 = SYS in both the GPU3 row and the NIC3 row. GPU 0 ↔ NIC 4 = SYS remains the normal reading.',
       },
       L3: {
         ...L3_PROOF,
-        output: allReduceLog(1.27),
         lookFor:
-          'Look for stretched collective time on the rank whose GPU ↔ NIC rail left PIX.',
+          'This test stays inside one compute node and uses NVLink, so it still looks healthy. That result only clears the NVLink path. The topology matrix in L2 is what points to the rail. Run the same test across two compute nodes to measure the rail itself.',
       },
       L4: {
         ...L4_PROOF,
-        output: [
-          '2026-12-27T15:02:00Z step=2410 step_ms=108 tokens_per_sec=14510 rack_kw=8.6',
-          '2026-12-27T15:02:01Z step=2411 step_ms=108 tokens_per_sec=14490 rack_kw=8.6',
-          '2026-12-27T15:02:02Z step=2412 step_ms=109 tokens_per_sec=14460 rack_kw=8.6',
-          '2026-12-27T15:02:03Z step=2413 step_ms=108 tokens_per_sec=14500 rack_kw=8.6',
-        ].join('\n'),
-        lookFor:
-          'Look for a 108 ms step and a +27% sync regression with healthy GPU clocks.',
+        output: trainLog('15:02', 2410, RAIL.step, 'healthy'),
+        lookFor: `Look for a ${RAIL.step.total_ms} ms step with healthy GPU clocks.`,
       },
     },
+    layerEvidence: RAIL.layers,
   },
   {
     id: 'brake',
-    label: 'PWR_BRK# 0x80',
-    stepReadout: '~615 MHz · TRAY SURVIVAL',
-    verdict: 'TRACE PSU / PDB / VRM SUPPLY PATH',
+    label: `PWR_BRK# ${shortMask(brake.mask)}`,
+    stepReadout: `${POWER_BRAKE.step.total_ms} ms ${stepIncrease(POWER_BRAKE.step)} STEP`,
+    verdict: 'CHECK PSU REDUNDANCY / PDB / BMC SEL',
     statuses: {
       L0: 'IMPACTED',
       L1: 'FAULT ORIGIN',
-      L2: 'IMPACTED',
+      L2: 'NOMINAL',
       L3: 'IMPACTED',
       L4: 'IMPACTED',
     },
     telemetry: {
-      L0: 'CPLD slams clocks · silicon current cut in <100 µs',
-      L1: '58 °C · 210 / 700 W · 615 MHz · mask 0x80',
-      L2: 'Node survival event · GPUDirect path held while clocks drop',
-      L3: 'All ranks slowed together · tray survival interrupt',
-      L4: '~615 MHz · TRAY SURVIVAL · tokens stall until recovery',
+      L0: `Hardware cuts the core clock to ${brake.clocks_sm_mhz} MHz`,
+      L1: readingText(brake),
+      L2: 'No link change expected',
+      L3: `${stepSum(POWER_BRAKE.step)} · every rank slows together`,
+      L4: `${POWER_BRAKE.step.total_ms} ms step · ${stepIncrease(POWER_BRAKE.step)} until the power path recovers`,
     },
     ripple: {
-      L0: 'The CPLD asserts PWR_BRK# to the GPUs in under 100 µs. Silicon current is cut and SM clocks drop to 615 MHz so the tray can survive a PSU dropout. This is a hardware emergency interrupt on the package pins.',
-      L1: 'A PSU, PDB or VRM supply event trips the board. nvidia-smi shows 58 °C, 210 / 700 W, 615 MHz and mask 0x80. Check the BMC System Event Log for PSU dropout, OCP or rail droop.',
-      L2: 'GPUDirect paths stay held while clocks drop. The node is in a survival event, so fabric traffic slows with the slammed clocks. Rail topology can still read intact after the tray recovers.',
-      L3: 'All ranks on the tray slow together under the hardware brake. Collective progress stalls until the supply path is stable again. This event is a tray survival interrupt, outside normal 85 ms step accounting.',
-      L4: 'Token production stalls while the tray sits in survival mode. The readout is ~615 MHz · TRAY SURVIVAL. Training step time resumes only after power and clocks recover.',
+      L0: `PWR_BRK# is a signal from the system to the GPU. When it is asserted, the hardware cuts the core clock by a factor of 2 or more. In this sample the SM clock drops from ${FULL_CLOCK} MHz to ${brake.clocks_sm_mhz} MHz, which lowers the power the tray draws.`,
+      L1: `A PSU, PDB or facility feed event asserts the brake. nvidia-smi shows ${readingText(brake)}. The mask holds two flags: HW Slowdown (0x08) and HW Power Brake (0x80), which NVIDIA documents as active together. Check the BMC System Event Log for PSU dropout, OCP or rail droop.`,
+      L2: 'The brake acts on GPU clocks, so NV18 and PIX should keep their healthy readings. If a link also changes, treat it as a second fault.',
+      L3: `Every GPU on the tray slows together. Compute stretches from ${HEALTHY.step.compute_ms} ms to ${POWER_BRAKE.step.compute_ms} ms on each rank, and any other compute node in the job waits at the All-Reduce barrier.`,
+      L4: `The training step grows from ${healthyStep} to ${POWER_BRAKE.step.total_ms} ms. The job keeps running, close to four times slower, until the power path recovers and the brake releases.`,
     },
     proof: {
       L0: {
         ...L0_PROOF,
-        lookFor:
-          'After recovery, confirm all 18 NVLink lanes return. During the brake, clocks sit near 615 MHz.',
+        lookFor: `Confirm all 18 NVLink lanes stay active while SM clocks sit near ${brake.clocks_sm_mhz} MHz.`,
       },
       L1: {
-        command: 'ipmitool sel list | grep -iE "pwr|ocp|psu|volt"',
-        output: [
-          '  41 | 12/27/2026 | 02:52:14 PM | Power Supply PSU2 | Presence detected | Deasserted',
-          '  42 | 12/27/2026 | 02:52:14 PM | Power Unit | Power off/down | Asserted',
-          '  43 | 12/27/2026 | 02:52:14 PM | Voltage PDB_12V | Lower Critical going low | Asserted',
-        ].join('\n'),
-        lookFor: 'Check the BMC SEL for PSU dropout, OCP or rail droop.',
+        ...L1_SMI_PROOF,
+        output: smiOutput(NODE_READINGS.brake),
+        lookFor: `Look for mask ${shortMask(brake.mask)} on all eight GPUs. Then run ipmitool sel list and check for PSU dropout, OCP or rail droop at the same time.`,
       },
       L2: {
         ...L2_PROOF,
-        lookFor:
-          'After the tray recovers, verify NV18 and PIX still match the healthy matrix.',
+        lookFor: 'Verify NV18 and PIX still match the healthy matrix.',
       },
       L3: {
-        ...L3_PROOF,
+        command: L3_RANK_COMMAND,
+        output: rankLog(POWER_BRAKE.step),
         lookFor:
-          'Run this after clocks recover. During 0x80 the tray is in survival mode.',
+          'Example job log. Look for every rank on the tray slowing by the same large amount.',
       },
       L4: {
         ...L4_PROOF,
-        output: [
-          '2026-12-27T14:52:14Z step=2550 step_ms=0 tokens_per_sec=0 rack_kw=2.4',
-          '2026-12-27T14:52:15Z step=2550 step_ms=0 tokens_per_sec=0 rack_kw=2.4',
-          '2026-12-27T14:52:16Z step=2550 step_ms=0 tokens_per_sec=0 rack_kw=2.3',
-          '2026-12-27T14:52:17Z step=2550 step_ms=0 tokens_per_sec=0 rack_kw=2.3',
-        ].join('\n'),
-        lookFor:
-          'Look for a tokens stall during the brake, then confirm step time returns after recovery.',
+        output: trainLog('14:52', 2550, POWER_BRAKE.step, 'brake'),
+        lookFor: `Look for the step jumping to ${POWER_BRAKE.step.total_ms} ms, then returning to ${healthyStep} after recovery.`,
       },
     },
+    layerEvidence: POWER_BRAKE.layers,
   },
 ]
 

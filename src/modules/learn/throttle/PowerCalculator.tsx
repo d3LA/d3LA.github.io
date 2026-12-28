@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
+import { FACTS, FULL_CLOCK, POWER_CAP } from '../../../data/faults'
 
-const BASE_POWER = 700
-const BASE_CLOCK = 1980
+const BASE_POWER = FACTS.max_power_limit_w.value
 
 export function PowerCalculator() {
   const [pct, setPct] = useState(80)
@@ -13,7 +13,7 @@ export function PowerCalculator() {
       pNew,
       shed: BASE_POWER - pNew,
       clockRatio,
-      clock: BASE_CLOCK * clockRatio,
+      clock: FULL_CLOCK * clockRatio,
     }
   }, [pct])
 
@@ -23,7 +23,10 @@ export function PowerCalculator() {
       <h2>Power shed vs clock retained</h2>
       <p className="muted">
         P = C · V² · f. When voltage tracks frequency, f_new / f_old ≈ (P_new /
-        P_old)<sup>1/3</sup>. Slide the cap from 50% to 100% of 700 W.
+        P_old)<sup>1/3</sup>. Slide the cap from 50% to 100% of {BASE_POWER} W.
+        This is a best case. Memory and leakage power do not fall with the
+        clock, so a real GPU can run slower. The lab sample above runs at{' '}
+        {POWER_CAP.reading.clocks_sm_mhz} MHz with a {POWER_CAP.reading.power_limit_w} W cap.
       </p>
       <article className="card">
         <div className="calc-layout">

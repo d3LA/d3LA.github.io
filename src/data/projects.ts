@@ -26,7 +26,12 @@ export const projects: Project[] = [
       {
         name: 'Module 02 · Power & Thermal Throttling',
         detail:
-          'gpu-triage throttle CSV parser with HEALTHY / SW_POWER_CAP / THERMAL_SLOWDOWN / HW_POWER_BRAKE classification, 48 passing pytest tests and air-cooled H100/H200 vs liquid-cooled GB200/GB300 triage steps.',
+          'gpu-triage throttle reads one-minute telemetry and separates a power cap, thermal slowdown, power brake and two slowdowns with no named cause. Air-cooled H100/H200 and liquid-cooled GB200/GB300 triage steps.',
+      },
+      {
+        name: 'Fault library',
+        detail:
+          'Each fault is defined once with a source or label on every number. CI generates the sample output and checks it against documented NVIDIA behavior. This site reads the same file.',
       },
     ],
   },
