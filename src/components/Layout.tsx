@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { profile } from '../data/profile'
 import { useTheme } from '../hooks/useTheme'
+import { ScrollManager } from './ScrollManager'
 import { ThemeControl } from './ThemeControl'
 
 const links = [
@@ -16,6 +17,7 @@ export function Layout() {
 
   return (
     <>
+      <ScrollManager />
       <a
         className="skip-link"
         href="#/"
