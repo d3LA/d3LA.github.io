@@ -52,7 +52,7 @@ export function Home() {
             </div>
             <div className="telemetry-row">
               <span>Certs</span>
-              <span>NVIDIA AIO · Networking</span>
+              <span>NVIDIA AIIO · Networking</span>
             </div>
           </aside>
         </div>
