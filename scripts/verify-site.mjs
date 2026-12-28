@@ -4,11 +4,11 @@
 // still work and that LinkedIn and X can read a preview for every page.
 // Run it with `npm run verify`.
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { availableParallelism, tmpdir } from 'node:os'
 import { extname, join, resolve, sep } from 'node:path'
-import { CHROME, PREVIEW_HEIGHT, PREVIEW_WIDTH, SITE, fullAddress, loadSite } from './pages.mjs'
+import { CHROME, PREVIEW_HEIGHT, PREVIEW_WIDTH, SITE, fullAddress, loadSite, removeFolder } from './pages.mjs'
 
 const WIDTHS = [360, 768, 1280]
 const THEMES = ['light', 'dark']
@@ -458,6 +458,6 @@ try {
   })
   if (chrome.exitCode === null && chrome.kill()) await closed
   server.close()
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  await removeFolder(profile)
 }
 process.exit(failed ? 1 : 0)

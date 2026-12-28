@@ -1,6 +1,7 @@
 // Shared by the build, the preview pictures and the site check.
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
+import { setTimeout as pause } from 'node:timers/promises'
 import { runnerImport } from 'vite'
 
 export const SITE = 'https://d3la.github.io'
@@ -13,6 +14,23 @@ export const CHROME = [
   '/usr/bin/google-chrome',
   '/usr/bin/chromium',
 ].find((path) => path && existsSync(path))
+
+/**
+ * Deletes a temporary folder. Chrome's helper programs can still write to it for
+ * a moment after Chrome closes, so this tries again. A folder that stays behind
+ * is reported and does not change the result of the script.
+ */
+export async function removeFolder(folder) {
+  for (let attempt = 1; attempt <= 10; attempt += 1) {
+    try {
+      rmSync(folder, { recursive: true, force: true })
+      return
+    } catch (error) {
+      if (attempt === 10) console.error(`Note: could not delete ${folder} (${error.code})`)
+      else await pause(300)
+    }
+  }
+}
 
 const options = { configFile: false, logLevel: 'error' }
 
