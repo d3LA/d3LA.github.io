@@ -11,8 +11,8 @@ const NIC_CASES = [
   },
   {
     cause: 'The link is dead',
-    reads: 'NIC 3 is not listed',
-    check: 'Count the NICs, then run lspci',
+    reads: 'No PIX NIC for GPU 3',
+    check: 'Count the NICs, then compare lspci with a healthy copy',
   },
   {
     cause: 'The card is in the wrong slot',
@@ -93,14 +93,15 @@ export function NodeReadings() {
         <p className="muted">
           The label describes which switches and CPUs sit between two devices.
           It does not measure how well the link works. The label changes when a
-          card is moved to another slot.
+          card is moved to another slot. When a NIC disappears, the others can be
+          renumbered, so look for the GPU with no PIX partner.
         </p>
         <div className="table-scroll" tabIndex={0} role="region" aria-label="What GPU 3 to NIC 3 reads for each cause">
           <table>
             <thead>
               <tr>
                 <th>What happened to NIC 3</th>
-                <th>GPU 3 ↔ NIC 3 reads</th>
+                <th>What topo -m shows</th>
                 <th>What to check</th>
               </tr>
             </thead>

@@ -99,12 +99,17 @@ export const notes: Note[] = [
         paragraphs: [
           'Inside a compute node, GPU-to-GPU traffic uses NVLinks wired into the 4× NVSwitches on the HGX baseboard. The math is 18 NVLinks × 50 GB/s bidirectional = 900 GB/s per GPU.',
           'GPU 0 sits on CPU Socket 0 / NUMA 0 and GPU 7 sits on CPU Socket 1 / NUMA 1. Traffic between them still rides the NVSwitch mesh at 900 GB/s without touching PCIe or either CPU.',
-          'If an NVLink or NVSwitch fails, that connection entry drops from NV18 to a slower path such as PCIe/SYS or to fewer links such as NV12. All-Reduce on that node then slows down.',
+          'A failed NVLink does not turn one GPU pair into SYS. The NVIDIA Fabric Manager guide describes three cases on an HGX H100:',
+        ],
+        bullets: [
+          'One NVLink fails: nvidia-smi nvlink -s shows that link as inactive. The guide does not say what nvidia-smi topo -m prints, so check the links directly.',
+          'An NVSwitch is unavailable: the GPUs cannot join the NVLink fabric and new CUDA jobs fail to start.',
+          'A fatal link error hits during a job: jobs on that GPU are aborted and the GPU might report Xid 74 and Xid 45. Reset the GPUs in that job. If the error comes back, reboot or power cycle the server.',
         ],
         visual: [
           'hgx-nvswitch-900gbps',
           'gpu0-gpu7-bypass',
-          'nv18-vs-sys-fallback',
+          'nvlink-failure',
         ],
       },
       {
