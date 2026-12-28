@@ -1,6 +1,6 @@
 {
-  "kit_commit": "49d1b005bc37a92fc5f3fa2f1098b00b8783a653",
-  "kit_url": "https://github.com/d3LA/gpu-node-triage-kit/tree/49d1b005bc37a92fc5f3fa2f1098b00b8783a653/faults",
+  "kit_commit": "ff756930cc8618a51117fd5e25e00f14902822da",
+  "kit_url": "https://github.com/d3LA/gpu-node-triage-kit/tree/ff756930cc8618a51117fd5e25e00f14902822da/faults",
   "platform": {
     "id": "hgx_h100_sxm5",
     "title": "8-GPU HGX H100 SXM5 compute node",
@@ -20,30 +20,40 @@
         "evidence": {
           "label": "documented",
           "sources": [
+            "https://docs.nvidia.com/dgx-basepod/deployment-guide-dgx-basepod/latest/nvlink.html",
             "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/"
           ],
-          "note": "H100 includes 18 fourth-generation NVLink links."
+          "note": "NVIDIA's DGX H100 topology matrix shows NV18 between every pair of GPUs."
         }
       },
       "full_clock_mhz": {
         "value": 1980,
         "evidence": {
-          "label": "synthetic",
-          "note": "Healthy clock under load used across the lab. Real clocks vary with the workload."
+          "label": "documented",
+          "sources": [
+            "https://github.com/tpn/pdfs/blob/master/NVIDIA%20H100%20Tensor%20Core%20GPU%20Architecture%20-%20NVIDIA%20Whitepaper%20(2023).pdf"
+          ],
+          "note": "Maximum boost clock in NVIDIA's H100 whitepaper (PDF page 39). The same table gives 1830 MHz for FP8, FP16, BF16 and TF32 tensor work. The lab simplifies this and keeps a healthy GPU at 1980 MHz."
         }
       },
       "max_operating_temp_c": {
         "value": 83,
         "evidence": {
           "label": "synthetic",
-          "note": "Lab threshold, as printed in the Day 1 sample dump."
+          "note": "Lab threshold, as printed in the Day 1 sample dump. GPUs with a T.Limit sensor report the margin left before the limit instead.",
+          "sources": [
+            "https://docs.nvidia.com/deploy/nvidia-smi/index.html"
+          ]
         }
       },
       "slowdown_temp_c": {
         "value": 85,
         "evidence": {
           "label": "synthetic",
-          "note": "Lab threshold, as printed in the Day 1 sample dump."
+          "note": "Lab threshold, as printed in the Day 1 sample dump. GPUs with a T.Limit sensor report the margin left before the limit instead.",
+          "sources": [
+            "https://docs.nvidia.com/deploy/nvidia-smi/index.html"
+          ]
         }
       },
       "memory_temp_offset_c": {
@@ -196,14 +206,15 @@
       "samples": 3,
       "origin": {
         "scope": "compute node",
-        "part": "Power delivery: PSU, power distribution board or facility feed",
+        "part": "Power delivery: two or more failed PSUs, or the facility feed",
         "evidence": {
           "label": "documented",
           "sources": [
+            "https://dl.dell.com/content/manual32710519-dell-poweredge-xe9680-installation-and-service-manual.pdf?language=en-us",
             "https://docs.nvidia.com/deploy/nvml-api/620/api/group__nvmlClocksEventReasons.html",
             "https://github.com/NVIDIA/NVSentinel/issues/1666"
           ],
-          "note": "NVML names the system power supply as an example. The NVSentinel report traces a real case to a datacenter power event."
+          "note": "Dell's XE9680 manual (page 30) says two or more failed PSUs trigger the GPU power brake when the PSU redundancy policy is on. NVML names the system power supply as an example. The NVSentinel report traces a real case to a datacenter power event. No source was found for a power distribution board fault, so it is only listed as a check."
         }
       },
       "signals": [
@@ -238,17 +249,19 @@
         },
         {
           "field": "clocks_sm_mhz",
-          "value": 450,
+          "value": 495,
           "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
           "evidence": {
-            "label": "inferred",
-            "note": "No public H100 reading found. Scaled from two real ones: an A100 brakes to 288 MHz (20.4% of its 1410 MHz maximum) and a V100 to 360 MHz (24.7% of its 1455 MHz maximum). That gives 404 to 490 MHz on a 1980 MHz GPU, and 450 is near the middle.",
-            "calculation": "1980 * (288 / 1410 + 360 / 1455) / 2 = 447.2",
+            "label": "derived",
             "sources": [
-              "https://arxiv.org/abs/2308.12908",
+              "https://dl.dell.com/content/manual32710519-dell-poweredge-xe9680-installation-and-service-manual.pdf?language=en-us",
+              "https://github.com/tpn/pdfs/blob/master/NVIDIA%20H100%20Tensor%20Core%20GPU%20Architecture%20-%20NVIDIA%20Whitepaper%20(2023).pdf",
               "https://forums.developer.nvidia.com/t/hw-power-brake-slowdown/72351",
+              "https://arxiv.org/abs/2308.12908",
               "https://forums.developer.nvidia.com/t/power-consumption-of-gpus-does-not-go-above-100w-nvidia-smi/256737"
-            ]
+            ],
+            "note": "Dell's XE9680 manual (page 30) says the brake cuts GPU clocks to one-fourth of their normal rate. That server holds the same 8-GPU HGX H100 board. Older GPUs agree: a V100 braked to 24.7% of its maximum clock and an A100 to 20.4%.",
+            "calculation": "1980 / 4 = 495"
           }
         },
         {
@@ -257,10 +270,11 @@
           "shown_by": "nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,power.limit,clocks.sm,clocks_throttle_reasons.active --format=csv",
           "evidence": {
             "label": "inferred",
-            "note": "No public H100 reading found. Scaled from a V100 that drew 103.59 W of its 250 W limit at 97% utilization while braked.",
+            "note": "No public H100 reading found. This is the top of a range from about 175 to 290 W. A V100 drew 103.59 W of its 250 W limit while braked, and an A100 stayed under 100 W of its 400 W limit.",
             "calculation": "700 * 103.59 / 250 = 290",
             "sources": [
-              "https://forums.developer.nvidia.com/t/hw-power-brake-slowdown/72351"
+              "https://forums.developer.nvidia.com/t/hw-power-brake-slowdown/72351",
+              "https://forums.developer.nvidia.com/t/power-consumption-of-gpus-does-not-go-above-100w-nvidia-smi/256737"
             ]
           }
         },
@@ -271,9 +285,11 @@
           "evidence": {
             "label": "documented",
             "sources": [
-              "https://www.nvidia.com/en-us/data-center/h100/"
+              "https://www.nvidia.com/en-us/data-center/h100/",
+              "https://forums.developer.nvidia.com/t/hw-power-brake-slowdown/72351",
+              "https://forums.developer.nvidia.com/t/power-consumption-of-gpus-does-not-go-above-100w-nvidia-smi/256737"
             ],
-            "note": "A brake does not change the configured limit."
+            "note": "700 W is NVIDIA's H100 figure. A brake does not change the configured limit: public nvidia-smi output from a braked V100 and a braked A100 still shows the full 250 W and 400 W."
           }
         }
       ],
@@ -304,19 +320,22 @@
           }
         },
         "L3": {
-          "effect": "Compute stretches to 308 ms on every braked GPU.",
+          "effect": "Compute stretches to 280 ms on every braked GPU.",
           "evidence": {
             "label": "inferred",
             "note": "Assumes compute time scales with 1 / SM clock.",
-            "calculation": "70 * 1980 / 450 = 308"
+            "calculation": "70 * 1980 / 495 = 280"
           }
         },
         "L4": {
-          "effect": "The training step grows from 85 ms to 323 ms, close to four times slower.",
+          "effect": "The training step grows from 85 ms to 295 ms, about three and a half times slower.",
           "evidence": {
             "label": "inferred",
-            "note": "Assumes compute time scales with 1 / SM clock.",
-            "calculation": "70 * 1980 / 450 + 15 = 323"
+            "note": "Assumes compute time scales with 1 / SM clock. Dell says performance drops to around one-fifth, which would make the step 365 ms.",
+            "calculation": "70 * 1980 / 495 + 15 = 295",
+            "sources": [
+              "https://dl.dell.com/content/manual32710519-dell-poweredge-xe9680-installation-and-service-manual.pdf?language=en-us"
+            ]
           }
         }
       },
@@ -326,34 +345,35 @@
         "next_action": "Check PSU redundancy, the power distribution board and the BMC SEL."
       },
       "step": {
-        "compute_ms": 308.0,
+        "compute_ms": 280.0,
         "sync_ms": 15,
         "wait_ms": 0.0,
-        "total_ms": 323.0,
-        "increase_pct": 280.0
+        "total_ms": 295.0,
+        "increase_pct": 247.1
       },
       "reading": {
         "temperature_gpu_c": 61,
         "power_draw_w": 290.0,
         "power_limit_w": 700.0,
-        "clocks_sm_mhz": 450,
+        "clocks_sm_mhz": 495,
         "mask": "0x0000000000000088"
       }
     },
     {
       "id": "rail_off_pix",
-      "title": "One GPU loses its direct path to its own NIC",
+      "title": "NIC 3's card is in the wrong PCIe slot",
       "platform": "hgx_h100_sxm5",
       "kind": "topology",
       "origin": {
         "scope": "rail",
-        "part": "PCIe path between GPU 3 and NIC 3",
+        "part": "NIC 3's card, plugged into a slot that does not share GPU 3's PCIe switch",
         "evidence": {
           "label": "inferred",
-          "note": "No public report found of a hardware fault that moves a rail from PIX to SYS. AMD's cluster guide describes a failing PCIe path as a link running below its normal speed or width.",
           "sources": [
-            "https://instinct.docs.amd.com/projects/cluster-documentation/latest/how-to/troubleshooting.html"
-          ]
+            "https://github.com/NVIDIA/go-nvml/blob/main/gen/nvml/nvml.h",
+            "https://docs.nvidia.com/deploy/nvidia-smi/index.html"
+          ],
+          "note": "NVIDIA defines the labels by the switches, host bridges and NUMA nodes between two devices, so a slow or broken link would not turn PIX into NODE. A card in another slot would. No public report of this mistake was found."
         }
       },
       "signals": [
@@ -362,12 +382,12 @@
           "value": {
             "a": "GPU3",
             "b": "NIC3",
-            "link": "SYS"
+            "link": "NODE"
           },
           "shown_by": "nvidia-smi topo -m",
           "evidence": {
             "label": "synthetic",
-            "note": "One matched rail reads SYS where PIX is expected. The value is written in both directions of the matrix."
+            "note": "One matched rail reads NODE where PIX is expected. It cannot read SYS, because GPU 3 and NIC 3 both read NODE to the other devices on their NUMA node."
           }
         }
       ],
@@ -383,24 +403,24 @@
           "effect": "No change on the GPU die.",
           "evidence": {
             "label": "inferred",
-            "note": "The fault is on the PCIe path."
+            "note": "The GPU is not involved. Only the NIC is in another slot."
           }
         },
         "L1": {
           "effect": "nvidia-smi shows healthy clocks, power and temperature on GPU 3.",
           "evidence": {
             "label": "inferred",
-            "note": "The fault is on the PCIe path."
+            "note": "The GPU is not involved. Only the NIC is in another slot."
           }
         },
         "L2": {
-          "effect": "GPU 3 reaches NIC 3 across the link between NUMA nodes.",
+          "effect": "GPU 3 reaches NIC 3 through the CPU's PCIe host bridges instead of one shared PCIe switch.",
           "evidence": {
             "label": "documented",
             "sources": [
               "https://docs.nvidia.com/deploy/nvidia-smi/index.html"
             ],
-            "note": "SYS means the path crosses PCIe and the interconnect between NUMA nodes."
+            "note": "NODE means the path crosses PCIe and the interconnect between PCIe host bridges within a NUMA node."
           }
         },
         "L3": {
@@ -423,7 +443,7 @@
         "command": "gpu-triage triage",
         "verdict": "FAIL",
         "finding": "RAIL_NOT_PIX",
-        "next_action": "Drain the compute node, then check the PCIe path between GPU 3 and NIC 3."
+        "next_action": "Drain the compute node, then check which PCIe slot NIC 3 is in against the server's slot map."
       },
       "step": {
         "compute_ms": 70,
@@ -432,7 +452,7 @@
         "total_ms": 108,
         "increase_pct": 27.1
       },
-      "topology": "        GPU0    GPU1    GPU2    GPU3    GPU4    GPU5    GPU6    GPU7    NIC0    NIC1    NIC2    NIC3    NIC4    NIC5    NIC6    NIC7    CPU Affinity    NUMA Affinity\nGPU0     X      NV18    NV18    NV18    NV18    NV18    NV18    NV18    PIX     NODE    NODE    NODE    SYS     SYS     SYS     SYS     0-55            0\nGPU1    NV18     X      NV18    NV18    NV18    NV18    NV18    NV18    NODE    PIX     NODE    NODE    SYS     SYS     SYS     SYS     0-55            0\nGPU2    NV18    NV18     X      NV18    NV18    NV18    NV18    NV18    NODE    NODE    PIX     NODE    SYS     SYS     SYS     SYS     0-55            0\nGPU3    NV18    NV18    NV18     X      NV18    NV18    NV18    NV18    NODE    NODE    NODE    SYS     SYS     SYS     SYS     SYS     0-55            0\nGPU4    NV18    NV18    NV18    NV18     X      NV18    NV18    NV18    SYS     SYS     SYS     SYS     PIX     NODE    NODE    NODE    56-111          1\nGPU5    NV18    NV18    NV18    NV18    NV18     X      NV18    NV18    SYS     SYS     SYS     SYS     NODE    PIX     NODE    NODE    56-111          1\nGPU6    NV18    NV18    NV18    NV18    NV18    NV18     X      NV18    SYS     SYS     SYS     SYS     NODE    NODE    PIX     NODE    56-111          1\nGPU7    NV18    NV18    NV18    NV18    NV18    NV18    NV18     X      SYS     SYS     SYS     SYS     NODE    NODE    NODE    PIX     56-111          1\nNIC0    PIX     NODE    NODE    NODE    SYS     SYS     SYS     SYS      X      NODE    NODE    NODE    SYS     SYS     SYS     SYS\nNIC1    NODE    PIX     NODE    NODE    SYS     SYS     SYS     SYS     NODE     X      NODE    NODE    SYS     SYS     SYS     SYS\nNIC2    NODE    NODE    PIX     NODE    SYS     SYS     SYS     SYS     NODE    NODE     X      NODE    SYS     SYS     SYS     SYS\nNIC3    NODE    NODE    NODE    SYS     SYS     SYS     SYS     SYS     NODE    NODE    NODE     X      SYS     SYS     SYS     SYS\nNIC4    SYS     SYS     SYS     SYS     PIX     NODE    NODE    NODE    SYS     SYS     SYS     SYS      X      NODE    NODE    NODE\nNIC5    SYS     SYS     SYS     SYS     NODE    PIX     NODE    NODE    SYS     SYS     SYS     SYS     NODE     X      NODE    NODE\nNIC6    SYS     SYS     SYS     SYS     NODE    NODE    PIX     NODE    SYS     SYS     SYS     SYS     NODE    NODE     X      NODE\nNIC7    SYS     SYS     SYS     SYS     NODE    NODE    NODE    PIX     SYS     SYS     SYS     SYS     NODE    NODE    NODE     X\n\nLegend:\n  X    = Self\n  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)\n  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node\n  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)\n  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)\n  PIX  = Connection traversing at most a single PCIe bridge\n  NV#  = Connection traversing a bonded set of # NVLinks\n\nNIC Legend:\n  NIC0: mlx5_0\n  NIC1: mlx5_1\n  NIC2: mlx5_2\n  NIC3: mlx5_3\n  NIC4: mlx5_4\n  NIC5: mlx5_5\n  NIC6: mlx5_6\n  NIC7: mlx5_7\n"
+      "topology": "        GPU0    GPU1    GPU2    GPU3    GPU4    GPU5    GPU6    GPU7    NIC0    NIC1    NIC2    NIC3    NIC4    NIC5    NIC6    NIC7    CPU Affinity    NUMA Affinity\nGPU0     X      NV18    NV18    NV18    NV18    NV18    NV18    NV18    PIX     NODE    NODE    NODE    SYS     SYS     SYS     SYS     0-55            0\nGPU1    NV18     X      NV18    NV18    NV18    NV18    NV18    NV18    NODE    PIX     NODE    NODE    SYS     SYS     SYS     SYS     0-55            0\nGPU2    NV18    NV18     X      NV18    NV18    NV18    NV18    NV18    NODE    NODE    PIX     NODE    SYS     SYS     SYS     SYS     0-55            0\nGPU3    NV18    NV18    NV18     X      NV18    NV18    NV18    NV18    NODE    NODE    NODE    NODE    SYS     SYS     SYS     SYS     0-55            0\nGPU4    NV18    NV18    NV18    NV18     X      NV18    NV18    NV18    SYS     SYS     SYS     SYS     PIX     NODE    NODE    NODE    56-111          1\nGPU5    NV18    NV18    NV18    NV18    NV18     X      NV18    NV18    SYS     SYS     SYS     SYS     NODE    PIX     NODE    NODE    56-111          1\nGPU6    NV18    NV18    NV18    NV18    NV18    NV18     X      NV18    SYS     SYS     SYS     SYS     NODE    NODE    PIX     NODE    56-111          1\nGPU7    NV18    NV18    NV18    NV18    NV18    NV18    NV18     X      SYS     SYS     SYS     SYS     NODE    NODE    NODE    PIX     56-111          1\nNIC0    PIX     NODE    NODE    NODE    SYS     SYS     SYS     SYS      X      NODE    NODE    NODE    SYS     SYS     SYS     SYS\nNIC1    NODE    PIX     NODE    NODE    SYS     SYS     SYS     SYS     NODE     X      NODE    NODE    SYS     SYS     SYS     SYS\nNIC2    NODE    NODE    PIX     NODE    SYS     SYS     SYS     SYS     NODE    NODE     X      NODE    SYS     SYS     SYS     SYS\nNIC3    NODE    NODE    NODE    NODE    SYS     SYS     SYS     SYS     NODE    NODE    NODE     X      SYS     SYS     SYS     SYS\nNIC4    SYS     SYS     SYS     SYS     PIX     NODE    NODE    NODE    SYS     SYS     SYS     SYS      X      NODE    NODE    NODE\nNIC5    SYS     SYS     SYS     SYS     NODE    PIX     NODE    NODE    SYS     SYS     SYS     SYS     NODE     X      NODE    NODE\nNIC6    SYS     SYS     SYS     SYS     NODE    NODE    PIX     NODE    SYS     SYS     SYS     SYS     NODE    NODE     X      NODE\nNIC7    SYS     SYS     SYS     SYS     NODE    NODE    NODE    PIX     SYS     SYS     SYS     SYS     NODE    NODE    NODE     X\n\nLegend:\n  X    = Self\n  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)\n  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node\n  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)\n  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)\n  PIX  = Connection traversing at most a single PCIe bridge\n  NV#  = Connection traversing a bonded set of # NVLinks\n\nNIC Legend:\n  NIC0: mlx5_0\n  NIC1: mlx5_1\n  NIC2: mlx5_2\n  NIC3: mlx5_3\n  NIC4: mlx5_4\n  NIC5: mlx5_5\n  NIC6: mlx5_6\n  NIC7: mlx5_7\n"
     },
     {
       "id": "sw_power_cap",
@@ -573,7 +593,7 @@
         "part": "GPU cooling path: airflow, heatsink or thermal interface",
         "evidence": {
           "label": "inferred",
-          "note": "The flag proves the GPU is too warm. It does not say which cooling part failed."
+          "note": "The flag proves the GPU or its memory is too warm, and the 84 C reading points to the GPU. Neither says which cooling part failed."
         }
       },
       "signals": [
@@ -587,9 +607,10 @@
             "label": "documented",
             "sources": [
               "https://docs.nvidia.com/deploy/nvml-api/620/api/group__nvmlClocksEventReasons.html",
-              "https://docs.nvidia.com/deploy/nvidia-smi/index.html"
+              "https://docs.nvidia.com/deploy/nvidia-smi/index.html",
+              "https://github.com/NVIDIA/go-nvml/blob/main/gen/nvml/nvml.h"
             ],
-            "note": "Software lowers the clocks to keep the GPU at or below its maximum operating temperature."
+            "note": "Software lowers the clocks to keep the GPU and its memory at or below their maximum operating temperatures."
           }
         },
         {

@@ -9,6 +9,7 @@ import {
   POWER_BRAKE,
   POWER_CAP,
   RAIL,
+  RAIL_LINK,
   SITE_VALUES,
   SMI_COMMAND,
   THERMAL,
@@ -18,6 +19,7 @@ import {
   shortMask,
   smiOutput,
   stepIncrease,
+  timesSlower,
   type Evidence,
   type NodeState,
   type Step,
@@ -27,7 +29,7 @@ export type StackLayerId = 'L0' | 'L1' | 'L2' | 'L3' | 'L4'
 
 export type LayerStatus = 'NOMINAL' | 'FAULT ORIGIN' | 'IMPACTED' | 'SPRINT NEXT'
 
-export type TraceScenarioId = 'healthy' | 'thermal' | 'cap' | 'sys' | 'brake'
+export type TraceScenarioId = 'healthy' | 'thermal' | 'cap' | 'rail' | 'brake'
 
 export type StackLink = {
   label: string
@@ -270,7 +272,7 @@ export const STACK_LAYERS: StackLayer[] = [
       { label: 'NV18', value: '4x 64-port NVSwitch · 900 GB/s' },
       { label: 'Expected rail', value: 'PIX GPUDirect RDMA on GPU i ↔ NIC i' },
       { label: 'Normal NUMA', value: 'GPU 0 ↔ NIC 4 = SYS' },
-      { label: 'Faulted rail', value: 'GPU 3 ↔ NIC 3 = SYS' },
+      { label: 'Faulted rail', value: `GPU 3 ↔ NIC 3 = ${RAIL_LINK}` },
       { label: 'Upcoming', value: 'Day 3 InfiniBand and RoCE' },
     ],
     links: [
@@ -282,7 +284,7 @@ export const STACK_LAYERS: StackLayer[] = [
       {
         label: 'Learn Module 01',
         to: '/learn?module=01',
-        detail: 'Node topology visualizer and the two SYS readings on the same node.',
+        detail: 'Node topology visualizer and two NODE readings on the same compute node.',
       },
     ],
     sprint: [
@@ -503,10 +505,10 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
     layerEvidence: POWER_CAP.layers,
   },
   {
-    id: 'sys',
-    label: 'SYS Rail Fault',
+    id: 'rail',
+    label: 'NIC in Wrong Slot',
     stepReadout: `${RAIL.step.total_ms} ms ${stepIncrease(RAIL.step)} STEP`,
-    verdict: 'CHECK RISER / PCIe SWITCH / BIOS ACS on GPU 3 ↔ NIC 3',
+    verdict: 'DRAIN / CHECK NIC 3 AGAINST THE SLOT MAP',
     statuses: {
       L0: 'NOMINAL',
       L1: 'NOMINAL',
@@ -517,15 +519,15 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
     telemetry: {
       L0: 'NV18 mesh intact · 900 GB/s GPU-to-GPU',
       L1: 'GPU 3 present · clocks and thermals nominal',
-      L2: 'GPU 3 ↔ NIC 3 = SYS · GPU 0 ↔ NIC 4 = SYS is normal',
+      L2: `GPU 3 ↔ NIC 3 = ${RAIL_LINK} · GPU 0 ↔ NIC 1 = NODE is normal`,
       L3: `${stepSum(RAIL.step)} · All-Reduce waits on the rail`,
       L4: `${RAIL.step.total_ms} ms step · ${stepIncrease(RAIL.step)} step regression`,
     },
     ripple: {
       L0: 'The NV18 mesh still delivers 900 GB/s GPU-to-GPU. Package clocks and thermals stay at the healthy baseline. The extra step time starts on the PCIe rail at L2.',
       L1: 'GPU 3 is present and nvidia-smi still shows healthy clocks and thermals. PSUs, VRMs and cooling stay inside the healthy window. The compute node hardware is up, so triage moves to the matched NIC rail.',
-      L2: 'GPU 3 ↔ NIC 3 reads SYS where PIX is required, in both directions of the matrix. GPUDirect RDMA leaves the matched PCIe Gen5 rail and crosses the CPU interconnect. GPU 0 ↔ NIC 4 reading SYS is the normal path between NUMA nodes on this host.',
-      L3: `All-Reduce between compute nodes waits longer because the NIC path on GPU 3 is slower. Sync stretches from ${HEALTHY.step.sync_ms} ms to ${RAIL.step.sync_ms} ms. The training step moves to ${RAIL.step.total_ms} ms.`,
+      L2: `GPU 3 ↔ NIC 3 reads ${RAIL_LINK} where PIX is required, in both directions of the matrix. The card for NIC 3 sits in a slot that does not share a PCIe switch with GPU 3, so GPUDirect RDMA goes through the PCIe host bridges of CPU 0. GPU 0 ↔ NIC 1 also reads NODE and is normal, because those two are not a matched pair.`,
+      L3: `All-Reduce between compute nodes waits longer because the path from GPU 3 to its NIC is longer. Sync stretches from ${HEALTHY.step.sync_ms} ms to ${RAIL.step.sync_ms} ms. The training step moves to ${RAIL.step.total_ms} ms.`,
       L4: `The ${RAIL.step.total_ms} ms step is ${stepIncrease(RAIL.step)} over the healthy ${healthyStep}. Step time and tokens/sec drop because the rank waits on the faulted rail. GPU clocks on this snapshot stay at the healthy baseline.`,
     },
     proof: {
@@ -538,7 +540,7 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
         ...L2_PROOF,
         output: RAIL.topology,
         lookFor:
-          'Look for GPU 3 ↔ NIC 3 = SYS in both the GPU3 row and the NIC3 row. GPU 0 ↔ NIC 4 = SYS remains the normal reading.',
+          `Look for GPU 3 ↔ NIC 3 = ${RAIL_LINK} in both the GPU3 row and the NIC3 row. Every other matched pair still reads PIX. ${RAIL.expected.next_action}`,
       },
       L3: {
         ...L3_PROOF,
@@ -574,10 +576,10 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
     },
     ripple: {
       L0: `PWR_BRK# is a signal from the system to the GPU. When it is asserted, the hardware cuts the core clock by a factor of 2 or more. In this sample the SM clock drops from ${FULL_CLOCK} MHz to ${brake.clocks_sm_mhz} MHz, which lowers the power the tray draws.`,
-      L1: `A PSU, PDB or facility feed event asserts the brake. nvidia-smi shows ${readingText(brake)}. The mask holds two flags: HW Slowdown (0x08) and HW Power Brake (0x80), which NVIDIA documents as active together. Check the BMC System Event Log for PSU dropout, OCP or rail droop.`,
+      L1: `Two or more failed PSUs or a facility feed event can assert the brake. nvidia-smi shows ${readingText(brake)}. The mask holds two flags: HW Slowdown (0x08) and HW Power Brake (0x80), which NVIDIA documents as active together. Check the BMC System Event Log for PSU dropout, OCP or rail droop.`,
       L2: 'The brake acts on GPU clocks, so NV18 and PIX should keep their healthy readings. If a link also changes, treat it as a second fault.',
       L3: `Every GPU on the tray slows together. Compute stretches from ${HEALTHY.step.compute_ms} ms to ${POWER_BRAKE.step.compute_ms} ms on each rank, and any other compute node in the job waits at the All-Reduce barrier.`,
-      L4: `The training step grows from ${healthyStep} to ${POWER_BRAKE.step.total_ms} ms. The job keeps running, close to four times slower, until the power path recovers and the brake releases.`,
+      L4: `The training step grows from ${healthyStep} to ${POWER_BRAKE.step.total_ms} ms. The job keeps running, with each step taking ${timesSlower(POWER_BRAKE.step)} as long, until the power path recovers and the brake releases.`,
     },
     proof: {
       L0: {

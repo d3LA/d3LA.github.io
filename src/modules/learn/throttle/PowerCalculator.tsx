@@ -116,8 +116,8 @@ export function FloorTriageTable() {
             <tr>
               <td>HW_POWER_BRAKE</td>
               <td colSpan={2}>
-                PSU redundancy, PDB / Bianca rails, BMC SEL for OCP or rail
-                droop. PWR_BRK# is a hardware survival throttle state for the
+                Two or more failed PSUs or a facility feed event. Check PSU
+                redundancy, PDB rails and the BMC SEL for OCP or rail droop. PWR_BRK# is a hardware survival throttle state for the
                 tray.
               </td>
             </tr>

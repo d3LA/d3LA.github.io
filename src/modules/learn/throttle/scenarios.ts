@@ -13,6 +13,7 @@ import {
   clockDrop,
   powerText,
   shortMask,
+  timesSlower,
   type NodeState,
   type Reading,
   type Step,
@@ -26,7 +27,7 @@ export type Scenario = {
   mask: string
   summary: string
   fans: boolean[]
-  psuTrip: number | null
+  failedPsus: number[]
   pwrBrk: boolean
   fleetCap: boolean
   step: Step
@@ -51,7 +52,7 @@ export const scenarios: Scenario[] = [
     mask: '0x0',
     summary: `All fans OK, ${HEALTHY_TEMP_TEXT}, ${HEALTHY_POWER_TEXT} and ${FULL_CLOCK} MHz. All 8 GPUs finish compute together at ${HEALTHY.step.compute_ms} ms and enter All-Reduce sync with zero straggler wait.`,
     fans: FANS_OK,
-    psuTrip: null,
+    failedPsus: [],
     pwrBrk: false,
     fleetCap: false,
     step: HEALTHY.step,
@@ -64,7 +65,7 @@ export const scenarios: Scenario[] = [
     mask: shortMask(hot.mask),
     summary: `Front FAN 6 stalls and starves the right-hand lane. GPU 3 runs warm at ${SITE_VALUES.upstreamTempC} °C and ${FULL_CLOCK} MHz. GPU 7 reaches ${hot.temperature_gpu_c} °C and drops to ${powerText(hot)} and ${hot.clocks_sm_mhz} MHz. The other GPUs sit idle in red straggler wait on GPU 7.`,
     fans: [true, true, true, true, true, false],
-    psuTrip: null,
+    failedPsus: [],
     pwrBrk: false,
     fleetCap: false,
     step: THERMAL.step,
@@ -82,7 +83,7 @@ export const scenarios: Scenario[] = [
     mask: shortMask(cap.mask),
     summary: `Fleet Power Manager pushes a ${cap.power_limit_w} W Redfish cap via BMC. Silicon stays cool (${cap.temperature_gpu_c} °C), power hugs ${powerText(cap)} and clocks trim uniformly to ${cap.clocks_sm_mhz} MHz (${clockDrop(cap)} slower, no single straggler).`,
     fans: FANS_OK,
-    psuTrip: null,
+    failedPsus: [],
     pwrBrk: false,
     fleetCap: true,
     step: POWER_CAP.step,
@@ -93,9 +94,9 @@ export const scenarios: Scenario[] = [
     id: 'brake',
     label: `HW Power Brake (PWR_BRK# ${shortMask(brake.mask)})`,
     mask: shortMask(brake.mask),
-    summary: `PSU 2 trips and the system asserts PWR_BRK#. The GPU hardware cuts the clock to ${brake.clocks_sm_mhz} MHz and power falls to ${powerText(brake)} on every GPU. The job keeps running, close to four times slower.`,
+    summary: `PSU 2 and PSU 3 fail and the system asserts PWR_BRK#. The GPU hardware cuts the clock to ${brake.clocks_sm_mhz} MHz and power falls to ${powerText(brake)} on every GPU. The job keeps running, with each step taking ${timesSlower(POWER_BRAKE.step)} as long.`,
     fans: FANS_OK,
-    psuTrip: 2,
+    failedPsus: [2, 3],
     pwrBrk: true,
     fleetCap: false,
     step: POWER_BRAKE.step,

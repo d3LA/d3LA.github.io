@@ -1,11 +1,11 @@
-import { SysReadings } from './SysReadings'
+import { NodeReadings } from './NodeReadings'
 import { TopoVisualizer } from './TopoVisualizer'
 
 export function TopoModule() {
   return (
     <>
       <TopoVisualizer />
-      <SysReadings />
+      <NodeReadings />
     </>
   )
 }

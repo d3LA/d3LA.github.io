@@ -255,7 +255,7 @@ export function ThrottleSimulator() {
             REAR N+1 PSU SHELF
           </text>
           {[1, 2, 3, 4, 5, 6].map((psu) => {
-            const tripped = scenario.psuTrip === psu
+            const failed = scenario.failedPsus.includes(psu)
             const x = 32 + (psu - 1) * 154
             return (
               <g key={`psu-${psu}`}>
@@ -265,12 +265,12 @@ export function ThrottleSimulator() {
                   width="144"
                   height="52"
                   rx="8"
-                  fill={tripped ? 'color-mix(in srgb, var(--red) 28%, var(--bg-inset))' : 'var(--bg-inset)'}
-                  stroke={tripped ? 'var(--red)' : 'var(--line-strong)'}
+                  fill={failed ? 'color-mix(in srgb, var(--red) 28%, var(--bg-inset))' : 'var(--bg-inset)'}
+                  stroke={failed ? 'var(--red)' : 'var(--line-strong)'}
                 />
-                <text x={x + 72} y="521" textAnchor="middle" fill={tripped ? 'var(--red)' : 'var(--text)'} fontSize="13" fontFamily="IBM Plex Mono, monospace">
+                <text x={x + 72} y="521" textAnchor="middle" fill={failed ? 'var(--red)' : 'var(--text)'} fontSize="13" fontFamily="IBM Plex Mono, monospace">
                   PSU {psu}
-                  {tripped ? ' TRIP' : ''}
+                  {failed ? ' FAIL' : ''}
                 </text>
               </g>
             )
