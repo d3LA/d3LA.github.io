@@ -27,7 +27,7 @@ export function Learn() {
             onClick={() => setParams({ module: mod.id })}
           >
             <strong>{mod.title}</strong>
-            <LayerBadges layers={mod.layers} />
+            <LayerBadges layers={mod.layers} lead={false} />
             <span className="muted">{mod.blurb}</span>
           </button>
         ))}

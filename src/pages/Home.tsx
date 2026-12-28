@@ -104,8 +104,8 @@ export function Home() {
         </article>
       </section>
 
-      <section className="section grid-2">
-        <article className="card">
+      <section className="section">
+        <article className="card cert-card">
           <h2>Certifications</h2>
           <ul className="cert-list">
             {profile.certifications.map((cert) => (
@@ -119,14 +119,6 @@ export function Home() {
                   {cert.issuer} · {cert.issued}
                 </span>
               </li>
-            ))}
-          </ul>
-        </article>
-        <article className="card">
-          <h2>Focus</h2>
-          <ul className="list">
-            {profile.focusAreas.map((area) => (
-              <li key={area}>{area}</li>
             ))}
           </ul>
         </article>

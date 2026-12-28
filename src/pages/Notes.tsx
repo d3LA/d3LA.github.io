@@ -42,8 +42,10 @@ export function NotesIndex() {
             className="card note-link"
             style={{ textDecoration: 'none', color: 'inherit' }}
           >
-            <p className="module-tag">{note.day}</p>
-            <LayerBadges layers={note.layers} />
+            <p className="module-tag">
+              {note.day}
+              <LayerBadges layers={note.layers} />
+            </p>
             <h2>{note.title}</h2>
             <p className="muted">{note.summary}</p>
           </Link>
@@ -71,7 +73,9 @@ export function NoteDetail() {
   return (
     <article className="note-body">
       <p className="kicker">{note.day}</p>
-      <LayerBadges layers={note.layers} />
+      <p className="layer-meta note-layer-meta">
+        <LayerBadges layers={note.layers} lead={false} />
+      </p>
       <h1>{note.title}</h1>
       <p className="lede">{note.summary}</p>
       {note.sections.map((section, index) => (
