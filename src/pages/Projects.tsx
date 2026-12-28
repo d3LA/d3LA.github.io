@@ -76,6 +76,13 @@ function ProjectCard({ project }: { project: Project }) {
         <ProjectTitle project={project} />
       </h2>
       <p className="muted">{project.summary}</p>
+      {project.tryPath ? (
+        <p>
+          <Link className="btn primary" to={project.tryPath}>
+            Try it in your browser
+          </Link>
+        </p>
+      ) : null}
       {project.modules ? (
         <div className="grid-2" style={{ marginTop: 14 }}>
           {project.modules.map((mod) => (

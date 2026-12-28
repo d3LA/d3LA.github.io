@@ -9,6 +9,7 @@ import { NotFound } from './pages/NotFound'
 import { NoteDetail, NotesIndex } from './pages/Notes'
 import { Projects } from './pages/Projects'
 import { Stack } from './pages/Stack'
+import { TryKit } from './pages/TryKit'
 
 function Site() {
   const location = useLocation()
@@ -28,6 +29,7 @@ function Site() {
         <Route path="/projects" element={<Projects />} />
         <Route path="/learn" element={<Learn />} />
         <Route path="/learn/:slug" element={<Learn />} />
+        <Route path="/try" element={<TryKit />} />
         <Route path="/stack" element={<Stack />} />
         <Route path="/notes" element={<NotesIndex />} />
         <Route path="/notes/:slug" element={<NoteDetail />} />

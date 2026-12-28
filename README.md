@@ -17,6 +17,18 @@ npm run check:faults && npm run typecheck && npm run lint && npm run verify
 
 GitHub runs the same four checks on every pull request. `npm run verify` builds the site and uses it like a visitor. It needs Chrome.
 
+## Try the kit
+
+`/try` runs [gpu-node-triage-kit](https://github.com/d3LA/gpu-node-triage-kit) in the browser with [Pyodide](https://pyodide.org). The site serves its own copy of Pyodide, about 6 MB, and loads it after a button press.
+
+The kit's code and sample files are copied from one commit into `src/data/kit-bundle.json`. Do not edit that file or `scripts/kit-expected.json` by hand. The servers and one-press changes are in `src/modules/trykit/samples.json`. After a change there, or to move to a newer kit, run this with a clone of the kit:
+
+```bash
+python3 scripts/kit_bundle.py export ../gpu-node-triage-kit
+```
+
+GitHub runs every sample with normal Python. `npm run verify` runs the same samples in Chrome and compares the output.
+
 ## Fault numbers
 
 Every fault number comes from `src/data/fault-library.json`, exported from [gpu-node-triage-kit](https://github.com/d3LA/gpu-node-triage-kit). Read it through `src/data/faults.ts` and do not type a fault number into a page. To update it, run this in the kit on a clean `main`:

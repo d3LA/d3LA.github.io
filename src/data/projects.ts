@@ -3,6 +3,8 @@ export type Project = {
   title: string
   summary: string
   href?: string
+  /** A page on this site where a visitor can use the project. */
+  tryPath?: string
   featured?: boolean
   tags: string[]
   modules?: { name: string; detail: string }[]
@@ -14,6 +16,7 @@ export const projects: Project[] = [
     title: 'gpu-node-triage-kit',
     featured: true,
     href: 'https://github.com/d3LA/gpu-node-triage-kit',
+    tryPath: '/try',
     summary:
       'Open-source Python CLI and runbooks for AI cluster diagnostics. Turns nvidia-smi dumps and 1-minute throttle telemetry into an on-call keep / watch / drain decision.',
     tags: ['Python', 'GPU triage', 'H100/H200', 'Runbooks'],

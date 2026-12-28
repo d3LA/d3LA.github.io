@@ -26,6 +26,13 @@ export const pages: Page[] = [
       'Personal open-source work: a GPU node triage kit, interactive visualizers and public engineering notes with sources.',
   },
   {
+    path: '/try',
+    kicker: 'Open-source toolkit',
+    title: 'Try the kit',
+    summary:
+      'Run the GPU triage kit in your browser. Pick a server, change what the tools printed and see if it says keep, watch or drain.',
+  },
+  {
     path: '/learn',
     kicker: 'Educational visualizers',
     title: 'Learn',

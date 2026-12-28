@@ -39,4 +39,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # Reads the kit's history, so it runs before the next step moves the clone.
+      - run: python3 site/scripts/kit_bundle.py check kit
       - run: bash site/scripts/check-fault-library.sh kit
