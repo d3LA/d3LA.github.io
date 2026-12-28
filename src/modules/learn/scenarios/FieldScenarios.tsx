@@ -112,6 +112,16 @@ export function FieldScenarios() {
               {scenario.after ? <pre className="learn-log">{scenario.after}</pre> : null}
               <h4>The right call</h4>
               <p>{scenario.call}</p>
+              {scenario.steps ? (
+                <>
+                  <h4>On the floor, after the drain</h4>
+                  <ol className="list">
+                    {scenario.steps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
+                </>
+              ) : null}
               <ul className="scenario-proof">
                 {scenario.proof.map((item) => (
                   <li key={item.text}>

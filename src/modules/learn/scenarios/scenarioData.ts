@@ -15,6 +15,8 @@ export type FieldScenario = {
   /** Index of the right choice. */
   right: number
   call: string
+  /** What the tech does on the floor, least disruptive first. */
+  steps?: string[]
   after?: string
   proof: Proof[]
 }
@@ -31,6 +33,7 @@ const NIC_MONITOR =
   'https://docs.nvidia.com/nvsentinel/v1.36.0/components/nic-health-monitor.md'
 const FM_GUIDE =
   'https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/index.html'
+const DCGM_ERRORS = 'https://github.com/NVIDIA/DCGM/blob/master/dcgmlib/src/dcgm_errors.c'
 const KIT_FIX = 'https://github.com/d3LA/gpu-node-triage-kit/pull/10'
 
 const CX7 = 'Ethernet controller: Mellanox Technologies MT2910 Family [ConnectX-7]'
@@ -130,10 +133,23 @@ ${brakeOutput}`,
       },
     ],
     right: 0,
-    call: 'Eight lanes carry about 252 Gb/s, too little for a 400 Gb/s NIC. Drain the server and check every part on that path, starting with the least disruptive step. Reseat the card before you suspect the riser, the cable or the PCIe switch.',
+    call: 'Watch first. Eight lanes carry about 252 Gb/s, too little for a 400 Gb/s NIC, but the slot itself may only have 8. Check the slot, read the link again during a job and look for PCIe errors in the log. Drain once the data points to physical work.',
+    steps: [
+      'Reseat the NIC and read the link width again.',
+      'Inspect the slot, riser and cable, then reseat them.',
+      'Swap in a known good NIC. If the link still comes up at x8, the fault is further along the path.',
+      'Replace one part at a time and read the width after each one. The PCIe switch comes last.',
+    ],
     proof: [
       { label: 'documented', text: 'What PIX means.', url: NVML_H, source: 'nvml.h' },
       { label: 'derived', text: '32 GT/s × 8 lanes × 128/130 = 252 Gb/s.' },
+      {
+        label: 'documented',
+        text: 'NVIDIA DCGM files a narrow GPU link as a configuration check. Using that for a NIC is our reasoning.',
+        url: DCGM_ERRORS,
+        source: 'DCGM source code',
+      },
+      { label: 'inferred', text: 'The order of the floor steps is ours, from least to most disruptive.' },
     ],
   },
   {
