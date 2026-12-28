@@ -114,7 +114,7 @@ export function FieldScenarios() {
               <p>{scenario.call}</p>
               {scenario.steps ? (
                 <>
-                  <h4>On the floor, after the drain</h4>
+                  <h4>After the drain</h4>
                   <ol className="list">
                     {scenario.steps.map((step) => (
                       <li key={step}>{step}</li>

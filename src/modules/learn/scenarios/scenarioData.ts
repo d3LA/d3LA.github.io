@@ -34,6 +34,8 @@ const NIC_MONITOR =
 const FM_GUIDE =
   'https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/index.html'
 const DCGM_ERRORS = 'https://github.com/NVIDIA/DCGM/blob/master/dcgmlib/src/dcgm_errors.c'
+const NVLINK_CHECK = 'https://docs.nvidia.com/health-validation/reference/checks/nvlink'
+const XID_CATALOG = 'https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html'
 const KIT_FIX = 'https://github.com/d3LA/gpu-node-triage-kit/pull/10'
 
 const CX7 = 'Ethernet controller: Mellanox Technologies MT2910 Family [ConnectX-7]'
@@ -297,31 +299,47 @@ $ lspci | grep -c 'ConnectX-7'
   {
     id: 'nvlink-down',
     title: 'One NVLink goes down',
-    setup: 'You suspect that one of the 18 NVLinks on an H100 has failed.',
-    question: 'What do you check?',
+    setup:
+      'nvidia-smi nvlink -s shows 17 active NVLinks and one inactive NVLink on an H100. A second reading shows the same. Jobs are still running.',
+    question: 'What do you do first?',
     choices: [
       {
-        text: 'Look for SYS between two GPUs in topo -m',
-        reply: 'NVIDIA does not describe that fallback for an H100. This site used to say it did.',
+        text: 'Reset the GPU to bring the link back',
+        reply: 'The link may come back, but a reset clears GPU state that could show why it dropped.',
       },
       {
-        text: 'Read each link with nvidia-smi nvlink -s',
-        reply: 'It shows the state of every link on every GPU.',
+        text: 'Drain the server and save the evidence',
+        reply: 'Running jobs finish, no new jobs start and the clues stay in place.',
       },
       {
-        text: 'Nothing. 17 links still work',
-        reply: 'NVIDIA lists a failed link between a GPU and an NVSwitch as a hardware failure.',
+        text: 'Keep it in the pool. 17 links still work',
+        reply: 'One link is about 6% of the NVLink on that GPU, so a speed check can miss it. The NVIDIA health check allows zero inactive links.',
       },
     ],
     right: 1,
-    call: 'nvidia-smi nvlink -s shows which link is inactive and on which GPU. If a whole NVSwitch is unavailable, new CUDA jobs fail to start.',
+    call: 'Drain, then look for the cause before anyone resets anything. The fault can be in the GPU, the NVSwitch or the connection between them.',
+    steps: [
+      'Run nvidia-bug-report.sh and save the kernel log. Save the error counters from nvidia-smi nvlink -e.',
+      'Find the other end of the link with nvidia-smi nvlink -R. Links down on one GPU point to that GPU or its connection. Links down on several GPUs to the same NVSwitch point to that NVSwitch.',
+      'Find the first error in the log. Xid 74 comes from the GPU and can be caused by the far end. SXid 20012 comes from the NVSwitch and can mean a bad mechanical connection.',
+      'Reset the GPU, then restart the server if the link is still down. If it stays down or drops again, request a replacement and attach the evidence.',
+    ],
     proof: [
       {
         label: 'documented',
-        text: 'What an HGX H100 does when a link or an NVSwitch fails.',
+        text: 'Zero inactive links allowed, then drain, reset, restart and service.',
+        url: NVLINK_CHECK,
+        source: 'NVIDIA health checks',
+      },
+      { label: 'documented', text: 'What Xid 74 means.', url: XID_CATALOG, source: 'NVIDIA Xid catalog' },
+      {
+        label: 'documented',
+        text: 'What SXid 20012 means.',
         url: FM_GUIDE,
         source: 'NVIDIA Fabric Manager guide',
       },
+      { label: 'derived', text: '1 of 18 links = 5.6%.' },
+      { label: 'inferred', text: 'Comparing GPUs to find the bad side. It was not tested on a real server.' },
     ],
   },
 ]
