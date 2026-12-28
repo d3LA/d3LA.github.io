@@ -4,7 +4,7 @@ import { projects, type Project } from '../data/projects'
 
 function projectPath(project: Project): string | undefined {
   if (!project.href) return undefined
-  return project.href.startsWith('#/') ? project.href.slice(1) : undefined
+  return project.href.startsWith('/') ? project.href : undefined
 }
 
 function ProjectTitle({ project }: { project: Project }) {
@@ -26,21 +26,12 @@ function hasTextSelection(): boolean {
 
 function openProject(project: Project, newTab: boolean) {
   if (!project.href) return
-  const internalPath = projectPath(project)
-  const url = internalPath
-    ? `${window.location.pathname}${window.location.search}#${internalPath}`
-    : project.href
-
   if (newTab) {
-    window.open(url, '_blank', 'noopener,noreferrer')
+    window.open(project.href, '_blank', 'noopener,noreferrer')
     return
   }
 
-  if (internalPath) {
-    return
-  }
-
-  window.location.assign(url)
+  window.location.assign(project.href)
 }
 
 function ProjectCard({ project }: { project: Project }) {

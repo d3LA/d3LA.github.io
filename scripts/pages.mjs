@@ -1,0 +1,43 @@
+// Shared by the build, the preview pictures and the site check.
+import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { runnerImport } from 'vite'
+
+export const SITE = 'https://d3la.github.io'
+export const PREVIEW_WIDTH = 1200
+export const PREVIEW_HEIGHT = 630
+
+export const CHROME = [
+  process.env.CHROME_PATH,
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+].find((path) => path && existsSync(path))
+
+/** The page list, the browser tab titles and the old-link rules, read from the site's own code. */
+export async function loadSite() {
+  const options = { configFile: false, logLevel: 'error' }
+  const [{ module: data }, { module: old }, { module: learn }] = await Promise.all([
+    runnerImport('./src/data/pages.ts', options),
+    runnerImport('./src/oldLinks.ts', options),
+    runnerImport('./src/modules/learn/registry.tsx', options),
+  ])
+  return { ...data, ...old, ...learn }
+}
+
+/** GitHub Pages serves a folder's index.html at an address that ends in a slash. */
+export function fullAddress(page) {
+  return page.path === '/' ? `${SITE}/` : `${SITE}${page.path}/`
+}
+
+/** The words in the picture. A long title leaves no room for the summary. */
+export function previewText({ kicker, title, summary }) {
+  return { kicker, title, summary: title.length > 40 ? '' : summary }
+}
+
+/** The name changes when the text in the picture changes, so an outdated picture cannot be used. */
+export function previewFile(page) {
+  const name = page.path === '/' ? 'home' : page.path.slice(1).replaceAll('/', '-')
+  const text = JSON.stringify(previewText(page))
+  return `previews/${name}.${createHash('sha256').update(text).digest('hex').slice(0, 8)}.png`
+}

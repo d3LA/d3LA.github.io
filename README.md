@@ -2,7 +2,7 @@
 
 Permanent portfolio for **dela** (`d3LA`), deployed to [https://d3la.github.io/](https://d3la.github.io/) via GitHub Pages.
 
-Vite + React + TypeScript. Hash routing keeps `/#/projects`, `/#/learn`, `/#/stack` and `/#/notes` refresh-safe on GitHub Pages. Light Mode and Warm Lab Dark follow the OS by default, with an Auto / Light / Dark control in the navbar.
+Vite + React + TypeScript. Every page has its own address, for example `/learn/scenarios`. The build writes one HTML file per page, so a refresh works on GitHub Pages and LinkedIn and X can show that page's title, summary and picture. Older links with `/#/` still open the right page. Light Mode and Warm Lab Dark follow the OS by default, with an Auto / Light / Dark control in the navbar.
 
 ## Local development
 
@@ -25,12 +25,17 @@ python -m gpu_triage.faultlib export --out ../d3LA.github.io/src/data/fault-libr
 
 ## Adding a Build-in-Public note
 
-Append an entry to `src/data/notes.ts`. The `/notes` index and `/notes/:slug` page pick it up automatically.
+Append an entry to `src/data/notes.ts`. The `/notes` index and `/notes/:slug` page pick it up automatically. Then run `npm run previews` and commit the new picture.
 
 ## Adding a Learn module (Day 3, Day 4, …)
 
 1. Add a visualizer under `src/modules/learn/`.
-2. Register it in `src/modules/learn/registry.ts`.
+2. Register it in `src/modules/learn/registry.tsx`. Its `slug` becomes the address, `/learn/<slug>`.
+3. Run `npm run previews` and commit the new picture.
+
+## Preview pictures
+
+`npm run previews` draws the picture that LinkedIn and X show for each page into `public/previews/`. It needs Chrome. The file name changes when the words in the picture change, so the build stops if a picture is missing or out of date. After a design change, run `npm run previews -- --all`.
 
 ## GitHub Pages
 

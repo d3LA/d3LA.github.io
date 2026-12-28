@@ -1,5 +1,8 @@
-import { HashRouter, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Layout } from './components/Layout'
+import { pages, tabTitle } from './data/pages'
+import { newAddressFor } from './oldLinks'
 import { Learn } from './pages/Learn'
 import { Home } from './pages/Home'
 import { NotFound } from './pages/NotFound'
@@ -7,20 +10,37 @@ import { NoteDetail, NotesIndex } from './pages/Notes'
 import { Projects } from './pages/Projects'
 import { Stack } from './pages/Stack'
 
+function Site() {
+  const location = useLocation()
+  const path = location.pathname.replace(/\/+$/, '') || '/'
+
+  useEffect(() => {
+    document.title = tabTitle(pages.find((page) => page.path === path))
+  }, [path])
+
+  const newAddress = newAddressFor(location)
+  if (newAddress) return <Navigate to={newAddress} replace />
+
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/" element={<Home />} />
+        <Route path="/projects" element={<Projects />} />
+        <Route path="/learn" element={<Learn />} />
+        <Route path="/learn/:slug" element={<Learn />} />
+        <Route path="/stack" element={<Stack />} />
+        <Route path="/notes" element={<NotesIndex />} />
+        <Route path="/notes/:slug" element={<NoteDetail />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  )
+}
+
 export default function App() {
   return (
-    <HashRouter>
-      <Routes>
-        <Route element={<Layout />}>
-          <Route path="/" element={<Home />} />
-          <Route path="/projects" element={<Projects />} />
-          <Route path="/learn" element={<Learn />} />
-          <Route path="/stack" element={<Stack />} />
-          <Route path="/notes" element={<NotesIndex />} />
-          <Route path="/notes/:slug" element={<NoteDetail />} />
-          <Route path="*" element={<NotFound />} />
-        </Route>
-      </Routes>
-    </HashRouter>
+    <BrowserRouter>
+      <Site />
+    </BrowserRouter>
   )
 }

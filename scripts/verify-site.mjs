@@ -1,29 +1,95 @@
 // Opens the built site in headless Chrome and uses it like a visitor.
 // It follows every internal link, clicks every button and answers every field
-// scenario at three widths in both themes. Run it with `npm run verify`.
+// scenario at three widths in both themes. It also checks that old `#` links
+// still work and that LinkedIn and X can read a preview for every page.
+// Run it with `npm run verify`.
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { availableParallelism, tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { preview } from 'vite'
+import { extname, join, resolve, sep } from 'node:path'
+import { CHROME, PREVIEW_HEIGHT, PREVIEW_WIDTH, SITE, fullAddress, loadSite } from './pages.mjs'
 
 const WIDTHS = [360, 768, 1280]
 const THEMES = ['light', 'dark']
 // Half the processors, so the computer stays usable.
 const AT_ONCE = Math.max(2, Math.floor(availableParallelism() / 2))
 const TIME_LIMIT_MS = 120_000
+const DIST = resolve('dist')
+const TYPES = {
+  '.css': 'text/css',
+  '.html': 'text/html; charset=utf-8',
+  '.ico': 'image/x-icon',
+  '.js': 'text/javascript',
+  '.png': 'image/png',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+}
 
-const CHROME = [
-  process.env.CHROME_PATH,
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-].find((path) => path && existsSync(path))
+/** Answers like GitHub Pages: no app fallback, a slash for folders and 404.html for the rest. */
+function servePages() {
+  const server = createServer((request, response) => {
+    const { pathname } = new URL(request.url, 'http://localhost')
+    const file = join(DIST, pathname)
+    const send = (status, path) => {
+      response.writeHead(status, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' })
+      response.end(readFileSync(path))
+    }
+    if (file !== DIST && !file.startsWith(DIST + sep)) return send(404, join(DIST, '404.html'))
+    if (extname(file) && existsSync(file)) return send(200, file)
+    if (!existsSync(join(file, 'index.html'))) return send(404, join(DIST, '404.html'))
+    if (pathname.endsWith('/')) return send(200, join(file, 'index.html'))
+    response.writeHead(301, { location: `${pathname}/` })
+    response.end()
+  })
+  return new Promise((done) => {
+    server.listen(0, '127.0.0.1', () => done(server))
+  })
+}
+
+/** Reads each page's file the way LinkedIn and X do, without running any script. */
+function checkPreviews(pages) {
+  const problems = []
+  const titles = new Set()
+  for (const page of pages) {
+    const report = (text) => problems.push(`preview of ${page.path}: ${text}`)
+    const file = join(DIST, page.path, 'index.html')
+    if (!existsSync(file)) {
+      report('the page has no HTML file')
+      continue
+    }
+    const html = readFileSync(file, 'utf8')
+    const read = (name) => {
+      const found = [...html.matchAll(new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)"`, 'g'))]
+      if (found.length !== 1 || !found[0][1]) report(`expected one ${name}, found ${found.length}`)
+      return found[0]?.[1] ?? ''
+    }
+    const title = read('og:title')
+    if (titles.has(title)) report(`another page has the same title, "${title}"`)
+    titles.add(title)
+    read('og:description')
+    if (read('twitter:card') !== 'summary_large_image') report('X would show a small picture')
+    if (read('og:url') !== fullAddress(page)) report('og:url is not the address of this page')
+    if (!html.includes(`<link rel="canonical" href="${fullAddress(page)}" />`)) report('the canonical link is wrong')
+    const image = read('og:image')
+    const picture = join(DIST, image.replace(SITE, ''))
+    if (!image.startsWith(`${SITE}/`) || !existsSync(picture)) {
+      report(`the picture ${image} does not exist`)
+      continue
+    }
+    const bytes = readFileSync(picture)
+    const size = `${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`
+    if (bytes.toString('latin1', 1, 4) !== 'PNG' || size !== `${PREVIEW_WIDTH}x${PREVIEW_HEIGHT}`) {
+      report(`the picture is ${size}, expected ${PREVIEW_WIDTH}x${PREVIEW_HEIGHT}`)
+    }
+  }
+  return problems
+}
 
 /** Runs inside the page. Returns what it did and every problem it found. */
 async function usePage() {
   const problems = []
-  const count = { buttons: 0, answers: 0, scenarios: 0 }
+  const count = { buttons: 0, answers: 0, scenarios: 0, jumps: 0 }
   const settle = () => new Promise((done) => setTimeout(done, 15))
   const main = document.querySelector('main')
   if (!main?.querySelector('h1, h2')) return { problems: ['the page has no heading'], count, links: [] }
@@ -75,7 +141,7 @@ async function usePage() {
 
   const buttons = () =>
     [...main.querySelectorAll('button:not(:disabled)')].filter(
-      (button) => !button.matches('.learn-nav button, .scenario-step, .scenario-choice'),
+      (button) => !button.matches('.scenario-step, .scenario-choice'),
     )
   for (let index = 0; index < Math.min(buttons().length, 200); index += 1) {
     const button = buttons()[index]
@@ -86,12 +152,21 @@ async function usePage() {
     checkWidth(`after "${name}"`)
   }
 
-  const links = [...document.querySelectorAll('a[href^="#/"]')].map((link) => link.getAttribute('href'))
-  for (let index = 0; index < main.querySelectorAll('.learn-nav button').length; index += 1) {
-    main.querySelectorAll('.learn-nav button')[index].click()
+  const heading = main.querySelector('h1')?.textContent
+  for (const link of main.querySelectorAll('a[href^="#"]')) {
+    link.click()
     await settle()
-    links.push(location.hash)
+    const target = document.getElementById(link.hash.slice(1))
+    if (!target || main.querySelector('h1')?.textContent !== heading) {
+      problems.push(`the link to ${link.hash} does not stay on the page`)
+      break
+    }
+    const { top } = target.getBoundingClientRect()
+    if (top < 0 || top > innerHeight) problems.push(`the link to ${link.hash} does not scroll to it`)
+    count.jumps += 1
   }
+
+  const links = [...document.querySelectorAll('a[href^="/"]')].map((link) => link.getAttribute('href'))
   return { problems, count, links }
 }
 
@@ -120,13 +195,50 @@ function connect(url) {
   })
 }
 
+/** Opens every kind of old link in a new tab and checks where it ends up. */
+async function checkMoves(browser, site, moves) {
+  const problems = []
+  async function open(from) {
+    const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' })
+    const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true })
+    const loaded = new Promise((done) => {
+      browser.listeners.set(sessionId, ({ method }) => method === 'Page.loadEventFired' && done())
+    })
+    await browser.send('Page.enable', {}, sessionId)
+    await browser.send('Page.navigate', { url: site + from }, sessionId)
+    await loaded
+    const { result } = await browser.send(
+      'Runtime.evaluate',
+      {
+        expression: `new Promise((done) => setTimeout(() => done({
+          address: location.pathname.replace(/(.)\\/$/, '$1') + location.search + location.hash,
+          title: document.title,
+          heading: document.querySelector('main h1')?.textContent,
+        }), 60))`,
+        awaitPromise: true,
+        returnByValue: true,
+      },
+      sessionId,
+    )
+    await browser.send('Target.closeTarget', { targetId })
+    return result.value
+  }
+  for (const { from, to, title } of moves) {
+    const end = await open(from)
+    if (end.address !== to) problems.push(`${from} ends at ${end.address}, expected ${to}`)
+    if (end.title !== title) problems.push(`${from} has the tab title "${end.title}", expected "${title}"`)
+    if (!end.heading) problems.push(`${from} shows a page with no heading`)
+  }
+  return problems
+}
+
 async function visitAll(browser, site, width, theme) {
   const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' })
   const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true })
   const send = (method, params) => browser.send(method, params, sessionId)
   const problems = []
-  const total = { pages: 0, buttons: 0, answers: 0, scenarios: 0 }
-  let page = '#/'
+  const total = { pages: 0, buttons: 0, answers: 0, scenarios: 0, jumps: 0 }
+  let page = '/'
   let loaded = () => {}
   const report = (text) => problems.push(`${width} px, ${theme}, ${page}: ${text}`)
 
@@ -162,8 +274,7 @@ async function visitAll(browser, site, width, theme) {
     const ready = new Promise((resolve) => {
       loaded = resolve
     })
-    // A new query string forces a full load. A changed hash alone would not.
-    await send('Page.navigate', { url: `${site}?verify=${total.pages}${page}` })
+    await send('Page.navigate', { url: site + page })
     await ready
     const run = await send('Runtime.evaluate', {
       expression: `(async () => {
@@ -204,7 +315,8 @@ if (!CHROME) {
 
 const started = Date.now()
 const profile = mkdtempSync(join(tmpdir(), 'verify-site-'))
-const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', port: 4180 } })
+const { pages, tabTitle, learnModules } = await loadSite()
+const server = await servePages()
 const chrome = spawn(CHROME, [
   '--headless=new',
   '--remote-debugging-port=0',
@@ -233,7 +345,7 @@ try {
     chrome.on('exit', () => reject(new Error(`Chrome closed early: ${output.slice(-300)}`)))
   })
   const browser = await connect(address)
-  const site = server.resolvedUrls.local[0]
+  const site = `http://127.0.0.1:${server.address().port}`
   const views = THEMES.flatMap((theme) => WIDTHS.map((width) => ({ width, theme })))
   const results = []
   async function worker() {
@@ -243,18 +355,33 @@ try {
     }
   }
   await Promise.all(Array.from({ length: AT_ONCE }, worker))
-  browser.close()
 
+  const missing = '/this-page-does-not-exist'
+  const moves = [
+    ...pages.map((page) => ({ from: page.path, to: page.path, title: tabTitle(page) })),
+    ...pages.map((page) => ({ from: `/#${page.path}`, to: page.path, title: tabTitle(page) })),
+    ...learnModules.map((mod) => {
+      const page = pages.find(({ path }) => path === `/learn/${mod.slug}`)
+      return { from: `/#/learn?module=${mod.id}`, to: page.path, title: tabTitle(page) }
+    }),
+    { from: missing, to: missing, title: tabTitle(undefined) },
+    { from: `/#${missing}`, to: missing, title: tabTitle(undefined) },
+  ]
   const problems = [...new Set(results.flatMap((result) => result.problems))]
+  problems.push(...checkPreviews(pages), ...(await checkMoves(browser, site, moves)))
+  browser.close()
   const sum = (name) => results.reduce((all, result) => all + result.total[name], 0)
   const { total, seen } = results[0]
+  for (const { path } of pages) if (!seen.has(path)) problems.push(`no link on the site leads to ${path}`)
+  for (const path of seen) if (!pages.some((page) => page.path === path)) problems.push(`${path} is not in src/data/pages.ts`)
   failed = problems.length > 0 || total.scenarios === 0
   if (total.scenarios === 0) console.error('FAIL  no field scenarios were found')
   for (const problem of problems) console.error(`FAIL  ${problem}`)
   console.log(`Pages: ${[...seen].join('  ')}`)
   console.log(
     `${failed ? 'FAIL' : 'PASS'}  ${total.pages} pages and ${total.scenarios} scenarios in ${results.length} views, ` +
-      `${sum('buttons')} button clicks and ${sum('answers')} answers, ${Math.round((Date.now() - started) / 1000)} s`,
+      `${sum('buttons')} button clicks, ${sum('answers')} answers, ${sum('jumps')} footnote links, ` +
+      `${moves.length} addresses and ${pages.length} previews, ${Math.round((Date.now() - started) / 1000)} s`,
   )
 } catch (error) {
   console.error(`FAIL  ${error.message}`)
@@ -264,7 +391,7 @@ try {
     chrome.once('exit', resolve)
   })
   if (chrome.exitCode === null && chrome.kill()) await closed
-  await server.close()
+  server.close()
   rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 }
 process.exit(failed ? 1 : 0)

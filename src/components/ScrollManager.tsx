@@ -45,7 +45,7 @@ function restoreScroll(y: number) {
 }
 
 function isLearnPath(pathname: string) {
-  return pathname === '/learn'
+  return /^\/learn(\/|$)/.test(pathname)
 }
 
 export function ScrollManager() {
@@ -91,7 +91,16 @@ export function ScrollManager() {
       isLearnPath(previousPath) &&
       isLearnPath(location.pathname)
 
-    if (previousKey !== location.key) {
+    // A footnote link stays on the same page and scrolls to its target.
+    const footnote =
+      location.hash && previousPath === location.pathname
+        ? document.getElementById(location.hash.slice(1))
+        : null
+
+    if (footnote) {
+      // The browser has already jumped, so the saved reading position stays.
+      previousKeyRef.current = location.key
+    } else if (previousKey !== location.key) {
       // After the route swap the document may already be shorter, so the
       // browser can clamp scrollY. Keep the last in-page value in that case.
       const currentY = window.scrollY
@@ -102,6 +111,11 @@ export function ScrollManager() {
       }
       previousKeyRef.current = location.key
       previousPathRef.current = location.pathname
+    }
+
+    if (footnote) {
+      footnote.scrollIntoView()
+      return
     }
 
     if (navigationType === 'POP') {
@@ -121,7 +135,7 @@ export function ScrollManager() {
     }
 
     scrollToY(0)
-  }, [location.key, location.pathname, navigationType])
+  }, [location.key, location.pathname, location.hash, navigationType])
 
   return null
 }

@@ -20,7 +20,7 @@ export function Layout() {
       <ScrollManager />
       <a
         className="skip-link"
-        href="#/"
+        href="#main"
         onClick={(event) => {
           event.preventDefault()
           document.getElementById('main')?.focus()
