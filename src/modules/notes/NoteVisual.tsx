@@ -2,7 +2,7 @@ import { GpuBypassDiagram } from './GpuBypassDiagram'
 import { HgxNvswitchDiagram } from './HgxNvswitchDiagram'
 import { HgxTrayThrottleSim } from './HgxTrayThrottleSim'
 import { NcclTwoNodeDiagram } from './NcclTwoNodeDiagram'
-import { Nv18FallbackDiagram } from './Nv18FallbackDiagram'
+import { NvlinkFailureDiagram } from './NvlinkFailureDiagram'
 import { StragglerStepTimeline } from './StragglerStepTimeline'
 
 export function NoteVisual({ id }: { id: string }) {
@@ -11,8 +11,8 @@ export function NoteVisual({ id }: { id: string }) {
       return <HgxNvswitchDiagram />
     case 'gpu0-gpu7-bypass':
       return <GpuBypassDiagram />
-    case 'nv18-vs-sys-fallback':
-      return <Nv18FallbackDiagram />
+    case 'nvlink-failure':
+      return <NvlinkFailureDiagram />
     case 'nccl-two-node-rail':
       return <NcclTwoNodeDiagram />
     case 'straggler-step-timeline':
