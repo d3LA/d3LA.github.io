@@ -9,6 +9,7 @@ permissions:
 jobs:
   site:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,7 +20,8 @@ jobs:
       - run: npm run check:faults
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm run build
+      # Builds the site, then uses it like a visitor in the runner's own Chrome.
+      - run: npm run verify
 
   fault-library:
     name: fault library matches the kit

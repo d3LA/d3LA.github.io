@@ -12,8 +12,10 @@ npm run dev
 ```
 
 ```bash
-npm run check:faults && npm run typecheck && npm run lint && npm run build
+npm run check:faults && npm run typecheck && npm run lint && npm run verify
 ```
+
+GitHub runs the same four checks on every pull request. `npm run verify` builds the site and uses it like a visitor. It needs Chrome.
 
 ## Fault numbers
 
