@@ -1126,6 +1126,7 @@ select {
 
 .rack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   min-width: 0;
   max-width: 100%;
@@ -1134,6 +1135,8 @@ select {
 }
 
 .rack-hero {
+  min-width: 0;
+  max-width: 100%;
   padding: 22px 22px 18px;
   border-bottom: 1px solid var(--line);
 }
@@ -1159,6 +1162,8 @@ select {
 .rack-nvlink,
 .rack-verdict,
 .rack-panel {
+  min-width: 0;
+  max-width: 100%;
   background: var(--bg-card);
 }
 
@@ -1172,18 +1177,24 @@ select {
   justify-content: space-between;
   gap: 12px;
   align-items: baseline;
+  min-width: 0;
 }
 
 .rack-step {
   margin: 0;
+  min-width: 0;
+  max-width: 100%;
   color: var(--accent);
   font-size: 0.86rem;
+  overflow-wrap: anywhere;
 }
 
 .rack-scenarios {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0;
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid var(--line);
 }
 
@@ -1191,6 +1202,8 @@ select {
 .rack-spine button,
 .rack-path-nodes button {
   cursor: pointer;
+  min-width: 0;
+  max-width: 100%;
   border: 0;
   background: var(--bg-inset);
   color: var(--text);
@@ -1202,6 +1215,11 @@ select {
   gap: 4px;
   padding: 12px;
   border-right: 1px solid var(--line);
+}
+
+.rack-scenarios button strong,
+.rack-scenarios button span {
+  overflow-wrap: anywhere;
 }
 
 .rack-scenarios button:last-child {
@@ -1224,6 +1242,7 @@ select {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
   min-width: 0;
+  max-width: 100%;
   min-height: 520px;
 }
 
@@ -1231,6 +1250,7 @@ select {
   display: grid;
   align-content: start;
   min-width: 0;
+  max-width: 100%;
   border-right: 1px solid var(--line);
   background: var(--bg-inset);
 }
@@ -1293,6 +1313,7 @@ select {
 
 .rack-main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   min-width: 0;
   max-width: 100%;
@@ -1308,6 +1329,7 @@ select {
 .rack-path-nodes {
   display: flex;
   gap: 8px;
+  min-width: 0;
   max-width: 100%;
   overflow-x: auto;
   padding-bottom: 4px;
@@ -1331,6 +1353,7 @@ select {
   display: grid;
   gap: 6px;
   width: 100%;
+  min-width: 0;
   padding: 10px;
   border: 1px solid var(--line);
 }
@@ -1344,10 +1367,13 @@ select {
 .rack-readout {
   margin: 12px 0 0;
   padding: 10px 12px;
+  max-width: 100%;
+  overflow-x: auto;
   border: 1px solid var(--line);
   background: var(--bg-inset);
   color: var(--text);
   font-size: 0.8rem;
+  overflow-wrap: anywhere;
 }
 
 .rack-ripple,
@@ -1387,10 +1413,16 @@ select {
 }
 
 .rack-command {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   margin: 0 0 10px;
   padding: 10px 12px;
   max-height: 280px;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: auto;
   border: 1px solid var(--line);
   background: var(--bg-inset);
   color: var(--text);
@@ -1400,8 +1432,9 @@ select {
 
 .rack-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   min-width: 0;
+  max-width: 100%;
 }
 
 .rack-panel {
@@ -1479,19 +1512,23 @@ select {
 
 .rack-verdict p:last-child {
   margin: 0;
+  max-width: 100%;
   color: var(--accent);
   font-size: 0.92rem;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 980px) {
   .rack-body,
   .rack-grid,
   .rack-scenarios {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .rack-spine {
     display: flex;
+    min-width: 0;
+    max-width: 100%;
     overflow-x: auto;
     border-right: 0;
     border-bottom: 1px solid var(--line);
@@ -1551,7 +1588,7 @@ select {
 
   .rack-path-nodes {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     overflow: visible;
   }
 
