@@ -1,5 +1,13 @@
 import type { ComponentType } from 'react'
-import { NODE_READINGS, type EvidenceLabel } from '../../../data/faults'
+import {
+  FULL_CLOCK,
+  HEALTHY,
+  NODE_READINGS,
+  RAIL,
+  RAIL_LINK,
+  SITE_VALUES,
+  type EvidenceLabel,
+} from '../../../data/faults'
 import { BurnInRange, NvlinkPaths } from './NvlinkFigures'
 
 export type Choice = { text: string; reply: string }
@@ -56,6 +64,17 @@ const PARTITION_GUIDE =
   'https://docs.nvidia.com/multi-node-nvlink-systems/partition-guide-v1-2.pdf'
 const FLAPPING_LINK = 'https://github.com/marin-community/marin/issues/8934'
 const KIT_FIX = 'https://github.com/d3LA/gpu-node-triage-kit/pull/10'
+const SLOW_SPARK =
+  'https://forums.developer.nvidia.com/t/investigating-513mhz-cap-for-gpu/361296'
+const SCONTROL = 'https://slurm.schedmd.com/scontrol.html'
+const SINFO = 'https://slurm.schedmd.com/sinfo.html'
+const LSPCI_SOURCE = 'https://github.com/pciutils/pciutils/blob/master/ls-caps.c'
+const X8_SLOT = 'https://www.supermicro.com/en/support/faqs/faq.php?faq=20486'
+const CX7_ISSUES = 'https://networking-docs.nvidia.com/connectx7fwrn/28381900/known-issues'
+const LINUX_AER = 'https://docs.kernel.org/PCI/pcieaer-howto.html'
+const NCCL_ENV = 'https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/env.html'
+const NCCL_FAILOVER = 'https://github.com/NVIDIA/nccl/releases/tag/v2.29.7-1'
+const NCCL_PORTS = 'https://github.com/NVIDIA/nccl/blob/master/src/transport/net_ib/init.cc'
 
 const CX7 = 'Ethernet controller: Mellanox Technologies MT2910 Family [ConnectX-7]'
 const cards = (addresses: string[]) => addresses.map((address) => `${address} ${CX7}`).join('\n')
@@ -63,6 +82,15 @@ const cards = (addresses: string[]) => addresses.map((address) => `${address} ${
 const brakeOutput = NODE_READINGS.brake
   .map((reading, index) => `${index}, ${reading.clocks_sm_mhz} MHz, Active`)
   .join('\n')
+
+const slowPercent = Math.round((SITE_VALUES.slowClockMhz / FULL_CLOCK) * 100)
+
+/** What `awk '/^GPU3/ {print $1, $13}'` prints: GPU 3 and its label for NIC 3. */
+function gpu3ToNic3(topology: string): string {
+  const row = topology.split('\n').find((line) => line.startsWith('GPU3')) ?? ''
+  const cells = row.trim().split(/\s+/)
+  return `${cells[0]} ${cells[12]}`
+}
 
 const NICS_LISTED = `$ nvidia-smi topo -m | grep -cE '^NIC[0-9]'
 7`
@@ -98,6 +126,60 @@ export const fieldScenarios: FieldScenario[] = [
     ],
   },
   {
+    id: 'slow-no-flag',
+    title: 'A slow GPU with no flag',
+    setup: `GPU 3 holds back a training run. A healthy GPU in this server runs at ${FULL_CLOCK} MHz. You read the clock, the load and the slowdown flags.`,
+    shown: `$ nvidia-smi -i 3 --query-gpu=index,clocks.sm,utilization.gpu,clocks_throttle_reasons.active --format=csv,noheader
+3, ${SITE_VALUES.slowClockMhz} MHz, ${SITE_VALUES.slowClockLoadPct} %, 0x0000000000000000`,
+    question: 'What is your call?',
+    choices: [
+      {
+        text: 'Leave it. No flag is set',
+        reply: `An empty flag only means that no cause was reported. The clock is at ${slowPercent}% of full speed under load.`,
+      },
+      {
+        text: 'Drain it now and swap the GPU',
+        reply: 'Someone may have locked the clock on purpose. One reading also cannot show if it stays slow.',
+      },
+      {
+        text: 'Watch and check for a locked clock',
+        reply: 'A locked clock is quick to rule out and the server stays in the pool while you look.',
+      },
+    ],
+    right: 2,
+    call: 'Watch. Check if someone locked the clock with nvidia-smi -lgc. If nobody did, drain when 3 busy readings in a row stay below half speed.',
+    stepsTitle: 'Find the cause',
+    steps: [
+      'Ask who locked the clock before you clear a lock. nvidia-smi -rgc resets the clock to its default.',
+      'Compare the other GPUs. One slow GPU points to that GPU or its slot. All of them slow points to power or settings.',
+      'Look for a power event in the system event log.',
+      'After the drain, cold boot the server and read the clock again under load.',
+      'Reseat the GPU, then swap in a known good one. Change one thing at a time.',
+    ],
+    proof: [
+      {
+        label: 'documented',
+        text: `Owners of the DGX Spark, a small desktop system, report ${SITE_VALUES.slowClockMhz} MHz at ${SITE_VALUES.slowClockLoadPct}% load with no flag.`,
+        url: SLOW_SPARK,
+        source: 'NVIDIA forum thread',
+      },
+      { label: 'synthetic', text: 'The same reading on this 8-GPU server is our example.' },
+      {
+        label: 'documented',
+        text: 'What -lgc and -rgc do.',
+        url: SMI,
+        source: 'nvidia-smi manual',
+      },
+      {
+        label: 'inferred',
+        text: 'A locked clock may show no flag. NVIDIA marks the old flag for clock settings as no longer used.',
+        url: NVML_H,
+        source: 'nvml.h',
+      },
+      { label: 'inferred', text: 'Half speed and 3 busy readings are rules from the triage kit.' },
+    ],
+  },
+  {
     id: 'one-failed-psu',
     title: 'Power brake and one failed PSU',
     setup:
@@ -128,6 +210,56 @@ ${brakeOutput}`,
         url: MANUAL,
         source: 'Dell XE9680 manual, page 30',
       },
+    ],
+  },
+  {
+    id: 'plan-says-drain',
+    title: 'The plan says drain',
+    setup: 'The plan for node07 has two lines: drain it, then reseat GPU 3. A training job is still running on it.',
+    shown: `$ squeue -h -w node07 -o '%i %T'
+48213 RUNNING`,
+    question: 'What do you do first?',
+    choices: [
+      {
+        text: 'Set the node to DRAIN in Slurm',
+        reply: 'No new job starts on it and the running job gets to finish.',
+      },
+      {
+        text: 'Shut it down and unplug it to drain the power',
+        reply: 'That is a power drain. It comes later. Doing it now kills the job.',
+      },
+      {
+        text: 'Cancel the job, then start the work',
+        reply: 'A drain lets the job finish. Cancelling it throws away the work since its last checkpoint.',
+      },
+    ],
+    right: 0,
+    after: `$ sudo scontrol update nodename=node07 state=drain reason="reseat GPU 3"
+$ sinfo -h -n node07 -o '%n %T'
+node07 draining`,
+    call: 'The word has two meanings. In the job scheduler, a drain takes the server out of the pool while its jobs finish. On the floor, a power drain clears the charge left in a server after it is unplugged. The scheduler drain comes first.',
+    stepsTitle: 'From drain to repair',
+    steps: [
+      'Wait until sinfo shows drained. The last job has finished by then.',
+      'Shut the server down and unplug every power cord.',
+      'Clear the leftover charge with the steps from the server vendor.',
+      'Reseat the GPU, power on and test it under load.',
+      'Return the server to the pool with state=resume.',
+    ],
+    proof: [
+      {
+        label: 'documented',
+        text: 'DRAIN stops new jobs and lets the running ones finish.',
+        url: SCONTROL,
+        source: 'Slurm scontrol manual',
+      },
+      {
+        label: 'documented',
+        text: 'DRAINING changes to DRAINED when the last job completes.',
+        url: SINFO,
+        source: 'Slurm sinfo manual',
+      },
+      { label: 'inferred', text: 'What a power drain does and the order of the repair steps. They come from common practice and differ by server.' },
     ],
   },
   {
@@ -171,6 +303,117 @@ ${brakeOutput}`,
         source: 'DCGM source code',
       },
       { label: 'inferred', text: 'The order of the floor steps is ours, from least to most disruptive.' },
+    ],
+  },
+  {
+    id: 'card-downgraded',
+    title: 'The card says downgraded',
+    setup:
+      'A ConnectX-7 NIC at 9a:00.0 came up with half its lanes. You read the card first, then the port above it at 99:01.0.',
+    shown: `$ sudo lspci -s 9a:00.0 -vv | grep -E 'LnkCap:|LnkSta:'
+		LnkCap:	Port #0, Speed 32GT/s, Width x16, ASPM not supported
+		LnkSta:	Speed 32GT/s, Width x8 (downgraded)
+$ sudo lspci -s 99:01.0 -vv | grep -E 'LnkCap:|LnkSta:'
+		LnkCap:	Port #1, Speed 32GT/s, Width x8, ASPM not supported
+		LnkSta:	Speed 32GT/s, Width x8`,
+    question: 'Do you replace the card?',
+    choices: [
+      {
+        text: 'Yes. The link is downgraded',
+        reply: 'lspci compares the link with what the card can do. A x16 card on a port with 8 lanes shows this mark even when nothing is broken.',
+      },
+      {
+        text: 'No. The port above it only has 8 lanes',
+        reply: 'The link already runs at the most this port can give. A new card would read the same.',
+      },
+      {
+        text: 'No. The card is idle, so the link got narrower',
+        reply: 'NVIDIA says an idle GPU can do that. For the ConnectX-7 it lists changing the width of a running link as not supported.',
+      },
+    ],
+    right: 1,
+    call: 'Keep the card and look up the slot in the server manual. If the slot should have 16 lanes, check the riser and the BIOS setting that splits it. If 8 is correct, plan to move a 400 Gb/s NIC to a slot with 16, because 8 lanes carry about 252 Gb/s.',
+    stepsTitle: 'Before you blame a card',
+    steps: [
+      'Read LnkCap on the card. If it says x8, the card itself has 8 lanes.',
+      'Find the port above it with lspci -t and read its LnkCap. If it says x8, look at the slot, the riser and the BIOS.',
+      'If both say x16 and LnkSta says x8, the link came up narrow. Use the steps in "PIX, but training is slow".',
+      'Read the BMC log as well. Linux handles PCIe errors only when the firmware gives it control, so a clean kernel log is not proof.',
+    ],
+    proof: [
+      {
+        label: 'documented',
+        text: 'A slot can have the shape of x16 and the wiring of x8.',
+        url: X8_SLOT,
+        source: 'Supermicro FAQ',
+      },
+      {
+        label: 'documented',
+        text: 'How lspci decides to print "downgraded".',
+        url: LSPCI_SOURCE,
+        source: 'lspci source code',
+      },
+      {
+        label: 'documented',
+        text: 'The ConnectX-7 width limit, listed for firmware 28.38.1900.',
+        url: CX7_ISSUES,
+        source: 'NVIDIA known issues',
+      },
+      {
+        label: 'documented',
+        text: 'The link width of a GPU may be reduced when it is not in use.',
+        url: SMI,
+        source: 'nvidia-smi manual',
+      },
+      {
+        label: 'documented',
+        text: 'Linux needs control from the firmware to handle PCIe errors.',
+        url: LINUX_AER,
+        source: 'Linux kernel docs',
+      },
+      { label: 'derived', text: '32 GT/s × 8 lanes × 128/130 = 252 Gb/s.' },
+      { label: 'inferred', text: 'A BIOS setting that splits the slot is a common cause to check. It was not tested on a real server.' },
+    ],
+  },
+  {
+    id: 'label-changed',
+    title: 'The label changed',
+    setup: `GPU 3 and NIC 3 read PIX last month. Now the same pair reads ${RAIL_LINK} and training is slower. Column 13 of that row is NIC 3.`,
+    shown: `$ awk '/^GPU3/ {print $1, $13}' topo_last_month.txt
+${gpu3ToNic3(HEALTHY.topology)}
+$ nvidia-smi topo -m | awk '/^GPU3/ {print $1, $13}'
+${gpu3ToNic3(RAIL.topology)}`,
+    question: 'What happened?',
+    choices: [
+      {
+        text: 'The PCIe link broke',
+        reply: 'A slow link should still read PIX and a dead one should take the NIC off the list. This NIC is still there.',
+      },
+      {
+        text: 'The traffic took another route',
+        reply: 'The label shows how the two parts are wired. Traffic does not change it.',
+      },
+      {
+        text: 'The NIC sits on another PCIe path',
+        reply: 'The label shows how the two parts are wired, so look for a change in the wiring.',
+      },
+    ],
+    right: 2,
+    call: 'Look for a card that went into another slot during a repair. Compare the slot of NIC 3 with the slot map of the server. Drain the server before a tech moves the card back.',
+    stepsTitle: 'Find the card',
+    steps: [
+      'Check that NIC 3 is still the same card. A card that was added or lost can change the numbers. The NIC legend under the matrix gives its device name.',
+      'Get its PCIe address with readlink -f /sys/class/infiniband/mlx5_3/device and match it to a slot.',
+      'Drain the server and move the card back to the slot on the map.',
+      'Check that the pair reads PIX again, then test the link under load.',
+    ],
+    proof: [
+      { label: 'documented', text: 'What each label means.', url: NVML_H, source: 'nvml.h' },
+      {
+        label: 'inferred',
+        text: 'What a slow or a dead link would show. It follows from those definitions and was not tested on a real server.',
+      },
+      { label: 'synthetic', text: 'Both readings come from the triage kit.' },
     ],
   },
   {
@@ -313,6 +556,66 @@ $ lspci | grep -c 'ConnectX-7'
         url: KIT_FIX,
         source: 'The fix',
       },
+    ],
+  },
+  {
+    id: 'nic-link-down',
+    title: 'A NIC cable fails during training',
+    setup:
+      'A training run uses 8 GPUs and 8 NICs on every compute node, one NIC for each GPU. In the middle of the run, the cable on NIC 3 fails. GPU 3 is healthy.',
+    shown: `$ ibstat mlx5_3 | grep -i 'state'
+		State: Down
+		Physical state: Polling`,
+    question: 'What happens to the run?',
+    choices: [
+      {
+        text: 'It moves to another NIC and goes on',
+        reply: 'NCCL can do that since version 2.29.7, when the setting is on and the GPU has more than one local port. It is off by default and each GPU here has one NIC.',
+      },
+      {
+        text: 'Only GPU 3 stops. The other 7 go on',
+        reply: 'The GPUs share their results in every step. The others soon wait for GPU 3.',
+      },
+      {
+        text: 'It retries for about 30 seconds, then fails or hangs',
+        reply: 'NCCL keeps trying the dead link until its retries run out.',
+      },
+    ],
+    right: 2,
+    call: 'Drain the server and fix the link. If a new run cannot wait, it can start on the other 7 NICs and go slower. GPU 3 then reaches a NIC through the CPU, or over NVLink through another GPU.',
+    stepsTitle: 'Fix the link',
+    steps: [
+      'Read both ends, the port on the NIC and the port on the switch.',
+      'Reseat the cable and read the state again.',
+      'Swap in a known good cable. If the link stays down, test the NIC port and the switch port one at a time.',
+      'Test the link under load before the server returns to the pool.',
+    ],
+    proof: [
+      {
+        label: 'documented',
+        text: 'With default settings, NCCL retries for about 30 seconds before it raises a network error.',
+        url: NCCL_ENV,
+        source: 'NCCL settings',
+      },
+      {
+        label: 'documented',
+        text: 'Port failover arrived in version 2.29.7 and has to be turned on.',
+        url: NCCL_FAILOVER,
+        source: 'NCCL release notes',
+      },
+      {
+        label: 'documented',
+        text: 'A new run skips a port that is not active.',
+        url: NCCL_PORTS,
+        source: 'NCCL source code',
+      },
+      {
+        label: 'documented',
+        text: 'NCCL can reach the NIC of another GPU over NVLink. This is on unless NCCL_PXN_DISABLE is set to 1.',
+        url: NCCL_ENV,
+        source: 'NCCL settings',
+      },
+      { label: 'inferred', text: 'The hang, the slower new run and the order of the floor steps. They were not tested on a real server.' },
     ],
   },
   {

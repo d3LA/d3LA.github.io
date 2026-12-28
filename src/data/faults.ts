@@ -95,6 +95,8 @@ export const SITE_VALUES = {
   upstreamTempC: 78,
   tokensPerSec: 18420,
   otherNodeKw: 3.2,
+  slowClockMhz: 507,
+  slowClockLoadPct: 96,
 }
 
 export type NodeState = 'healthy' | 'thermal' | 'cap' | 'brake'
