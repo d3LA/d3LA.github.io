@@ -17,6 +17,12 @@ export type Shot = {
   from?: Vec3
 }
 
+/** A box around a place, for the camera. */
+export const around = ([x, y, z]: Vec3, [dx, dy, dz]: Vec3): Pick<Shot, 'low' | 'high'> => ({
+  low: [x - dx, Math.max(0, y - dy), z - dz],
+  high: [x + dx, y + dy, z + dz],
+})
+
 /** Where the camera and the light stand. */
 export type Pose = {
   target: Vec3

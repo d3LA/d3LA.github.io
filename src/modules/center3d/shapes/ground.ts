@@ -79,7 +79,7 @@ export function land(g: Geometry, look: LookSet) {
 const rowsOfCars = () => [157, 172.5, 178, 193.5, 199]
 
 /** A plate with round corners and a visible edge. */
-function slab(
+export function slab(
   g: Geometry,
   [x0, x1, z0, z1]: [number, number, number, number],
   radius: number,
@@ -99,21 +99,24 @@ function slab(
 const slabAt = (g: Geometry, x: number, half: number, z0: number, z1: number, look: LookSet['grass']) =>
   slab(g, [x - half, x + half, z0, z1], 2.5, 0.3, 0.2, look, look)
 
+/** One tree. */
+export function plant(g: Geometry, look: LookSet, random: () => number, x: number, z: number, size: number) {
+  const material = random() < 0.5 ? look.leaf : look.leaf2
+  g.cylinder([x, 0, z], 0.3 * size, 3 * size, 1, look.trunk, 5)
+  // Two rough balls make a crown.
+  for (const [y, radius] of [[4.4, 2.9], [6.6, 2]]) {
+    const ring = (height: number, wide: number): Vec3[] =>
+      Array.from({ length: 6 }, (_, i) => {
+        const angle = (i / 6) * 6.283 + y
+        return [x + Math.cos(angle) * wide * size, (y + height) * size, z - Math.sin(angle) * wide * size]
+      })
+    g.loft([ring(-radius * 0.8, radius * 0.45), ring(-radius * 0.2, radius), ring(radius * 0.45, radius * 0.8), ring(radius * 0.9, 0.15)], material)
+  }
+}
+
 function trees(g: Geometry, look: LookSet) {
   const random = seededRandom(5)
-  const tree = (x: number, z: number, size: number) => {
-    const material = random() < 0.5 ? look.leaf : look.leaf2
-    g.cylinder([x, 0, z], 0.3 * size, 3 * size, 1, look.trunk, 5)
-    // Two rough balls make a crown.
-    for (const [y, radius] of [[4.4, 2.9], [6.6, 2]]) {
-      const ring = (height: number, wide: number): Vec3[] =>
-        Array.from({ length: 6 }, (_, i) => {
-          const angle = (i / 6) * 6.283 + y
-          return [x + Math.cos(angle) * wide * size, (y + height) * size, z - Math.sin(angle) * wide * size]
-        })
-      g.loft([ring(-radius * 0.8, radius * 0.45), ring(-radius * 0.2, radius), ring(radius * 0.45, radius * 0.8), ring(radius * 0.9, 0.15)], material)
-    }
-  }
+  const tree = (x: number, z: number, size: number) => plant(g, look, random, x, z, size)
   // A belt around the site and rows beside the lawns.
   for (let i = 0; i < 150; i += 1) {
     const along = random() * 2 - 1

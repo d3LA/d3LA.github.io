@@ -1,9 +1,9 @@
 // What every step of a journey shows. The steps of one journey share a route, so the light runs on from
 // where it was and the camera follows it across the site.
-import type { Shot } from '../rack3d/camera'
+import { around, type Shot } from '../rack3d/camera'
 import { endOf, route, type Cable } from '../rack3d/tracks'
 import type { Vec3 } from '../rack3d/vector'
-import { BUILDING_SHOT, SITE_SHOT, YARD_SHOT, around, hallShot } from './exploreScenes'
+import { BUILDING_SHOT, SITE_SHOT, YARD_SHOT, hallShot } from './exploreScenes'
 import { JOURNEYS } from './journeys'
 import {
   COOLERS,
@@ -43,7 +43,8 @@ import {
   transformerToSwitchgear,
   unitToStorage,
 } from './paths'
-import type { CenterPlan, Channel } from './plan'
+import type { Channel } from './flows'
+import type { CenterPlan } from './plan'
 import { PUMP_X, PUMP_Z, SWITCHBOARD, TRANSFORMER_X, TRANSFORMER_Z } from './shapes/block'
 import { HERO, HERO_RACK, type State } from './state'
 

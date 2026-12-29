@@ -1,5 +1,5 @@
 // Where the camera goes in Explore, what stands out and which labels show.
-import type { Shot } from '../rack3d/camera'
+import { around, type Shot } from '../rack3d/camera'
 import type { Vec3 } from '../rack3d/vector'
 import {
   BASIN,
@@ -48,12 +48,6 @@ export const YARD_SHOT: Shot = {
   pitch: 0.5,
   labelsAbove: true,
 }
-
-/** A box around a place, for the camera. */
-export const around = ([x, y, z]: Vec3, [dx, dy, dz]: Vec3): Pick<Shot, 'low' | 'high'> => ({
-  low: [x - dx, Math.max(0, y - dy), z - dz],
-  high: [x + dx, y + dy, z + dz],
-})
 
 export function hallShot(hall: number): Shot {
   const { x, z } = hallPlace(hall)

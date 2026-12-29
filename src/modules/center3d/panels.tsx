@@ -1,7 +1,6 @@
 import { Link } from 'react-router'
-import type { ReactNode } from 'react'
 import { Ladder } from '../rack3d/Ladder'
-import { PinList, StepDots, Tabs } from '../rack3d/PanelParts'
+import { Note, PinList, Slider, StepDots, Tabs } from '../rack3d/PanelParts'
 import { EvidenceTag, FactList, Text } from '../rack3d/Text'
 import { SwingChart } from './SwingChart'
 import { FAULTS, faultOf } from './faults'
@@ -88,6 +87,9 @@ function PlaceButtons({ thing, dispatch }: { thing: Thing; dispatch: Props['disp
           <button type="button" className="rk-btn" onClick={() => show({ kind: 'building', n: 1 })}>
             Look into the building
           </button>
+          <Link className="rk-btn" to="/systems/ai-campus">
+            See the campus
+          </Link>
         </>
       )}
       {kind === 'building' && (
@@ -171,23 +173,6 @@ export function JourneyPanel({ state: { journey, step }, dispatch }: Props) {
   )
 }
 
-type NoteProps = {
-  title?: string
-  children: string
-  evidence?: Parameters<typeof EvidenceTag>[0]['evidence']
-  source?: Parameters<typeof EvidenceTag>[0]['source']
-}
-function Note({ title, children, evidence, source }: NoteProps) {
-  return (
-    <div className={title ? 'note after-facts' : 'note'}>
-      {title && <strong>{title}</strong>}
-      <p>
-        <Text>{children}</Text> {evidence && <EvidenceTag evidence={evidence} source={source} />}
-      </p>
-    </div>
-  )
-}
-
 export function RunPanel({ state, dispatch }: Props) {
   const { system, load, outdoor, hasBattery } = state
   const { title, text, now, small, note, evidence, source } = SYSTEMS[system]
@@ -252,36 +237,6 @@ export function RunPanel({ state, dispatch }: Props) {
         {note}
       </Note>
     </>
-  )
-}
-
-type SliderProps = {
-  name: ReactNode
-  value: number
-  unit: string
-  range: [min: number, max: number, step: number]
-  onChange: (value: number) => void
-}
-function Slider({ name, value, unit, range: [min, max, step], onChange }: SliderProps) {
-  return (
-    <label className="load">
-      <span>
-        {name}{' '}
-        <output>
-          {value}
-          {unit}
-        </output>
-      </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        aria-valuetext={`${value}${unit}`}
-        onChange={(event) => onChange(Number(event.target.value))}
-      />
-    </label>
   )
 }
 

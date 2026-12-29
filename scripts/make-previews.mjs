@@ -158,15 +158,35 @@ function center({ center: { UNITS, GPUS, GPUS_PER_HALL, unitPlace, hallPlace, ha
 }
 
 // One rack, the hall around it and the site around the hall.
-function sizes({ hall, center: site }) {
+function campus({ campus: { ALL_SITES, CAMPUS_GPUS, hubZ, sitePlace } }) {
+  const at = (x, z) => [211 + x * 0.19, 236 + z * 0.21]
+  const hubs = [1, 2].map((n) => at(0, hubZ(n)))
+  const sites = ALL_SITES.map((n) => {
+    const [x, y] = at(sitePlace(n).x, sitePlace(n).z)
+    const ways = hubs.map(([hx, hy]) => `<path d="M${x} ${y}L${hx} ${hy}" stroke="${TEAL}" stroke-width="9"/>`)
+    return [ways.join(''), `<rect x="${x - 64}" y="${y - 70}" width="128" height="140" rx="14" fill="#9dba6a"/>`]
+  })
+  return (
+    `<rect x="24" y="34" width="374" height="404" rx="18" fill="${PANEL}" stroke="${LINE}" stroke-width="8"/>` +
+    sites.map(([ways]) => ways).join('') +
+    sites.map(([, box]) => box).join('') +
+    hubs.map(([x, y]) => `<rect x="${x - 21}" y="${y - 27}" width="42" height="54" rx="8" fill="${TEAL}"/>`).join('') +
+    text(211, 526, 78, TEXT, CAMPUS_GPUS.toLocaleString('en-US')) +
+    text(211, 580, 40, MUTED, `GPUs, ${ALL_SITES.length} data centers`)
+  )
+}
+
+function sizes({ hall, center: site, campus: { CAMPUS_GPUS } }) {
   const number = (value) => value.toLocaleString('en-US')
   return (
-    `<rect x="16" y="56" width="390" height="518" rx="26" fill="${PANEL}" stroke="${LINE}" stroke-width="8"/>` +
-    text(211, 140, 62, TEXT, number(site.GPUS)) +
-    `<rect x="62" y="176" width="298" height="356" rx="22" fill="#131311" stroke="${TEAL}" stroke-width="8"/>` +
-    text(211, 256, 62, TEAL, number(hall.GPU_RACKS * hall.GPUS_PER_RACK)) +
-    `<rect x="136" y="292" width="150" height="200" rx="16" fill="#9dba6a"/>` +
-    text(211, 416, 76, '#131311', number(hall.GPUS_PER_RACK))
+    `<rect x="10" y="14" width="402" height="602" rx="28" fill="#131311" stroke="${AMBER}" stroke-width="8"/>` +
+    text(211, 92, 62, AMBER, number(CAMPUS_GPUS)) +
+    `<rect x="42" y="120" width="338" height="466" rx="24" fill="${PANEL}" stroke="${LINE}" stroke-width="8"/>` +
+    text(211, 196, 58, TEXT, number(site.GPUS)) +
+    `<rect x="80" y="226" width="262" height="328" rx="20" fill="#131311" stroke="${TEAL}" stroke-width="8"/>` +
+    text(211, 300, 58, TEAL, number(hall.GPU_RACKS * hall.GPUS_PER_RACK)) +
+    `<rect x="136" y="332" width="150" height="190" rx="16" fill="#9dba6a"/>` +
+    text(211, 452, 76, '#131311', number(hall.GPUS_PER_RACK))
   )
 }
 
@@ -180,6 +200,7 @@ const DRAWINGS = {
   '/systems/gb200-nvl72': rack,
   '/systems/gb200-data-hall': hall,
   '/systems/ai-data-center': center,
+  '/systems/ai-campus': campus,
   '/systems': sizes,
   '/notes/reading-nvidia-smi-topo-m': matrix,
   '/notes/thermal-slowdown-vs-power-cap-vs-pwr-brk': clock,

@@ -4,13 +4,14 @@ import { MotionOffer, Player } from '../rack3d/Player'
 import { Viewport } from '../rack3d/Viewport'
 import type { PartBoxes } from '../rack3d/plan'
 import { useHeaderHeight } from '../rack3d/useHeaderHeight'
+import { usePlayback } from '../rack3d/usePlayback'
 import type { SceneElements } from '../rack3d/viewer'
 import { FloorMap } from './FloorMap'
 import { faultOf } from './faults'
 import { JOURNEYS } from './journeys'
 import { machineName } from './layout'
 import { ExplorePanel, FaultPanel, JourneyPanel, RunPanel, Sources } from './panels'
-import { planFor } from './plan'
+import { planFor, type HallPlan } from './plan'
 import { HallScene } from './scene'
 import { START, reduce, type Action, type Mode, type State, type View } from './state'
 import { UTILITIES } from './utilities'
@@ -25,15 +26,17 @@ const MODES: { mode: Mode; text: string }[] = [
   { mode: 'fault', text: 'Break something' },
 ]
 
-/** How long a playing journey stays at each step. */
-const HOLD_MS = 4200
-
 export function HallModel() {
   const [state, dispatch] = useReducer(reduce, START)
   const [parts, setParts] = useState<PartBoxes | null>(null)
   const [isNarrow, setIsNarrow] = useState(false)
+  const { counter, hasFullMotion, allowMotion, onReady: follow } = usePlayback<HallPlan, HallScene>({
+    move: state.cameraResets,
+    isPlaying: state.isPlaying,
+    dispatch,
+  })
   // The load and the player don't change the drawing.
-  const { load: _, isPlaying, ...drawn } = state
+  const { load: _, isPlaying: _playing, ...drawn } = state
   const key = JSON.stringify(drawn)
   const plan = useMemo(() => planFor({ ...START, ...JSON.parse(key) } as State, parts), [key, parts])
   const root = useHeaderHeight()
@@ -45,37 +48,18 @@ export function HallModel() {
     if (panel.current) panel.current.scrollTop = 0
   }, [page])
 
-  const scene = useRef<HallScene>(null)
-  const counter = useRef<HTMLElement>(null)
-  const [hasFullMotion, setHasFullMotion] = useState(false)
-  /** The move whose light has reached its end. */
-  const [arrivedAt, setArrivedAt] = useState(-1)
-  const move = state.cameraResets
-
-  // A playing journey goes on a moment after the light has arrived. Without a drawing it only waits.
-  const hasArrived = arrivedAt === move || !parts
-  useEffect(() => {
-    scene.current?.setSway(isPlaying)
-    if (!isPlaying || !hasArrived) return
-    const timer = setTimeout(() => dispatch({ type: 'advance' }), HOLD_MS)
-    return () => clearTimeout(timer)
-  }, [isPlaying, hasArrived, move])
-
   const create = useCallback(
     (elements: SceneElements, onNarrow: (isNarrow: boolean) => void) =>
       new HallScene(elements, dispatch, onNarrow),
     [],
   )
-  const onReady = useCallback((view: HallScene) => {
-    scene.current = view
-    view.onArrive = ({ cameraResets }) => setArrivedAt(cameraResets)
-    view.onLight = (share, { count, joins }) => {
-      if (!count || !counter.current) return
-      const joined = Math.max(0, (share - joins) / (1 - joins))
-      counter.current.textContent = Math.round(count.from + (count.to - count.from) * joined).toLocaleString('en-US')
-    }
-    setParts(view.parts)
-  }, [])
+  const onReady = useCallback(
+    (view: HallScene) => {
+      follow(view)
+      setParts(view.parts)
+    },
+    [follow],
+  )
 
   const { steps } = JOURNEYS[state.journey]
   return (
@@ -124,14 +108,7 @@ export function HallModel() {
           {state.mode === 'explore' && (
             <ExplorePanel state={state} dispatch={dispatch} labels={plan.labels} isNarrow={isNarrow} />
           )}
-          {state.mode === 'data' && !hasFullMotion && (
-            <MotionOffer
-              onAccept={() => {
-                setHasFullMotion(true)
-                scene.current?.setMotion(true)
-              }}
-            />
-          )}
+          {state.mode === 'data' && !hasFullMotion && <MotionOffer onAccept={allowMotion} />}
           {state.mode === 'data' && <JourneyPanel state={state} dispatch={dispatch} />}
           {state.mode === 'run' && <RunPanel state={state} dispatch={dispatch} />}
           {state.mode === 'fault' && <FaultPanel state={state} dispatch={dispatch} />}

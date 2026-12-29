@@ -6,8 +6,8 @@ import './SystemLinks.css'
 export function SystemLinks() {
   return (
     <nav className="system-links" aria-label="3D models by size">
-      <NavLink to="/systems" end>
-        All systems
+      <NavLink to="/systems" end aria-label="All systems">
+        All<span className="wide-only"> systems</span>
       </NavLink>
       {systems.map(({ path, short }) => (
         <NavLink key={path} to={path}>

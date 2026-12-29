@@ -29,15 +29,24 @@
   border-radius: 0;
 }
 
-/* All four on one line of a small phone. */
-@media (max-width: 400px) {
+/* A space at the start of the span would be lost in a flex box. */
+.system-links .wide-only {
+  white-space: pre;
+}
+
+/* All five on one line of a phone. */
+@media (max-width: 480px) {
   .system-links {
     gap: 0;
-    margin-left: -8px;
+    margin-left: -7px;
   }
 
   .system-links a {
-    padding: 0 8px;
+    padding: 0 7px;
+  }
+
+  .system-links .wide-only {
+    display: none;
   }
 }
 
