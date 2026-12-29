@@ -120,7 +120,7 @@ void main() {
     // light paths
     float f = fract(vT.x-uTime*.5+vT.y);
     float p = smoothstep(.0, .05, f)*smoothstep(.34, .05, f);
-    vec3 c = mix(uFx, vec3(1.), uDark*p*.75);
+    vec3 c = mix(uFx, vec3(1.), p*(uDark>.5 ? .75:.6));
     float rim = .72+.28*max(dot(N, E), 0.);
     o = vec4(pow(c*rim*(1.-.45*(1.-p)*uDark), vec3(1./2.2)), uVis);
     return;

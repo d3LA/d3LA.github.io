@@ -38,7 +38,7 @@ export const SOURCES = {
   },
   tuningGuide: {
     title: 'NVIDIA GB200 NVL Multi-Node Tuning Guide, Overview',
-    url: 'https://docs.nvidia.com/oberon/multi-node-tuning-guide/overview.html',
+    url: 'https://docs.nvidia.com/multi-node-nvlink-systems/multi-node-tuning-guide/overview.html',
   },
   openCompute: {
     title: 'NVIDIA, GB200 NVL72 designs given to the Open Compute Project',
