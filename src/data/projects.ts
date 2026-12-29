@@ -51,7 +51,7 @@ export const projects: Project[] = [
     title: 'Mechanical Leg / Robotics',
     href: 'https://github.com/d3LA/mechanical-leg',
     summary:
-      'Mechanical leg robotics project. Repository holds the files for the build and is open to collaboration.',
+      'Team project from a design optimization class at ASU in 2018. A MATLAB simulation that looks for the motor torques that move a two-link robot leg with the least energy.',
     tags: ['Robotics', 'Mechanical'],
   },
 ]
