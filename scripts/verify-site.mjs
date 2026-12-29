@@ -511,6 +511,11 @@ async function visitAll(browser, site, width, theme) {
     total.pages += 1
     for (const [name, value] of Object.entries(count)) total[name] += value
     for (const link of links) {
+      if (extname(link)) {
+        // A file such as the resume opens outside the app, so only check that it is there.
+        if (!existsSync(join(DIST, link))) report(`the link to ${link} leads to no file`)
+        continue
+      }
       if (seen.has(link)) continue
       seen.add(link)
       linkedFrom.set(link, page)
