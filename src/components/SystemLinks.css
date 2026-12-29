@@ -34,8 +34,12 @@
   white-space: pre;
 }
 
-/* All five on one line of a phone. */
-@media (max-width: 480px) {
+.system-links .phone-only {
+  display: none;
+}
+
+/* All six on one line of a phone. */
+@media (max-width: 560px) {
   .system-links {
     gap: 0;
     margin-left: -7px;
@@ -47,6 +51,10 @@
 
   .system-links .wide-only {
     display: none;
+  }
+
+  .system-links .phone-only {
+    display: inline;
   }
 }
 

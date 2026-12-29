@@ -7,11 +7,15 @@ import hallDark from '../assets/systems/hall-dark.webp'
 import hallLight from '../assets/systems/hall-light.webp'
 import rackDark from '../assets/systems/rack-dark.webp'
 import rackLight from '../assets/systems/rack-light.webp'
+import regionsDark from '../assets/systems/regions-dark.webp'
+import regionsLight from '../assets/systems/regions-light.webp'
 
 export type System = {
   path: string
   /** The short name in the row of links on every system page. */
   short: string
+  /** An even shorter one for phones, so all links fit on one line. */
+  phone?: string
   title: string
   text: string
   facts: [name: string, value: string][]
@@ -36,6 +40,7 @@ export const systems: System[] = [
   {
     path: '/systems/gb200-data-hall',
     short: 'Data hall',
+    phone: 'Hall',
     title: 'AI data hall',
     text: 'Three pods of racks with their power, coolant and air. Walk into the aisles, follow data from one chip to the whole hall or stop a coolant unit.',
     facts: [
@@ -48,6 +53,7 @@ export const systems: System[] = [
   {
     path: '/systems/ai-data-center',
     short: 'Data center',
+    phone: 'Center',
     title: 'AI data center',
     text: 'Four halls around one network, with a substation, batteries and cooling plants. Follow a training step or a watt across the site, or take the grid away.',
     facts: [
@@ -66,6 +72,18 @@ export const systems: System[] = [
       ['GPUs', '442,368'],
       ['Power', 'about 1 gigawatt'],
     ],
+    next: 'Long fiber routes join four of these campuses',
     picture: { light: campusLight, dark: campusDark },
+  },
+  {
+    path: '/systems/ai-regions',
+    short: 'Regions',
+    title: 'AI regions',
+    text: 'Four campuses in an invented country, up to 1,820 km of fiber apart. Follow a training run, a question or a new model between them, or make one region fail.',
+    facts: [
+      ['GPUs', '1,769,472'],
+      ['Power', 'about 4.2 gigawatts'],
+    ],
+    picture: { light: regionsLight, dark: regionsDark },
   },
 ]

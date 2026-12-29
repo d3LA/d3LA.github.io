@@ -1,0 +1,166 @@
+/* The regions. The page uses the styles of the data center and adds its own map and charts. */
+.region3d {
+  .region-plan {
+    position: relative;
+    display: block;
+    height: auto;
+    aspect-ratio: 2240 / 1380;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .region-plan svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .region-plan .coast {
+    fill: var(--card);
+    stroke: var(--line2);
+    stroke-width: 6;
+  }
+
+  .region-plan .fiber {
+    fill: none;
+    stroke: var(--power);
+    stroke-width: 11;
+    opacity: 0.75;
+  }
+
+  .region-plan .fiber.broken {
+    stroke: var(--red);
+    opacity: 1;
+  }
+
+  .region-plan .cell {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    min-height: 0;
+    transform: translate(-50%, -50%);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .region-plan .campus {
+    width: 38px;
+    height: 22px;
+    border-radius: 4px;
+    color: #fff;
+    font-size: 11px;
+  }
+
+  [data-theme=dark] & .region-plan .campus {
+    color: #131311;
+  }
+
+  .region-plan .campus.off {
+    background: var(--inset);
+    box-shadow: inset 0 0 0 1px var(--line2);
+    color: var(--muted) !important;
+    opacity: 1;
+  }
+
+  /* A frame keeps the name readable where stripes would cover it. */
+  .region-plan .campus.slower {
+    background: var(--card);
+    box-shadow: inset 0 0 0 3px var(--power);
+    color: var(--text) !important;
+  }
+
+  .region-plan .campus:not(.broken, .slower) {
+    background: var(--nv);
+  }
+
+  .region-plan .entry {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  /* A finger needs more room than the dot takes. */
+  .region-plan .entry::after {
+    position: absolute;
+    inset: -8px;
+    content: '';
+  }
+
+  .region-plan .entry:not(.broken, .slower) {
+    background: var(--data);
+  }
+
+  .key .key-switch {
+    border-radius: 50%;
+    background: var(--data);
+  }
+
+  .key .key-fiber {
+    height: 4px;
+    background: var(--power);
+  }
+
+  .step > span {
+    width: 100%;
+  }
+
+  .region-bars {
+    margin: 0 0 14px;
+  }
+
+  .region-bars .way {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 12px;
+    margin: 0 0 10px;
+    font-size: 15px;
+  }
+
+  .region-bars .way b {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .region-bars .way.now span,
+  .region-bars .way.now b {
+    font-weight: 700;
+  }
+
+  .region-bars .region-rail {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 2px;
+    height: 12px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--inset);
+  }
+
+  .region-bars .data,
+  .swing-key .data {
+    background: var(--data);
+  }
+
+  .region-bars .moved,
+  .swing-key .moved {
+    background: var(--power);
+  }
+
+  .swing-key i {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 2px;
+    vertical-align: -1px;
+  }
+
+  @media (max-width: 860px) {
+    .region-plan {
+      width: calc(100% - 28px);
+      max-width: 420px;
+    }
+  }
+}
