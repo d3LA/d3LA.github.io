@@ -91,14 +91,19 @@ function checkPreviews(pages) {
   return problems
 }
 
+/** Runs inside the page. The page draws after its load event and some parts load later, so wait for both. */
+async function untilDrawn() {
+  const drawn = () => document.querySelector('main :is(h1, h2)') && !document.querySelector('[data-loading]')
+  for (let turn = 0; turn < 200 && !drawn(); turn += 1) await new Promise((done) => setTimeout(done, 15))
+  await document.fonts.ready
+}
+
 /** Runs inside the page. Returns what it did and every problem it found. */
 async function usePage() {
   const problems = []
   const count = { buttons: 0, answers: 0, scenarios: 0, jumps: 0 }
   const settle = () => new Promise((done) => setTimeout(done, 15))
   const main = document.querySelector('main')
-  // Part of a page can load later. Wait for it.
-  for (let turn = 0; turn < 200 && document.querySelector('[data-loading]'); turn += 1) await settle()
   if (document.querySelector('[data-loading]')) return { problems: ['part of the page did not load'], count, links: [] }
   if (!main?.querySelector('h1, h2')) return { problems: ['the page has no heading'], count, links: [] }
 
@@ -237,11 +242,11 @@ async function checkMoves(browser, site, moves) {
     const { result } = await browser.send(
       'Runtime.evaluate',
       {
-        expression: `new Promise((done) => setTimeout(() => done({
+        expression: `(${untilDrawn})().then(() => new Promise((done) => setTimeout(() => done({
           address: location.pathname.replace(/(.)\\/$/, '$1') + location.search + location.hash,
           title: document.title,
           heading: document.querySelector('main h1')?.textContent,
-        }), 60))`,
+        }), 60)))`,
         awaitPromise: true,
         returnByValue: true,
       },
@@ -310,7 +315,7 @@ async function checkReading(browser, site, pages) {
     await loaded
     const { result, exceptionDetails } = await browser.send(
       'Runtime.evaluate',
-      { expression: `document.fonts.ready.then(${readFootnotes})`, awaitPromise: true, returnByValue: true },
+      { expression: `(${untilDrawn})().then(${readFootnotes})`, awaitPromise: true, returnByValue: true },
       sessionId,
     )
     await browser.send('Target.closeTarget', { targetId })
@@ -491,7 +496,7 @@ async function visitAll(browser, site, width, theme) {
     await ready
     const run = await send('Runtime.evaluate', {
       expression: `(async () => {
-        await document.fonts.ready
+        await (${untilDrawn})()
         if (document.documentElement.dataset.theme !== '${theme}') {
           return { problems: ['the ${theme} theme did not load'], count: {}, links: [] }
         }
