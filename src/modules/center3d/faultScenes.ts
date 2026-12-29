@@ -1,7 +1,8 @@
 // What the drawing shows when something breaks.
+import { around } from '../rack3d/camera'
 import { route } from '../rack3d/tracks'
 import type { Vec3 } from '../rack3d/vector'
-import { BUILDING_SHOT, SITE_SHOT, around } from './exploreScenes'
+import { BUILDING_SHOT, SITE_SHOT } from './exploreScenes'
 import {
   COOLERS,
   GENERATORS,

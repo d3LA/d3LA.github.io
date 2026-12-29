@@ -1,31 +1,16 @@
 // Turns the page state into a drawing plan for the site: where the camera goes, what stands out, which
 // labels show and where light moves. It only calculates. The scene does the drawing.
-import type { Tone } from '../rack3d/plan'
-import type { Cable } from '../rack3d/tracks'
 import type { Vec3 } from '../rack3d/vector'
 import type { BasePlan } from '../rack3d/viewer'
 import { addExplore } from './exploreScenes'
 import { addFault } from './faultScenes'
+import type { Channel, Flow, Paint } from './flows'
 import { addStep } from './journeyScenes'
 import type { Count } from './journeys'
 import type { Action, State } from './state'
 import { addSystem } from './systemScenes'
 
-export const CHANNELS = ['data', 'power', 'cold', 'hot', 'broken'] as const
-export type Channel = (typeof CHANNELS)[number]
 export type Label = { text: string; at: Vec3; action: Action | null; isAlert?: boolean }
-export type Flow = {
-  /** Cables that follow each other. Light runs from one into the next. */
-  cables: Cable[]
-  radius: number
-  /** Pulses for every meter. */
-  repeat: number
-  bend: number
-  /** How much wider the light gets for every meter of distance, so it stays visible from far away. */
-  swell: number
-}
-export type Paint = { key: string; parts?: RegExp; tone: Tone; amount: number }
-
 export type CenterPlan = BasePlan & {
   labels: Label[]
   /** Layers and machines that are not drawn. */

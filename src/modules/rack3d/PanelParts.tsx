@@ -1,5 +1,6 @@
-// Pieces that the panels of the hall and of the data center share.
-import { Text } from './Text'
+// Pieces that the panels of the hall, the data center and the campus share.
+import type { ReactNode } from 'react'
+import { EvidenceTag, Text } from './Text'
 
 type TabsProps<T extends string> = {
   label: string
@@ -60,5 +61,52 @@ export function StepDots({ titles, step, onStep }: DotsProps) {
         />
       ))}
     </div>
+  )
+}
+
+type NoteProps = {
+  title?: string
+  children: string
+  evidence?: Parameters<typeof EvidenceTag>[0]['evidence']
+  source?: Parameters<typeof EvidenceTag>[0]['source']
+}
+export function Note({ title, children, evidence, source }: NoteProps) {
+  return (
+    <div className={title ? 'note after-facts' : 'note'}>
+      {title && <strong>{title}</strong>}
+      <p>
+        <Text>{children}</Text> {evidence && <EvidenceTag evidence={evidence} source={source} />}
+      </p>
+    </div>
+  )
+}
+
+type SliderProps = {
+  name: ReactNode
+  value: number
+  unit: string
+  range: [min: number, max: number, step: number]
+  onChange: (value: number) => void
+}
+export function Slider({ name, value, unit, range: [min, max, step], onChange }: SliderProps) {
+  return (
+    <label className="load">
+      <span>
+        {name}{' '}
+        <output>
+          {value}
+          {unit}
+        </output>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-valuetext={`${value}${unit}`}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </label>
   )
 }

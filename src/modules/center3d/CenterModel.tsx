@@ -3,6 +3,7 @@ import { PinList } from '../rack3d/PanelParts'
 import { MotionOffer, Player } from '../rack3d/Player'
 import { Viewport } from '../rack3d/Viewport'
 import { useHeaderHeight } from '../rack3d/useHeaderHeight'
+import { usePlayback } from '../rack3d/usePlayback'
 import type { SceneElements } from '../rack3d/viewer'
 import { SiteMap } from './SiteMap'
 import { faultOf } from './faults'
@@ -10,7 +11,7 @@ import { JOURNEYS } from './journeys'
 import type { Thing } from './layout'
 import { ExplorePanel, FaultPanel, JourneyPanel, RunPanel, Sources } from './panels'
 import { pageOf } from './places'
-import { planFor } from './plan'
+import { planFor, type CenterPlan } from './plan'
 import { CenterScene } from './scene'
 import { HERO, START, reduce, type Action, type Mode, type State } from './state'
 import { SYSTEMS } from './systems'
@@ -32,16 +33,16 @@ const VIEWS: { thing: Thing; name: string }[] = [
   { thing: { kind: 'unit', n: HERO }, name: 'Unit' },
 ]
 
-/** How long a playing journey stays at each step. */
-const HOLD_MS = 4200
-
 export function CenterModel() {
   const [state, dispatch] = useReducer(reduce, START)
-  /** How many scenes this page has made. A new one needs a new plan before it draws. */
-  const [scenes, setScenes] = useState(0)
   const [isNarrow, setIsNarrow] = useState(false)
+  const { scenes, counter, hasFullMotion, allowMotion, onReady } = usePlayback<CenterPlan, CenterScene>({
+    move: state.cameraResets,
+    isPlaying: state.isPlaying,
+    dispatch,
+  })
   // The load and the player don't change the drawing, and the weather only does in Cooling.
-  const { load: _, isPlaying, ...drawn } = state
+  const { load: _, isPlaying: _playing, ...drawn } = state
   const outdoor = state.mode === 'run' && state.system === 'cooling' ? state.outdoor : START.outdoor
   const key = JSON.stringify({ ...drawn, outdoor, scenes })
   const plan = useMemo(() => planFor({ ...START, ...JSON.parse(key) } as State), [key])
@@ -54,38 +55,11 @@ export function CenterModel() {
     if (panel.current) panel.current.scrollTop = 0
   }, [page])
 
-  const scene = useRef<CenterScene>(null)
-  const counter = useRef<HTMLElement>(null)
-  const [hasFullMotion, setHasFullMotion] = useState(false)
-  /** The move whose light has reached its end. */
-  const [arrivedAt, setArrivedAt] = useState(-1)
-  const move = state.cameraResets
-
-  // A playing journey goes on a moment after the light has arrived. Without a drawing it only waits.
-  const hasArrived = arrivedAt === move || !scenes
-  useEffect(() => {
-    scene.current?.setSway(isPlaying)
-    if (!isPlaying || !hasArrived) return
-    const timer = setTimeout(() => dispatch({ type: 'advance' }), HOLD_MS)
-    return () => clearTimeout(timer)
-  }, [isPlaying, hasArrived, move])
-
   const create = useCallback(
     (elements: SceneElements, onNarrow: (isNarrow: boolean) => void) =>
       new CenterScene(elements, dispatch, onNarrow),
     [],
   )
-  const onReady = useCallback((view: CenterScene) => {
-    scene.current = view
-    view.onArrive = ({ cameraResets }) => setArrivedAt(cameraResets)
-    view.onLight = (share, { count, joins }) => {
-      if (!count || !counter.current) return
-      const joined = Math.max(0, (share - joins) / (1 - joins))
-      counter.current.textContent = Math.round(count.from + (count.to - count.from) * joined).toLocaleString('en-US')
-    }
-    setScenes((n) => n + 1)
-  }, [])
-
   const { steps } = JOURNEYS[state.journey]
   return (
     // The styles of the hall call a journey "data".
@@ -134,14 +108,7 @@ export function CenterModel() {
           {state.mode === 'explore' && (
             <ExplorePanel state={state} dispatch={dispatch} labels={plan.labels} isNarrow={isNarrow} />
           )}
-          {state.mode === 'follow' && !hasFullMotion && (
-            <MotionOffer
-              onAccept={() => {
-                setHasFullMotion(true)
-                scene.current?.setMotion(true)
-              }}
-            />
-          )}
+          {state.mode === 'follow' && !hasFullMotion && <MotionOffer onAccept={allowMotion} />}
           {state.mode === 'follow' && <JourneyPanel state={state} dispatch={dispatch} />}
           {state.mode === 'run' && <RunPanel state={state} dispatch={dispatch} />}
           {state.mode === 'fault' && <FaultPanel state={state} dispatch={dispatch} />}

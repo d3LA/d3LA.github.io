@@ -20,7 +20,8 @@ import {
   unitPlace,
   type Thing,
 } from './layout'
-import { CHANNELS, type CenterPlan, type Channel } from './plan'
+import { CHANNELS, type Channel } from './flows'
+import type { CenterPlan } from './plan'
 import { buildMachines, buildSurroundings, type MachineShape, type SurroundingShape } from './shapes'
 import { HERO, type Action } from './state'
 
