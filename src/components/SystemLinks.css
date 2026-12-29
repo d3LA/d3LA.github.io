@@ -1,0 +1,48 @@
+.system-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 0 0 14px -10px;
+  font-size: 0.95rem;
+}
+
+.system-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.system-links a:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.system-links a.active {
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+  border-radius: 0;
+}
+
+/* All four on one line of a small phone. */
+@media (max-width: 400px) {
+  .system-links {
+    gap: 0;
+    margin-left: -8px;
+  }
+
+  .system-links a {
+    padding: 0 8px;
+  }
+}
+
+@media (min-width: 900px) {
+  .rack3d-head .system-links {
+    grid-column: 1/-1;
+  }
+}

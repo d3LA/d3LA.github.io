@@ -53,6 +53,13 @@ export const pages: Page[] = [
       'Trace a floor event from the package through the node, fabric and cluster until it shows up as step time or tokens.',
   },
   {
+    path: '/systems',
+    kicker: 'Interactive 3D models',
+    title: 'AI systems in 3D',
+    summary:
+      'Explore a 72-GPU rack, a data hall and a whole data center in 3D. Follow a token, a training step or a watt, or break a part.',
+  },
+  {
     path: '/systems/gb200-nvl72',
     kicker: 'Interactive 3D model',
     title: 'GB200 NVL72 rack',

@@ -12,6 +12,7 @@ import { NoteDetail, NotesIndex } from './pages/Notes'
 import { Projects } from './pages/Projects'
 import { Rack } from './pages/Rack'
 import { Stack } from './pages/Stack'
+import { Systems } from './pages/Systems'
 import { TryKit } from './pages/TryKit'
 
 function Site() {
@@ -34,6 +35,7 @@ function Site() {
         <Route path="/learn/:slug" element={<Learn />} />
         <Route path="/try" element={<TryKit />} />
         <Route path="/stack" element={<Stack />} />
+        <Route path="/systems" element={<Systems />} />
         <Route path="/systems/gb200-nvl72" element={<Rack />} />
         <Route path="/systems/gb200-data-hall" element={<Hall />} />
         <Route path="/systems/ai-data-center" element={<Center />} />

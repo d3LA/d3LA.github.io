@@ -1,4 +1,5 @@
 import { Suspense, lazy } from 'react'
+import { SystemLinks } from '../components/SystemLinks'
 import '../modules/rack3d/head.css'
 
 // The 3D code loads with this page only.
@@ -8,7 +9,7 @@ export function Rack() {
   return (
     <>
       <header className="rack3d-head">
-        <p className="kicker">Interactive 3D model</p>
+        <SystemLinks />
         <h1>GB200 NVL72 rack</h1>
         <p className="lede">
           Open a tray, follow a token or break a part, in one rack or in the two-rack version Meta runs.

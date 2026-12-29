@@ -1,0 +1,57 @@
+// The 3D models in order of size.
+import centerDark from '../assets/systems/center-dark.webp'
+import centerLight from '../assets/systems/center-light.webp'
+import hallDark from '../assets/systems/hall-dark.webp'
+import hallLight from '../assets/systems/hall-light.webp'
+import rackDark from '../assets/systems/rack-dark.webp'
+import rackLight from '../assets/systems/rack-light.webp'
+
+export type System = {
+  path: string
+  /** The short name in the row of links on every system page. */
+  short: string
+  title: string
+  text: string
+  facts: [name: string, value: string][]
+  /** How this system grows into the next one. */
+  next?: string
+  picture: { light: string; dark: string }
+}
+
+export const systems: System[] = [
+  {
+    path: '/systems/gb200-nvl72',
+    short: 'Rack',
+    title: 'GB200 NVL72 rack',
+    text: 'Copper cables join all GPUs of the rack, so they work like one. Open a tray, follow a token, trace NVLink between two GPUs or break a part.',
+    facts: [
+      ['GPUs', '72'],
+      ['Power', 'about 120 kW'],
+    ],
+    next: 'The hall holds 48 of these racks',
+    picture: { light: rackLight, dark: rackDark },
+  },
+  {
+    path: '/systems/gb200-data-hall',
+    short: 'Data hall',
+    title: 'AI data hall',
+    text: 'Three pods of racks with their power, coolant and air. Walk into the aisles, follow data from one chip to the whole hall or stop a coolant unit.',
+    facts: [
+      ['GPUs', '3,456'],
+      ['Power', '7.4 MW for the computers'],
+    ],
+    next: 'The data center holds 32 times as many GPUs',
+    picture: { light: hallLight, dark: hallDark },
+  },
+  {
+    path: '/systems/ai-data-center',
+    short: 'Data center',
+    title: 'AI data center',
+    text: 'Four halls around one network, with a substation, batteries and cooling plants. Follow a training step or a watt across the site, or take the grid away.',
+    facts: [
+      ['GPUs', '110,592'],
+      ['Power', '263 MW with cooling'],
+    ],
+    picture: { light: centerLight, dark: centerDark },
+  },
+]

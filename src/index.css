@@ -416,6 +416,17 @@ h2 {
   font-weight: 600;
 }
 
+/* Six buttons in two rows on a phone. */
+@media (max-width: 480px) {
+  .hero .actions {
+    gap: 6px;
+  }
+
+  .hero .btn {
+    padding: 10px 9px;
+  }
+}
+
 .grid-2,
 .grid-3,
 .grid-4 {

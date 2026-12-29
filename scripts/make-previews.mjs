@@ -140,7 +140,7 @@ function hall({ hall: { PLACES, ROWS, GPU_RACKS, GPUS_PER_RACK } }) {
 }
 
 // The building from above: four halls of 24 units around the network in the middle.
-function center({ center: { UNITS, GPUS, unitPlace, hallPlace, hallOf } }) {
+function center({ center: { UNITS, GPUS, GPUS_PER_HALL, unitPlace, hallPlace, hallOf } }) {
   // The drawing is higher than wide, so the halls are stretched from north to south.
   const at = (x, z) => [211 + x * 0.86, 262 + z * 1.62]
   const units = Array.from({ length: UNITS }, (_, i) => {
@@ -153,7 +153,20 @@ function center({ center: { UNITS, GPUS, unitPlace, hallPlace, hallOf } }) {
     `<rect x="186" y="92" width="50" height="340" rx="8" fill="${TEAL}"/>` +
     units.join('') +
     text(211, 530, 72, TEXT, GPUS.toLocaleString('en-US')) +
-    text(211, 580, 40, MUTED, 'GPUs')
+    text(211, 580, 40, MUTED, `GPUs, ${GPUS_PER_HALL.toLocaleString('en-US')} per hall`.split(',')[0])
+  )
+}
+
+// One rack, the hall around it and the site around the hall.
+function sizes({ hall, center: site }) {
+  const number = (value) => value.toLocaleString('en-US')
+  return (
+    `<rect x="16" y="56" width="390" height="518" rx="26" fill="${PANEL}" stroke="${LINE}" stroke-width="8"/>` +
+    text(211, 140, 62, TEXT, number(site.GPUS)) +
+    `<rect x="62" y="176" width="298" height="356" rx="22" fill="#131311" stroke="${TEAL}" stroke-width="8"/>` +
+    text(211, 256, 62, TEAL, number(hall.GPU_RACKS * hall.GPUS_PER_RACK)) +
+    `<rect x="136" y="292" width="150" height="200" rx="16" fill="#9dba6a"/>` +
+    text(211, 416, 76, '#131311', number(hall.GPUS_PER_RACK))
   )
 }
 
@@ -167,6 +180,7 @@ const DRAWINGS = {
   '/systems/gb200-nvl72': rack,
   '/systems/gb200-data-hall': hall,
   '/systems/ai-data-center': center,
+  '/systems': sizes,
   '/notes/reading-nvidia-smi-topo-m': matrix,
   '/notes/thermal-slowdown-vs-power-cap-vs-pwr-brk': clock,
 }
