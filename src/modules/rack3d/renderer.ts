@@ -59,6 +59,8 @@ type Program = { program: WebGLProgram; uniforms: Record<string, WebGLUniformLoc
 export class Renderer {
   readonly items: Item[] = []
   shadowIsOld = true
+  private cost = 0
+  private unfinished: { sync: WebGLSync; start: number } | null = null
   private readonly canvas: HTMLCanvasElement
   private readonly gl: WebGL2RenderingContext
   private readonly main: Program
@@ -249,8 +251,28 @@ export class Renderer {
     this.canvas.height = h
   }
 
+  /** False while the graphics card still works on the last picture. */
+  isReady() {
+    if (!this.unfinished) return true
+    const { gl } = this
+    const { sync, start } = this.unfinished
+    if (gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED) return false
+    gl.deleteSync(sync)
+    this.unfinished = null
+    this.cost = performance.now() - start
+    return true
+  }
+
+  /** How long the graphics card took for the last picture, in milliseconds. Each picture counts once. */
+  takeCost() {
+    const { cost } = this
+    this.cost = 0
+    return cost
+  }
+
   draw(frame: Frame) {
     const { gl } = this
+    const start = performance.now()
     const { eye, target, lightAngle, shadowCenter, shadowRadius, theme } = frame
     const { uniforms } = this.main
     const shown = this.items.filter((item) => item.visible > 0.01)
@@ -316,6 +338,11 @@ export class Renderer {
     for (const item of lights) this.drawItem(item, 2)
     gl.disable(gl.BLEND)
     gl.bindVertexArray(null)
+
+    if (this.unfinished) gl.deleteSync(this.unfinished.sync)
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    this.unfinished = sync && { sync, start }
+    gl.flush()
   }
 
   private drawShadow(solid: Item[], fromLight: Float32Array) {

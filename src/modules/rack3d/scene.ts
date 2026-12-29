@@ -99,6 +99,8 @@ export class RackScene {
   private frameId = 0
   private lastFrame = 0
   private slowFrames = 0
+  /** Set on a computer without a graphics card. The model then changes in one step. */
+  private isStill = false
   private needsDraw = true
   private isOnScreen = true
 
@@ -180,7 +182,7 @@ export class RackScene {
     if (this.plan?.cameraResets !== plan.cameraResets) this.orbit = { yaw: 0, pitch: 0, zoom: 1 }
     this.plan = plan
     this.labels.read(plan.labels)
-    this.moveTo(plan, !this.pose || this.calm.matches)
+    this.moveTo(plan, !this.pose)
   }
 
   zoom(by: number) {
@@ -213,7 +215,12 @@ export class RackScene {
     return getComputedStyle(this.elements.stage).getPropertyValue(name).trim()
   }
 
-  private moveTo(plan: Plan, isInstant: boolean) {
+  private skipsMotion() {
+    return this.calm.matches || this.isStill
+  }
+
+  private moveTo(plan: Plan, atOnce: boolean) {
+    const isInstant = atOnce || this.skipsMotion()
     const looks = this.looksFor(plan)
     this.setFlows(plan.flow, looks)
     this.applyPaint(plan, looks)
@@ -304,7 +311,7 @@ export class RackScene {
       const visible = flow[name].length ? strength[name] : 0
       looks.set(item, { offset: [0, 0, 0], visible, dim: 0, ghost: false })
     }
-    this.hasMovingLight = !this.calm.matches && FLOWS.some((name) => flow[name].length > 0)
+    this.hasMovingLight = !this.skipsMotion() && FLOWS.some((name) => flow[name].length > 0)
   }
 
   private applyPaint(plan: Plan, looks: Map<Item, Look>) {
@@ -362,24 +369,34 @@ export class RackScene {
 
   private frame(time: number) {
     this.frameId = 0
-    const elapsed = time - this.lastFrame
-    // Moving light alone needs no more than about 40 frames a second.
-    if (this.hasMovingLight && !this.transition && !this.needsDraw && elapsed < 24) {
+    // Waiting for the last picture keeps work from piling up on a slow computer.
+    if (!this.renderer.isReady()) {
       this.requestFrame()
       return
     }
-    const isMoving = this.advance() || this.hasMovingLight
-    if (isMoving && this.lastFrame && elapsed < 400) this.watchSpeed(elapsed)
+    this.watchSpeed(this.renderer.takeCost())
+    if (this.transition || this.needsDraw) {
+      this.step(time)
+    } else if (this.hasMovingLight) {
+      // Moving light alone needs no more than about 40 pictures a second.
+      if (time - this.lastFrame < 24) this.requestFrame()
+      else this.step(time)
+    }
+  }
+
+  private step(time: number) {
+    this.advance()
     this.lastFrame = time
     this.draw()
     this.needsDraw = false
-    if (isMoving) this.requestFrame()
+    // One more turn, even at rest, to see how long this picture took.
+    this.requestFrame()
   }
 
-  /** Moves everything one step closer to the plan. Returns false once it has arrived. */
+  /** Moves everything one step closer to the plan. */
   private advance() {
     const { transition, goal } = this
-    if (!transition || !goal) return false
+    if (!transition || !goal) return
     const t = Math.min(1, (performance.now() - transition.start) / transition.duration)
     const position = ease(t)
     const fade = ease(Math.min(1, t * 1.35))
@@ -395,16 +412,23 @@ export class RackScene {
     this.renderer.shadowIsOld = true
     this.labels.show(t > 0.72)
     if (t >= 1) this.transition = null
-    return t < 1
   }
 
-  /** Draws fewer pixels when the computer can't keep up. */
-  private watchSpeed(elapsed: number) {
-    this.slowFrames = elapsed > 42 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 1)
-    if (this.slowFrames <= 14 || this.density <= 1.1) return
-    this.density = Math.max(1, this.density * 0.75)
+  /** Draws fewer pixels, and in the end no movement, when the computer can't keep up. */
+  private watchSpeed(cost: number) {
+    if (this.isStill || !cost) return
+    this.slowFrames = cost > 42 ? this.slowFrames + (cost > 200 ? 5 : 1) : Math.max(0, this.slowFrames - 1)
+    if (this.slowFrames < 15) return
     this.slowFrames = 0
+    if (cost > 200) {
+      this.isStill = true
+      this.density = Math.min(this.density, 0.75)
+      if (this.plan) this.moveTo(this.plan, true)
+    } else if (this.density > 1) {
+      this.density = Math.max(1, this.density * 0.75)
+    }
     this.renderer.resize(this.width, this.height, this.density)
+    this.needsDraw = true
   }
 
   private draw() {
@@ -490,7 +514,8 @@ export class RackScene {
     // A canvas is empty after a size change, so draw now and avoid a flash.
     this.needsDraw = true
     cancelAnimationFrame(this.frameId)
-    this.frame(performance.now())
+    this.frameId = 0
+    this.step(performance.now())
   }
 
   private updateTheme() {
