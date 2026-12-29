@@ -9,9 +9,10 @@ export function SystemLinks() {
       <NavLink to="/systems" end aria-label="All systems">
         All<span className="wide-only"> systems</span>
       </NavLink>
-      {systems.map(({ path, short }) => (
-        <NavLink key={path} to={path}>
-          {short}
+      {systems.map(({ path, short, phone }) => (
+        <NavLink key={path} to={path} aria-label={short}>
+          <span className={phone && 'wide-only'}>{short}</span>
+          {phone && <span className="phone-only">{phone}</span>}
         </NavLink>
       ))}
     </nav>

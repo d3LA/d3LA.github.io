@@ -176,6 +176,26 @@ function campus({ campus: { ALL_SITES, CAMPUS_GPUS, hubZ, sitePlace } }) {
   )
 }
 
+// The country from above with its four campuses and the long fiber routes between them.
+function regions({ regions: { ALL_CAMPUSES, ALL_GPUS, LONG_ROUTES, campusPlace, coastAt, stretchPath } }) {
+  // The drawing is higher than wide, so the land is stretched from north to south.
+  const at = (x, z) => [211 + x * 0.186, 236 + z * 0.34].map(Math.round)
+  const line = (points) => points.map(([x, z], i) => `${i ? 'L' : 'M'}${at(x, z).join(' ')}`).join('')
+  const coast = Array.from({ length: 120 }, (_, i) => {
+    const angle = (i / 60) * Math.PI
+    return [Math.cos(angle) * coastAt(angle), Math.sin(angle) * coastAt(angle)]
+  })
+  const ways = LONG_ROUTES.flatMap(({ stretches }) => stretches).map((n) => line(stretchPath(n).map(([x, , z]) => [x, z])))
+  const campuses = ALL_CAMPUSES.map((n) => at(campusPlace(n).x, campusPlace(n).z))
+  return (
+    `<path d="${line(coast)}Z" fill="${PANEL}" stroke="${LINE}" stroke-width="8" stroke-linejoin="round"/>` +
+    ways.map((d) => `<path d="${d}" fill="none" stroke="${TEAL}" stroke-width="9" stroke-linejoin="round"/>`).join('') +
+    campuses.map(([x, y]) => `<rect x="${x - 32}" y="${y - 32}" width="64" height="64" rx="10" fill="#9dba6a"/>`).join('') +
+    text(211, 526, 72, TEXT, ALL_GPUS.toLocaleString('en-US')) +
+    text(211, 580, 40, MUTED, `GPUs, ${ALL_CAMPUSES.length} campuses`)
+  )
+}
+
 function sizes({ hall, center: site, campus: { CAMPUS_GPUS } }) {
   const number = (value) => value.toLocaleString('en-US')
   return (
@@ -201,6 +221,7 @@ const DRAWINGS = {
   '/systems/gb200-data-hall': hall,
   '/systems/ai-data-center': center,
   '/systems/ai-campus': campus,
+  '/systems/ai-regions': regions,
   '/systems': sizes,
   '/notes/reading-nvidia-smi-topo-m': matrix,
   '/notes/thermal-slowdown-vs-power-cap-vs-pwr-brk': clock,

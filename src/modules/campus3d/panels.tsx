@@ -46,6 +46,9 @@ function PlaceButtons({ thing: { kind, n }, dispatch }: { thing: Thing; dispatch
           <button type="button" className="rk-btn" onClick={() => show({ kind: 'site', n: 4 })}>
             Go to a data center
           </button>
+          <Link className="rk-btn" to="/systems/ai-regions">
+            See the regions
+          </Link>
         </>
       )}
       {kind === 'site' && (

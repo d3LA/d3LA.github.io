@@ -34,16 +34,29 @@ export async function removeFolder(folder) {
 
 const options = { configFile: false, logLevel: 'error' }
 
-/** What the drawings show: the healthy `nvidia-smi topo -m` matrix, the five layers, the data hall and the site. */
+/** What the drawings show: the healthy `nvidia-smi topo -m` matrix, the five layers and the places of the 3D models. */
 export async function loadDrawingData() {
-  const [{ module: faults }, { module: stack }, { module: hall }, { module: center }, { module: campus }] = await Promise.all([
-    runnerImport('./src/data/faults.ts', options),
-    runnerImport('./src/data/stack.ts', options),
-    runnerImport('./src/modules/hall3d/layout.ts', options),
-    runnerImport('./src/modules/center3d/layout.ts', options),
-    runnerImport('./src/modules/campus3d/layout.ts', options),
-  ])
-  return { topology: faults.HEALTHY.topology, layers: stack.STACK_LAYERS, hall, center, campus }
+  const load = async (file) => (await runnerImport(`./src/${file}`, options)).module
+  const [faults, stack, hall, center, campus, ...regions] = await Promise.all(
+    [
+      'data/faults.ts',
+      'data/stack.ts',
+      'modules/hall3d/layout.ts',
+      'modules/center3d/layout.ts',
+      'modules/campus3d/layout.ts',
+      'modules/region3d/layout.ts',
+      'modules/region3d/land.ts',
+      'modules/region3d/routes.ts',
+    ].map(load),
+  )
+  return {
+    topology: faults.HEALTHY.topology,
+    layers: stack.STACK_LAYERS,
+    hall,
+    center,
+    campus,
+    regions: Object.assign({}, ...regions),
+  }
 }
 
 /** The page list, the browser tab titles and the old-link rules, read from the site's own code. */

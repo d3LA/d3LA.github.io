@@ -267,6 +267,24 @@ export class Geometry {
     })
   }
 
+  /** A soft surface over a grid, such as land. Where `at` gives null, the surface has a hole. */
+  sheet(columns: number, rows: number, at: (column: number, row: number) => { point: Vec3; normal: Vec3; material: Material } | null) {
+    const grid: (number | null)[] = []
+    for (let row = 0; row < rows; row += 1) {
+      for (let column = 0; column < columns; column += 1) {
+        const spot = at(column, row)
+        grid.push(spot && this.vertex(spot.point, spot.normal, spot.material))
+      }
+    }
+    for (let row = 1; row < rows; row += 1) {
+      for (let column = 1; column < columns; column += 1) {
+        const i = row * columns + column
+        const [a, b, c, d] = [grid[i - columns - 1], grid[i - 1], grid[i], grid[i - columns]]
+        if (a !== null && b !== null && c !== null && d !== null) this.triangles.push(a, b, c, a, c, d)
+      }
+    }
+  }
+
   /** A skin between outlines that have the same number of points. */
   loft(outlines: Vec3[][], material: Material, smooth = true, closed = false) {
     const count = outlines[0].length

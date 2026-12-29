@@ -9,8 +9,9 @@ export function Systems() {
       <p className="kicker">Interactive 3D models</p>
       <h1>AI systems in 3D</h1>
       <p className="lede">
-        One rack, the hall it stands in, the data center around it and the campus that joins four of them. Every model is built from public documents, and every
-        fact in it is marked documented, calculated or inferred.
+        One rack, the hall it stands in, the data center around it, the campus that joins four of them and the regions
+        that work together. Every model is built from public documents, and every fact in it is marked documented,
+        calculated or inferred.
       </p>
       <div className="systems-list">
         {systems.map(({ path, short, title, text, facts, next, picture }) => (
