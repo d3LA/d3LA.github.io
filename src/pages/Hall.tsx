@@ -1,4 +1,5 @@
 import { Suspense, lazy } from 'react'
+import { SystemLinks } from '../components/SystemLinks'
 import '../modules/rack3d/head.css'
 
 // The 3D code loads with this page only.
@@ -8,7 +9,7 @@ export function Hall() {
   return (
     <>
       <header className="rack3d-head">
-        <p className="kicker">Interactive 3D model</p>
+        <SystemLinks />
         <h1>AI data hall</h1>
         <p className="lede">
           Walk through a hall with 3,456 GPUs. Follow data from one chip to the whole hall, watch power,

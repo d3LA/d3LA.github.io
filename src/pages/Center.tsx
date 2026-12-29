@@ -1,4 +1,5 @@
 import { Suspense, lazy } from 'react'
+import { SystemLinks } from '../components/SystemLinks'
 import '../modules/rack3d/head.css'
 
 // The 3D code loads with this page only.
@@ -8,7 +9,7 @@ export function Center() {
   return (
     <>
       <header className="rack3d-head">
-        <p className="kicker">Interactive 3D model</p>
+        <SystemLinks />
         <h1>AI data center</h1>
         <p className="lede">
           One site with 110,592 GPUs, seen from the substation down to a rack. Follow a training step, a question,

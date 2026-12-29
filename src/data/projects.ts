@@ -39,12 +39,12 @@ export const projects: Project[] = [
     ],
   },
   {
-    id: 'nvl72-rack',
-    title: 'GB200 NVL72 rack in 3D',
-    href: '/systems/gb200-nvl72',
+    id: 'systems-3d',
+    title: 'AI systems in 3D',
+    href: '/systems',
     summary:
-      'An interactive model of a 72-GPU rack, built from public documents. Open a tray, follow one token, trace NVLink between two GPUs or break a part and see which GPUs it reaches.',
-    tags: ['NVL72', 'NVLink', 'WebGL'],
+      'Interactive models built from public documents: a rack with 72 GPUs, a data hall with 3,456 and a data center with 110,592. Follow a token, a training step or a watt, or break a part and see what keeps running.',
+    tags: ['NVL72', 'Data center', 'WebGL'],
   },
   {
     id: 'learn-visualizers',

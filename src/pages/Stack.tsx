@@ -35,6 +35,9 @@ export function Stack() {
           cluster until it shows up as step time or tokens. Pick a scenario,
           then walk L0 through L4 to read the cause-and-effect chain.
         </p>
+        <p>
+          <Link to="/systems">See the rack, the hall and the data center in 3D</Link>
+        </p>
       </header>
 
       <section className="rack-trace" aria-label="Trace scenarios">

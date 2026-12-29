@@ -15,6 +15,9 @@ export function Home() {
               <Link className="btn primary" to="/try">
                 Try the triage kit
               </Link>
+              <Link className="btn" to="/systems">
+                3D systems
+              </Link>
               <a className="btn" href={profile.resume}>
                 Resume (PDF)
               </a>
