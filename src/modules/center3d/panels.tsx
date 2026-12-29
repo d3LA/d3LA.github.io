@@ -87,6 +87,9 @@ function PlaceButtons({ thing, dispatch }: { thing: Thing; dispatch: Props['disp
           <button type="button" className="rk-btn" onClick={() => show({ kind: 'building', n: 1 })}>
             Look into the building
           </button>
+          <Link className="rk-btn" to="/systems/ai-campus">
+            See the campus
+          </Link>
         </>
       )}
       {kind === 'building' && (

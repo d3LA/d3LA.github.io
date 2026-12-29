@@ -57,7 +57,7 @@ export const pages: Page[] = [
     kicker: 'Interactive 3D models',
     title: 'AI systems in 3D',
     summary:
-      'Explore a 72-GPU rack, a data hall and a whole data center in 3D. Follow a token, a training step or a watt, or break a part.',
+      'Explore a 72-GPU rack, a data hall, a data center and a whole campus in 3D. Follow a token, a training step or a watt, or break a part.',
   },
   {
     path: '/systems/gb200-nvl72',
@@ -79,6 +79,13 @@ export const pages: Page[] = [
     title: 'AI data center',
     summary:
       'Fly over a site with 110,592 GPUs in 3D. Follow a training step, a question, a watt or the heat across it, or take the grid away.',
+  },
+  {
+    path: '/systems/ai-campus',
+    kicker: 'Interactive 3D model',
+    title: 'AI campus',
+    summary:
+      'Four data centers with 442,368 GPUs work as one in 3D. Follow a training step or a gigawatt across the campus, or cut a fiber.',
   },
   {
     path: '/notes',

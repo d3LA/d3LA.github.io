@@ -1,4 +1,6 @@
 // The 3D models in order of size.
+import campusDark from '../assets/systems/campus-dark.webp'
+import campusLight from '../assets/systems/campus-light.webp'
 import centerDark from '../assets/systems/center-dark.webp'
 import centerLight from '../assets/systems/center-light.webp'
 import hallDark from '../assets/systems/hall-dark.webp'
@@ -52,6 +54,18 @@ export const systems: System[] = [
       ['GPUs', '110,592'],
       ['Power', '263 MW with cooling'],
     ],
+    next: 'The campus joins four of these data centers',
     picture: { light: centerLight, dark: centerDark },
+  },
+  {
+    path: '/systems/ai-campus',
+    short: 'Campus',
+    title: 'AI campus',
+    text: 'Four data centers around two network hubs, with a grid connection and a gas plant. Follow a training step or a gigawatt, or cut a fiber.',
+    facts: [
+      ['GPUs', '442,368'],
+      ['Power', 'about 1 gigawatt'],
+    ],
+    picture: { light: campusLight, dark: campusDark },
   },
 ]
