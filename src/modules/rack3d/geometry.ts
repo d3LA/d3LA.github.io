@@ -11,6 +11,8 @@ export type Part = { name: string; id: number; min: Vec3; max: Vec3 }
 type Point2 = [number, number]
 
 const TURN = 6.28318
+/** How many pieces make up a bend. */
+export const EVERY_CORNER = 8
 const AXES = [0, 1, 2]
 const SIDES = [1, -1]
 /** Position 3, normal 3, shade 1, texture 2, color 3, metal, rough, glow and part number. */
@@ -186,7 +188,8 @@ export class Geometry {
 
   /**
    * A hose through a list of points, with rounded corners. `flow` stores the distance along the
-   * hose in the texture position, so the renderer can move light along it.
+   * hose in the texture position, so the renderer can move light along it. `before` and `span` place
+   * the hose in a longer route. `steps` is how many pieces make up each bend.
    */
   tube(
     points: Vec3[],
@@ -194,9 +197,11 @@ export class Geometry {
     material: Material,
     bend = 0.25,
     sides = 8,
-    flow?: { repeat: number; start: number },
+    flow?: { repeat: number; start?: number; before?: number; span?: [number, number] },
+    steps = EVERY_CORNER,
   ) {
-    const path = roundCorners(points, bend)
+    const path = roundCorners(points, bend, steps)
+    const total = flow?.span ? path.reduce((sum, point, i) => (i ? sum + length(subtract(point, path[i - 1])) : 0), 0) : 1
     let outward: Vec3 | null = null
     let previous: number[] | null = null
     let distance = 0
@@ -209,12 +214,17 @@ export class Geometry {
         : normalize(cross(ahead, Math.abs(ahead[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]))
       const sideways = cross(ahead, outward)
       if (i) distance += length(subtract(point, before))
+      const { span } = flow ?? {}
+      const look = span ? placed(material, span[0] + ((span[1] - span[0]) * distance) / total) : material
       const ring: number[] = []
       for (let side = 0; side <= sides; side += 1) {
         const angle = (side / sides) * TURN
         const normal = add(scale(outward, Math.cos(angle)), scale(sideways, Math.sin(angle)))
-        const texture: Point2 | undefined = flow && [distance * flow.repeat + 1e-4, flow.start]
-        ring.push(this.vertex(add(point, scale(normal, radius)), normal, material, texture))
+        const texture: Point2 | undefined = flow && [
+          ((flow.before ?? 0) + distance) * flow.repeat + 1e-4,
+          flow.start ?? 0,
+        ]
+        ring.push(this.vertex(add(point, scale(normal, radius)), normal, look, texture))
       }
       if (previous) {
         for (let side = 0; side < sides; side += 1) {
@@ -264,7 +274,13 @@ function onFace(point: Vec3, low: Vec3, size: Vec3, axis: number, side: number, 
   return [left + (right - left) * across, bottom + (top - bottom) * up]
 }
 
-function roundCorners(points: Vec3[], radius: number): Vec3[] {
+/** Light needs no color of its own, so its place on the route, from 0 to 1, goes there in two bytes. */
+function placed(material: Material, share: number): Material {
+  const whole = Math.round(Math.min(1, share) * 65535)
+  return { ...material, rgb: [whole >> 8, whole & 255, 0] }
+}
+
+export function roundCorners(points: Vec3[], radius: number, steps: number): Vec3[] {
   const out = [points[0]]
   for (let i = 1; i < points.length - 1; i += 1) {
     const corner = points[i]
@@ -273,8 +289,8 @@ function roundCorners(points: Vec3[], radius: number): Vec3[] {
     const reach = Math.min(radius, length(back) * 0.49, length(ahead) * 0.49)
     const start = add(corner, scale(normalize(back), reach))
     const end = add(corner, scale(normalize(ahead), reach))
-    for (let k = 0; k <= 8; k += 1) {
-      const t = k / 8
+    for (let k = 0; k <= steps; k += 1) {
+      const t = k / steps
       const curve = add(scale(start, (1 - t) * (1 - t)), scale(corner, 2 * t * (1 - t)))
       out.push(add(curve, scale(end, t * t)))
     }

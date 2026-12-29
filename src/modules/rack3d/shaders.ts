@@ -12,7 +12,8 @@ layout(location = 3) in vec4 aC;
 layout(location = 4) in vec4 aM;
 uniform mat4 uVP, uSM;
 uniform vec3 uOff;
-uniform float uBase;
+uniform vec3 uEye;
+uniform float uBase, uTurn, uSwell;
 uniform highp sampler2D uHi;
 out vec3 vW, vN;
 out vec2 vT;
@@ -22,9 +23,12 @@ out vec4 vS;
 flat out vec4 vH;
 out float vAO;
 void main() {
-  vec3 w = aP+uOff;
+  // Half a turn around the vertical axis when uTurn is -1.
+  vec3 k = vec3(uTurn, 1., uTurn), n = aN.xyz*k;
+  vec3 w = aP*k+uOff;
+  if (uSwell > 0.)w += n*uSwell*distance(uEye, w);
   vW = w;
-  vN = aN.xyz;
+  vN = n;
   vAO = aN.w;
   vT = aT;
   vC = aC;
@@ -34,7 +38,7 @@ void main() {
   vM = vec4(aM.xyz, e);
   int i = int(uBase+id+.5);
   vH = texelFetch(uHi, ivec2(i&63, i>>6), 0);
-  vS = uSM*vec4(w+aN.xyz*.03, 1.);
+  vS = uSM*vec4(w+n*.03, 1.);
   gl_Position = uVP*vec4(w, 1.);
 }`
 
@@ -54,7 +58,7 @@ uniform sampler2D uCol, uMat;
 uniform sampler2DShadow uShadow;
 uniform vec3 uEye, uKey, uBg, uGhostCol, uFx;
 uniform float uGhost, uDim, uVis, uLy, uExpo, uTime, uMode, uDark;
-uniform float uFoot;
+uniform float uFoot, uHead, uMelt;
 uniform vec2 uTx;
 out vec4 o;
 float sbox(vec3 d, vec3 a, vec3 u, vec2 s, float r) {
@@ -102,6 +106,16 @@ float shadow() {
 void main() {
   vec3 N = normalize(vN), E = normalize(uEye-vW);
   if (!gl_FrontFacing)N = -N;
+  if (uMode>2.5) {
+    // light that grows along a route, with pulses that leave a tail
+    if (vC.r*.996109+vC.g*.003891 > uHead)discard;
+    float f = fract(uTime*.5-vT.x);
+    float p = max(exp(-f*6.), smoothstep(.96, 1., f));
+    float rim = .7+.3*max(dot(N, E), 0.);
+    vec3 c = uDark>.5 ? mix(uFx*.3, mix(uFx, vec3(1.), .5), p):mix(uFx, vec3(1.), p*.6);
+    o = vec4(pow(c*rim, vec3(1./2.2)), uVis);
+    return;
+  }
   if (uMode>1.5) {
     // light paths
     float f = fract(vT.x-uTime*.5+vT.y);
@@ -181,6 +195,10 @@ void main() {
     c = mix(c, hc*(.25+.75*max(dot(N, E), 0.))*1.25+c*.22, hs*.82);
   }
   c = aces(c*uExpo);
+  if (uMelt>.5) {
+    o = vec4(pow(c, vec3(1./2.2)), uVis);
+    return;
+  }
   o = vec4(mix(pow(uBg, vec3(1./2.2)), pow(c, vec3(1./2.2)), uVis), 1.);
 }`
 
@@ -189,12 +207,42 @@ export const SHADOW_VERTEX_SHADER = `#version 300 es
 layout(location = 0) in vec3 aP;
 uniform mat4 uVP;
 uniform vec3 uOff;
+uniform float uTurn;
 void main() {
-  gl_Position = uVP*vec4(aP+uOff, 1.);
+  gl_Position = uVP*vec4(aP*vec3(uTurn, 1., uTurn)+uOff, 1.);
 }`
 
 /** Shadows need no color. */
 export const SHADOW_FRAGMENT_SHADER = `#version 300 es
 precision mediump float;
 void main() {
+}`
+
+/** One glowing dot for every pulse. The dot faces the visitor and sits just in front of its cable. */
+export const GLOW_VERTEX_SHADER = `#version 300 es
+precision highp float;
+layout(location = 0) in vec4 aDot;
+layout(location = 1) in vec4 aTint;
+uniform mat4 uVP;
+uniform vec3 uEye;
+uniform float uPixels, uLeast;
+out vec4 vTint;
+void main() {
+  vec3 d = uEye-aDot.xyz;
+  gl_Position = uVP*vec4(aDot.xyz+d*min(.5, aDot.w*.35/max(length(d), .001)), 1.);
+  gl_PointSize = clamp(uPixels*aDot.w/max(gl_Position.w, .001), uLeast, uLeast*9.);
+  vTint = aTint;
+}`
+
+export const GLOW_FRAGMENT_SHADER = `#version 300 es
+precision highp float;
+in vec4 vTint;
+uniform float uDark;
+out vec4 o;
+void main() {
+  float d = length(gl_PointCoord-.5)*2.;
+  if (d > 1.)discard;
+  float halo = exp(-d*d*4.5)*(1.-d*d), core = smoothstep(.42, .16, d);
+  vec3 c = pow(uDark>.5 ? mix(vTint.rgb, vec3(1.), core*.85):mix(vTint.rgb, vec3(1.), core*.9), vec3(1./2.2));
+  o = vec4(c, vTint.a*max(halo*(uDark>.5 ? .75:.85), core));
 }`

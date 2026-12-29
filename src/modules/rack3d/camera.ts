@@ -11,6 +11,10 @@ export type Shot = {
   pitch: number
   /** The labels go above and below, so a wide model can fill the width. */
   labelsAbove?: boolean
+  /** A wider or narrower lens than the usual one, in radians. */
+  lens?: number
+  /** Stand at this point and look toward the middle of the box. */
+  from?: Vec3
 }
 
 /** Where the camera and the light stand. */
@@ -19,6 +23,9 @@ export type Pose = {
   yaw: number
   pitch: number
   distance: number
+  lens: number
+  /** The visitor stands inside the model, so dragging turns the head. */
+  inside: boolean
   lightAngle: number
   shadowCenter: Vec3
   shadowRadius: number
@@ -33,6 +40,7 @@ export const directionOf = (yaw: number, pitch: number): Vec3 => [
 
 /** Finds the closest position that shows the whole box and leaves room for labels and buttons. */
 export function poseFor(shot: Shot, width: number, height: number): Pose {
+  if (shot.from) return standAt(shot, shot.from, width / height)
   const wide = width >= 720
   const side = wide && !shot.labelsAbove ? Math.min(196, width * 0.2) : 16
   const top = wide ? (shot.labelsAbove ? 90 : 66) : 58
@@ -49,11 +57,13 @@ export function poseFor(shot: Shot, width: number, height: number): Pose {
   const direction = directionOf(shot.yaw, shot.pitch)
   const right = normalize(cross([0, 1, 0], direction))
   const up = cross(direction, right)
-  const slope = Math.tan(LENS / 2)
+  const lens = shot.lens ?? LENS
+  const slope = Math.tan(lens / 2)
   const aspect = width / height
 
   let target = center
   let distance = 10
+  const usable = { width: 2 * usableWidth, height: 2 * usableHeight }
   /** The screen area the box covers from this far, or null when the camera is inside the box. */
   const area = (from: number) => {
     const xs: number[] = []
@@ -68,18 +78,19 @@ export function poseFor(shot: Shot, width: number, height: number): Pose {
     return { left: Math.min(...xs), right: Math.max(...xs), down: Math.min(...ys), up: Math.max(...ys) }
   }
 
+  const fits = (from: number) => {
+    const covers = area(from)
+    return !!covers && covers.right - covers.left < usable.width && covers.up - covers.down < usable.height
+  }
+
   // Each round finds the distance, then moves the target to center the box in the free space.
   for (let round = 0; round < 6; round += 1) {
     let near = 0.1
     let far = 400
+    while (far < 6000 && !fits(far)) far *= 2
     for (let i = 0; i < 40; i += 1) {
       const middle = (near + far) / 2
-      const covers = area(middle)
-      const fits =
-        covers &&
-        covers.right - covers.left < 2 * usableWidth &&
-        covers.up - covers.down < 2 * usableHeight
-      if (fits) far = middle
+      if (fits(middle)) far = middle
       else near = middle
     }
     distance = far
@@ -96,9 +107,29 @@ export function poseFor(shot: Shot, width: number, height: number): Pose {
     yaw: shot.yaw,
     pitch: shot.pitch,
     distance,
+    lens,
+    inside: false,
     lightAngle: shot.yaw - 0.5,
     shadowCenter: center,
     shadowRadius: Math.max(1.3, (length(subtract(high, low)) / 2) * 1.12),
+  }
+}
+
+/** The view of someone who stands at `from`. A narrow screen gets a wider lens. */
+function standAt({ low, high, lens = 1, yaw }: Shot, from: Vec3, aspect: number): Pose {
+  const target = mix(low, high, 0.5)
+  const back = subtract(from, target)
+  const distance = length(back)
+  return {
+    target,
+    yaw: Math.atan2(back[0], back[2]),
+    pitch: Math.asin(back[1] / distance),
+    distance,
+    lens: Math.min(1.35, aspect < 1.2 ? lens * 1.2 : lens),
+    inside: true,
+    lightAngle: yaw,
+    shadowCenter: target,
+    shadowRadius: distance,
   }
 }
 
@@ -116,6 +147,8 @@ export function mixPoses(a: Pose, b: Pose, t: number): Pose {
     pitch: between(a.pitch, b.pitch),
     // Even steps in scale look steadier than even steps in distance.
     distance: Math.exp(between(Math.log(a.distance), Math.log(b.distance))),
+    lens: between(a.lens, b.lens),
+    inside: t < 1 ? false : b.inside,
     lightAngle: between(a.lightAngle, b.lightAngle),
     shadowCenter: mix(a.shadowCenter, b.shadowCenter, t),
     shadowRadius: between(a.shadowRadius, b.shadowRadius),

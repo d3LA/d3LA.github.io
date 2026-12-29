@@ -3,6 +3,8 @@
 import { VERTEX_SIZE, type Geometry, type Part } from './geometry'
 import {
   FRAGMENT_SHADER,
+  GLOW_FRAGMENT_SHADER,
+  GLOW_VERTEX_SHADER,
   SHADOW_FRAGMENT_SHADER,
   SHADOW_VERTEX_SHADER,
   VERTEX_SHADER,
@@ -13,6 +15,8 @@ const SHADOW_SIZE = 2048
 /** The paint of every part sits in a 64 by 64 picture, one dot for each part. */
 const PAINT_SIZE = 64
 const BYTES = 32
+/** A shadow wider than this belongs to a room. */
+const ROOM = 30
 
 export type Mesh = {
   vertexArray: WebGLVertexArrayObject
@@ -31,14 +35,22 @@ export type Item = {
   dim: number
   /** Drawn as a see-through shell. */
   ghost: boolean
+  /** How far a solid object has turned to glass, from 0 to 1. */
+  glass: number
   /** The first row of this object in the paint picture. */
   paintRow: number
   castsShadow: boolean
   isFloor: boolean
+  /** Turned half way around, for a rack that faces the other way. */
+  turned: boolean
   /** Stops a click from reaching what is behind it. */
   blocksClicks: boolean
   /** Set for light paths only. */
   light: Vec3 | null
+  /** How much of a route is lit, from 0 to 1. Null draws the light as one piece. */
+  grown: number | null
+  /** How much wider this light gets for every unit of distance. */
+  swell: number
 }
 
 export type Theme = { background: Vec3; ghost: Vec3; exposure: number; dark: boolean }
@@ -53,7 +65,14 @@ export type Frame = {
   theme: Theme
   /** Half the width of the soft shadow on the floor. */
   footprint: number
+  /** How far past the model the view goes, or null for the usual distance. */
+  reach: number | null
+  /** Objects that come or go let the ones behind them show through. */
+  melts: boolean
+  glows: Glow[]
 }
+/** One bright dot: where it is, how wide, its color and how strong. */
+export type Glow = { at: Vec3; width: number; rgb: Vec3; strength: number }
 export type Hit = { item: Item; part: Part; distance: number }
 
 type Program = { program: WebGLProgram; uniforms: Record<string, WebGLUniformLocation | null> }
@@ -67,13 +86,16 @@ export class Renderer {
   private readonly gl: WebGL2RenderingContext
   private readonly main: Program
   private readonly shadow: Program
+  private readonly glow: Program
+  private readonly glowArray: WebGLVertexArrayObject
+  private readonly glowBuffer: WebGLBuffer
   private readonly shadowTexture: WebGLTexture
   private readonly shadowFrame: WebGLFramebuffer
   private readonly paintTexture: WebGLTexture
   private readonly paintBytes = new Uint8Array(PAINT_SIZE * PAINT_SIZE * 4)
   private readonly colorSheet: WebGLTexture
   private readonly surfaceSheet: WebGLTexture
-  private readonly sheetSize: number
+  private readonly dot: [number, number]
   private view = new Float32Array(16)
   private nextRow = 0
 
@@ -84,6 +106,16 @@ export class Renderer {
     this.gl = gl
     this.main = this.link(VERTEX_SHADER, FRAGMENT_SHADER)
     this.shadow = this.link(SHADOW_VERTEX_SHADER, SHADOW_FRAGMENT_SHADER)
+    this.glow = this.link(GLOW_VERTEX_SHADER, GLOW_FRAGMENT_SHADER)
+    this.glowArray = gl.createVertexArray()
+    this.glowBuffer = gl.createBuffer()
+    gl.bindVertexArray(this.glowArray)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.glowBuffer)
+    for (const [index, offset] of [[0, 0], [1, 16]]) {
+      gl.enableVertexAttribArray(index)
+      gl.vertexAttribPointer(index, 4, gl.FLOAT, false, 32, offset)
+    }
+    gl.bindVertexArray(null)
 
     this.shadowTexture = gl.createTexture()
     gl.bindTexture(gl.TEXTURE_2D, this.shadowTexture)
@@ -109,7 +141,7 @@ export class Renderer {
 
     this.colorSheet = this.sheet(sheets.color, gl.SRGB8_ALPHA8)
     this.surfaceSheet = this.sheet(sheets.surface, gl.RGBA8)
-    this.sheetSize = sheets.color.width
+    this.dot = [0.75 / sheets.color.width, 0.75 / sheets.color.height]
   }
 
   private link(vertexSource: string, fragmentSource: string): Program {
@@ -218,13 +250,18 @@ export class Renderer {
       visible: 1,
       dim: 0,
       ghost: false,
+      glass: 0,
       paintRow: this.nextRow,
       castsShadow: true,
       isFloor: false,
+      turned: false,
       blocksClicks: false,
       light: null,
+      grown: null,
+      swell: 0,
       ...extra,
     }
+    if (item.ghost) item.glass = 1
     this.nextRow += mesh.parts.length + 1
     if (this.nextRow > PAINT_SIZE * PAINT_SIZE) throw new Error('There are more parts than paint rows')
     this.items.push(item)
@@ -278,20 +315,24 @@ export class Renderer {
     const { eye, target, lightAngle, shadowCenter, shadowRadius, theme } = frame
     const { uniforms } = this.main
     const shown = this.items.filter((item) => item.visible > 0.01)
-    const solid = shown.filter((item) => !item.ghost && !item.light)
-    const ghosts = shown.filter((item) => item.ghost && !item.light)
+    const solid = shown.filter((item) => item.glass < 0.99 && !item.light)
+    const ghosts = shown.filter((item) => item.glass > 0.01 && !item.light)
     const lights = shown.filter((item) => item.light)
 
     const distance = length(subtract(eye, target))
     const aspect = this.canvas.width / this.canvas.height
-    const lens = perspective(frame.angle, aspect, Math.max(0.02, distance * 0.05), distance + 60)
+    const reach = frame.reach ?? 60
+    // In a room, things right beside the camera must not be cut off.
+    const near = Math.min(frame.reach ? 0.8 : Infinity, Math.max(0.02, distance * 0.05))
+    const lens = perspective(frame.angle, aspect, near, distance + reach)
     this.view = multiply(lens, lookAt(eye, target, [0, 1, 0]))
     const sin = Math.sin(lightAngle)
     const cos = Math.cos(lightAngle)
     const key = normalize([sin * 0.55 - cos * 0.5, 1.05, cos * 0.55 + sin * 0.5])
+    const height = shadowRadius > ROOM ? shadowRadius * 1.6 : 45
     const fromLight = multiply(
-      orthographic(shadowRadius, 1, 90),
-      lookAt(add(shadowCenter, scale(key, 45)), shadowCenter, [0, 0, -1]),
+      orthographic(shadowRadius, 1, 2 * height),
+      lookAt(add(shadowCenter, scale(key, height)), shadowCenter, [0, 0, -1]),
     )
 
     gl.enable(gl.DEPTH_TEST)
@@ -328,17 +369,22 @@ export class Renderer {
     gl.uniform1f(uniforms.uTime, frame.time)
     gl.uniform1f(uniforms.uDark, theme.dark ? 1 : 0)
     gl.uniform1f(uniforms.uFoot, frame.footprint)
-    gl.uniform2f(uniforms.uTx, 0.75 / this.sheetSize, 0.75 / this.sheetSize)
+    gl.uniform2fv(uniforms.uTx, this.dot)
 
-    for (const item of solid) this.drawItem(item, item.isFloor ? 1 : 0)
+    const melting = (item: Item) => frame.melts && item.visible * (1 - item.glass) < 0.99
+    gl.uniform1f(uniforms.uMelt, 0)
+    for (const item of solid) if (!melting(item)) this.drawItem(item, item.isFloor ? 1 : 0)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+    if (frame.melts) this.drawMelting(solid.filter(melting))
     gl.depthMask(false)
     gl.disable(gl.CULL_FACE)
-    for (const item of ghosts) this.drawItem(item, 0)
+    for (const item of ghosts) this.drawItem(item, 0, true)
+    gl.depthFunc(gl.LESS)
     gl.enable(gl.CULL_FACE)
     gl.depthMask(true)
-    for (const item of lights) this.drawItem(item, 2)
+    for (const item of lights) this.drawItem(item, item.grown === null ? 2 : 3)
+    if (frame.glows.length) this.drawGlows(frame)
     gl.disable(gl.BLEND)
     gl.bindVertexArray(null)
 
@@ -362,6 +408,7 @@ export class Renderer {
     for (const item of solid) {
       if (!item.castsShadow || item.visible <= 0.5) continue
       gl.uniform3fv(uniforms.uOff, item.offset)
+      gl.uniform1f(uniforms.uTurn, item.turned ? -1 : 1)
       gl.bindVertexArray(item.mesh.vertexArray)
       gl.drawElements(gl.TRIANGLES, item.mesh.count, gl.UNSIGNED_INT, 0)
     }
@@ -371,16 +418,54 @@ export class Renderer {
     this.shadowIsOld = false
   }
 
-  /** `mode` is 0 for a part, 1 for the floor and 2 for moving light. */
-  private drawItem(item: Item, mode: 0 | 1 | 2) {
+  /** Draws what comes or goes. Its nearest surface goes first, so its own far side stays hidden. */
+  private drawMelting(items: Item[]) {
+    const { gl } = this
+    gl.depthFunc(gl.LEQUAL)
+    gl.uniform1f(this.main.uniforms.uMelt, 1)
+    for (const item of items) {
+      gl.colorMask(false, false, false, false)
+      this.drawItem(item, 0)
+      gl.colorMask(true, true, true, true)
+      this.drawItem(item, 0)
+    }
+    gl.uniform1f(this.main.uniforms.uMelt, 0)
+  }
+
+  /** Draws the pulses on the cables. */
+  private drawGlows({ glows, eye, angle, theme }: Frame) {
+    const { gl } = this
+    const { program, uniforms } = this.glow
+    const dots = new Float32Array(glows.length * 8)
+    glows.forEach(({ at, width, rgb, strength }, i) => dots.set([...at, width, ...rgb, strength], i * 8))
+    gl.useProgram(program)
+    gl.uniformMatrix4fv(uniforms.uVP, false, this.view)
+    gl.uniform3fv(uniforms.uEye, eye)
+    gl.uniform1f(uniforms.uPixels, this.canvas.height / (2 * Math.tan(angle / 2)))
+    gl.uniform1f(uniforms.uLeast, Math.max(5, (this.canvas.height / this.canvas.clientHeight || 1) * 7))
+    gl.uniform1f(uniforms.uDark, theme.dark ? 1 : 0)
+    if (theme.dark) gl.blendFunc(gl.SRC_ALPHA, gl.ONE)
+    gl.depthMask(false)
+    gl.bindVertexArray(this.glowArray)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.glowBuffer)
+    gl.bufferData(gl.ARRAY_BUFFER, dots, gl.DYNAMIC_DRAW)
+    gl.drawArrays(gl.POINTS, 0, glows.length)
+    gl.depthMask(true)
+  }
+
+  /** `mode` is 0 for a part, 1 for the floor, 2 for light in one piece and 3 for light that grows. */
+  private drawItem(item: Item, mode: 0 | 1 | 2 | 3, asGlass = false) {
     const { gl } = this
     const { uniforms } = this.main
     gl.uniform1f(uniforms.uMode, mode)
-    gl.uniform1f(uniforms.uGhost, item.ghost && !item.light ? 1 : 0)
-    gl.uniform1f(uniforms.uVis, item.visible)
+    gl.uniform1f(uniforms.uGhost, asGlass ? 1 : 0)
+    gl.uniform1f(uniforms.uVis, item.light ? item.visible : item.visible * (asGlass ? item.glass : 1 - item.glass))
+    if (item.grown !== null) gl.uniform1f(uniforms.uHead, item.grown)
+    gl.uniform1f(uniforms.uSwell, item.swell)
     gl.uniform1f(uniforms.uDim, item.dim)
     gl.uniform1f(uniforms.uBase, item.paintRow)
     gl.uniform3fv(uniforms.uOff, item.offset)
+    gl.uniform1f(uniforms.uTurn, item.turned ? -1 : 1)
     if (item.light) gl.uniform3fv(uniforms.uFx, item.light)
     gl.bindVertexArray(item.mesh.vertexArray)
     gl.drawElements(gl.TRIANGLES, item.mesh.count, gl.UNSIGNED_INT, 0)
@@ -406,9 +491,10 @@ export class Renderer {
         let enter = 0
         let leave = 1e9
         for (let k = 0; k < 3; k += 1) {
+          const side = item.turned && k !== 1 ? -1 : 1
           const start = eye[k] - item.offset[k]
-          const one = (part.min[k] - start) / direction[k]
-          const two = (part.max[k] - start) / direction[k]
+          const one = (side * part.min[k] - start) / direction[k]
+          const two = (side * part.max[k] - start) / direction[k]
           enter = Math.max(enter, Math.min(one, two))
           leave = Math.min(leave, Math.max(one, two))
         }

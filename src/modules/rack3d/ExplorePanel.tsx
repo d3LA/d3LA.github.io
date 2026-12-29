@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { FactList, Text } from './Text'
 import { partText, titleOf, viewText } from './facts'
 import { LAYOUTS, superchipOf } from './layout'
@@ -86,6 +87,12 @@ function NextViews({ state, dispatch }: Pick<Props, 'state' | 'dispatch'>) {
       return [
         button('Open a compute tray', { type: 'open tray', tray: state.tray }, true),
         button('Open a switch tray', { type: 'open switch tray', tray: state.switchTray }, false),
+        // The hall is built from the one-rack version.
+        state.system === 'nvl72' && (
+          <Link key="hall" className="rk-btn" to="/systems/gb200-data-hall">
+            See it in a data hall
+          </Link>
+        ),
       ]
   }
 }

@@ -9,6 +9,7 @@ import { TracePanel } from './TracePanel'
 import { STEPS, partText, titleOf } from './facts'
 import type { System } from './layout'
 import { planFor, type PartBoxes, type Plan } from './plan'
+import { useHeaderHeight } from './useHeaderHeight'
 import { START, reduce, type Mode, type State } from './state'
 import './rack3d.css'
 
@@ -100,19 +101,4 @@ function announcement(state: State, plan: Plan) {
   if (state.mode === 'token') return `${state.step + 1}. ${STEPS[state.system][state.step].title}`
   if (state.mode === 'trace') return 'Trace NVLink between two GPUs'
   return state.part ? `${state.part}. ${partText(state.system, state.part)}` : titleOf(state)
-}
-
-/** On a phone the model stays in view under the site header, so the styles need the header's height. */
-function useHeaderHeight() {
-  const root = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const header = document.querySelector<HTMLElement>('.site-header')
-    if (!header) return
-    const watcher = new ResizeObserver(() => {
-      root.current?.style.setProperty('--head', `${header.offsetHeight}px`)
-    })
-    watcher.observe(header)
-    return () => watcher.disconnect()
-  }, [])
-  return root
 }

@@ -126,7 +126,14 @@ async function usePage() {
     }
   }
 
+  // A button can hide a link, so this reads the links on load and after every button.
+  const links = new Set()
+  const readLinks = () => {
+    for (const link of document.querySelectorAll('a[href^="/"]')) links.add(link.getAttribute('href'))
+  }
+
   checkWidth('on load')
+  readLinks()
   const groups = () => [...main.querySelectorAll('.scenario-group')]
   const steps = () => [...main.querySelectorAll('.scenario-step')]
   const titles = new Set()
@@ -182,6 +189,7 @@ async function usePage() {
     await settle()
     count.buttons += 1
     checkWidth(`after "${name}"`)
+    readLinks()
   }
 
   const heading = main.querySelector('h1')?.textContent
@@ -198,8 +206,8 @@ async function usePage() {
     count.jumps += 1
   }
 
-  const links = [...document.querySelectorAll('a[href^="/"]')].map((link) => link.getAttribute('href'))
-  return { problems, count, links }
+  readLinks()
+  return { problems, count, links: [...links] }
 }
 
 function connect(url) {
