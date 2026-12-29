@@ -21,7 +21,7 @@ export const GREEN = '#8ce26a'
 export const LIT: Finish = [0, 0, 0.5]
 
 /** The same "random" numbers on every visit, so the drawing never changes. */
-function seededRandom(seed: number) {
+export function seededRandom(seed: number) {
   let value = seed
   return () => {
     value = (value * 16807) % 2147483647
@@ -41,7 +41,7 @@ function blankSheet(fill: string) {
 }
 
 /** Ready to draw on both sheets at once. */
-function makePen() {
+export function makePen() {
   const color = blankSheet('#888')
   const surface = blankSheet('rgb(0,150,128)')
   const inks = [color.ink, surface.ink]

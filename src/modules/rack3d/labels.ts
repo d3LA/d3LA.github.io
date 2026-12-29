@@ -1,13 +1,14 @@
 // Keeps the labels beside the parts they name while the model turns. React writes the labels.
 // This file only moves them, because they move on every frame.
-import type { Label } from './plan'
 import type { Vec3 } from './vector'
 
 type Point = { x: number; y: number }
+/** All this layer needs to know about a label. */
+type Label = { at: Vec3 }
 type Placed = { label: Label; box: HTMLElement; line: SVGGElement; width: number; height: number }
 type Spot = Placed & Point
 /** Beside means on whichever side is nearer. */
-type LabelSide = 'beside' | 'left' | 'above'
+export type LabelSide = 'beside' | 'left' | 'above'
 type Rect = Point & { width: number; height: number }
 
 const GAP = 32
@@ -37,15 +38,25 @@ export class LabelLayer {
     this.boxes.style.pointerEvents = isVisible ? '' : 'none'
   }
 
-  /** `side` says where labels go on a large screen. The front view has room on the left. */
-  place(project: (at: Vec3) => Point, width: number, height: number, isNarrow: boolean, side: LabelSide) {
+  /**
+   * `side` says where labels go on a large screen. The front view has room on the left. Labels stay
+   * below `clearTop`.
+   */
+  place(
+    project: (at: Vec3) => Point,
+    width: number,
+    height: number,
+    isNarrow: boolean,
+    side: LabelSide,
+    clearTop = 0,
+  ) {
     const spots = this.placed.map((placed) => ({ ...placed, ...project(placed.label.at) }))
     if (isNarrow) {
-      placeClose(spots, width, height)
+      placeClose(spots, width, height, clearTop)
       return
     }
     if (side === 'above') {
-      placeRows(spots, width, height)
+      placeRows(spots, width, height, clearTop)
       return
     }
     const isLeft = (spot: Spot) => side === 'left' || spot.x < width / 2
@@ -88,18 +99,26 @@ function placeColumn(spots: Spot[], side: 'left' | 'right', width: number, heigh
 }
 
 /** A wide model: one row of labels above it and one below. */
-function placeRows(spots: Spot[], width: number, height: number) {
+function placeRows(spots: Spot[], width: number, height: number, clearTop: number) {
   if (!spots.length) return
   const ys = spots.map((spot) => spot.y)
   const middle = (Math.min(...ys) + Math.max(...ys)) / 2
   for (const isAbove of [true, false]) {
     const row = spots.filter((spot) => spot.y < middle === isAbove).sort((a, b) => a.x - b.x)
     // The buttons keep the last 66 pixels.
-    const y = isAbove ? Math.max(26, Math.min(...ys) - 70) : Math.min(height - 84, Math.max(...ys) + 90)
+    const y = isAbove ? Math.max(26 + clearTop, Math.min(...ys) - 70) : Math.min(height - 84, Math.max(...ys) + 90)
+    const xs: number[] = []
     let free = 12
     for (const spot of row) {
-      const x = Math.min(width - spot.width - 12, Math.max(free, spot.x - spot.width / 2))
-      free = x + spot.width + 10
+      xs.push(Math.min(width - spot.width - 12, Math.max(free, spot.x - spot.width / 2)))
+      free = xs[xs.length - 1] + spot.width + 10
+    }
+    // A full row pushes its labels back to the left.
+    for (let i = row.length - 2; i >= 0; i -= 1) {
+      xs[i] = Math.max(12, Math.min(xs[i], xs[i + 1] - row[i].width - 10))
+    }
+    for (const [i, spot] of row.entries()) {
+      const x = xs[i]
       move(spot.box, x, y - spot.height / 2)
       const edge = y + ((isAbove ? 1 : -1) * spot.height) / 2
       drawLine(spot, `M${(x + spot.width / 2).toFixed(1)} ${edge.toFixed(1)}`)
@@ -122,7 +141,7 @@ function freePlace({ x, y }: Point, taken: Rect[]): Point {
 }
 
 /** Phones: numbered pins on the parts, or a few labels right beside them. */
-function placeClose(spots: Spot[], width: number, height: number) {
+function placeClose(spots: Spot[], width: number, height: number, clearTop: number) {
   spots.sort((a, b) => a.y - b.y)
   const taken: Rect[] = []
   for (const spot of spots) {
@@ -137,7 +156,7 @@ function placeClose(spots: Spot[], width: number, height: number) {
     const x = onRight
       ? Math.min(width - spot.width - 8, spot.x + 18)
       : Math.max(8, spot.x - 18 - spot.width)
-    let y = Math.max(8, Math.min(height - spot.height - 8, spot.y - spot.height - 6))
+    let y = Math.max(8 + clearTop, Math.min(height - spot.height - 8, spot.y - spot.height - 6))
     for (const other of taken) {
       const overlaps =
         x < other.x + other.width &&

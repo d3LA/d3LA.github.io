@@ -627,6 +627,15 @@
     border-color: var(--text);
   }
 
+  a.rk-btn {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  a.rk-btn.main {
+    color: var(--bg);
+  }
+
   .rk-btn[disabled] {
     opacity: 0.4;
     cursor: default;

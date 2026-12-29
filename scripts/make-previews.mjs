@@ -121,6 +121,24 @@ function rack() {
   )
 }
 
+// The hall from above, in the colors of the floor plan: three pods of two rows, GPU racks in the middle.
+function hall({ hall: { PLACES, ROWS, GPU_RACKS, GPUS_PER_RACK } }) {
+  const pods = ROWS / 2
+  const gpus = ((GPU_RACKS / pods) * GPUS_PER_RACK).toLocaleString('en-US')
+  const top = (row) => 71 + Math.floor((row - 1) / 2) * 171 + ((row - 1) % 2) * 106
+  const fills = { gpu: '#9dba6a', support: TEAL, empty: LINE }
+  const racks = PLACES.map(({ kind, row, x }) => {
+    const width = kind === 'support' ? 18 : 12
+    return `<rect x="${211 + x * 2.45 - width / 2}" y="${top(row)}" width="${width}" height="40" rx="3" fill="${fills[kind]}"/>`
+  })
+  const names = Array.from({ length: pods }, (_, pod) => text(211, top(pod * 2 + 1) + 89, 46, '#9dba6a', `${gpus} GPUs`))
+  return (
+    `<rect x="40" y="44" width="342" height="542" rx="18" fill="${PANEL}" stroke="${LINE}" stroke-width="8"/>` +
+    racks.join('') +
+    names.join('')
+  )
+}
+
 // A page that is not listed gets larger text and no drawing.
 const DRAWINGS = {
   '/try': terminal,
@@ -129,6 +147,7 @@ const DRAWINGS = {
   '/learn/scenarios': question,
   '/stack': layers,
   '/systems/gb200-nvl72': rack,
+  '/systems/gb200-data-hall': hall,
   '/notes/reading-nvidia-smi-topo-m': matrix,
   '/notes/thermal-slowdown-vs-power-cap-vs-pwr-brk': clock,
 }

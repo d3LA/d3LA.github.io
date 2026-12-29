@@ -1,8 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback } from 'react'
+import { Viewport } from './Viewport'
 import { LAYOUTS, rackAndNumber, superchipOf } from './layout'
-import type { Label, PartBoxes, Plan } from './plan'
+import type { PartBoxes, Plan } from './plan'
 import { RackScene } from './scene'
 import type { Action, RackView, State } from './state'
+import type { SceneElements } from './viewer'
 
 type Props = {
   state: State
@@ -13,122 +15,30 @@ type Props = {
   onReady: (parts: PartBoxes) => void
 }
 
-/** The 3D view with its labels and buttons. */
+/** The 3D view of the rack with its labels and buttons. */
 export function Stage({ state, plan, dispatch, isNarrow, onNarrow, onReady }: Props) {
-  const stage = useRef<HTMLElement>(null)
-  const labels = useRef<HTMLDivElement>(null)
-  const lines = useRef<SVGSVGElement>(null)
-  const tip = useRef<HTMLDivElement>(null)
-  const scene = useRef<RackScene>(null)
-  const failure = useRef<HTMLDivElement>(null)
-  const [attempt, setAttempt] = useState(0)
   const { system } = state
-
-  useEffect(() => {
-    if (!stage.current || !labels.current || !lines.current || !tip.current) return
-    // A canvas can't be used again after it gives its graphics memory back, so make a new one.
-    const canvas = document.createElement('canvas')
-    canvas.tabIndex = 0
-    canvas.setAttribute('role', 'img')
-    canvas.setAttribute(
-      'aria-label',
-      '3D model of the hardware. Drag or use the arrow keys to turn it. Plus and minus zoom.',
-    )
-    stage.current.prepend(canvas)
-    const elements = {
-      stage: stage.current,
-      canvas,
-      labels: labels.current,
-      lines: lines.current,
-      tip: tip.current,
-    }
-    let view: RackScene
-    try {
-      view = new RackScene(system, elements, dispatch, onNarrow)
-    } catch (error) {
-      console.warn(error)
-      canvas.remove()
-      if (failure.current) failure.current.hidden = false
-      return
-    }
-    // The browser can take the graphics memory away. Start again when it gives it back.
-    canvas.addEventListener('webglcontextlost', (event) => event.preventDefault())
-    canvas.addEventListener('webglcontextrestored', () => setAttempt((n) => n + 1))
-    scene.current = view
-    onReady(view.parts)
-    return () => {
-      scene.current = null
-      canvas.remove()
-      view.dispose()
-    }
-  }, [system, attempt, dispatch, onNarrow, onReady])
-
-  // Runs after React has written the labels, because the scene measures them.
-  useLayoutEffect(() => scene.current?.show(plan), [plan])
-  useLayoutEffect(() => scene.current?.readLabels(), [isNarrow])
-
+  const create = useCallback(
+    (elements: SceneElements, narrow: (isNarrow: boolean) => void) =>
+      new RackScene(system, elements, dispatch, narrow),
+    [system, dispatch],
+  )
+  const ready = useCallback((scene: RackScene) => onReady(scene.parts), [onReady])
   return (
-    <section className="stage" ref={stage} aria-label="3D view">
-      <svg className="lines" ref={lines} aria-hidden="true">
-        {plan.labels.map((label, i) => (
-          <g key={`${i} ${label.text}`} className={label.isAlert ? 'hot' : undefined}>
-            <path />
-            <circle r="3.2" />
-          </g>
-        ))}
-      </svg>
-      <div ref={labels}>
-        {plan.labels.map((label, i) => (
-          <LabelBox
-            key={`${i} ${label.text}`}
-            label={label}
-            pin={isNarrow && plan.labels.length > 3 && !label.isAlert ? i + 1 : null}
-            isSelected={label.action?.type === 'select part' && label.action.name === state.part}
-            dispatch={dispatch}
-          />
-        ))}
-      </div>
+    <Viewport
+      plan={plan}
+      create={create}
+      onReady={ready}
+      onNarrow={onNarrow}
+      isNarrow={isNarrow}
+      dispatch={dispatch}
+      isSelected={({ action }) => action?.type === 'select part' && action.name === state.part}
+      about="3D model of the hardware. Drag or use the arrow keys to turn it. Plus and minus zoom."
+      fallback="The 3D model needs WebGL2, which this browser has turned off. The rack map and every page of text still work."
+    >
       <Breadcrumbs state={state} dispatch={dispatch} />
       <ViewButtons state={state} dispatch={dispatch} />
-      <div className="zoom">
-        <button type="button" className="rk-pill z" aria-label="Zoom in" onClick={() => scene.current?.zoom(0.8)}>
-          +
-        </button>
-        <button type="button" className="rk-pill z" aria-label="Zoom out" onClick={() => scene.current?.zoom(1.25)}>
-          −
-        </button>
-        <button
-          type="button"
-          className="rk-pill"
-          aria-label="Reset the camera"
-          onClick={() => scene.current?.resetCamera()}
-        >
-          ⟲
-        </button>
-      </div>
-      <div className="tip" ref={tip} hidden />
-      <div className="nogl" ref={failure} hidden>
-        The 3D model needs WebGL2, which this browser has turned off. The rack map and every page of text
-        still work.
-      </div>
-    </section>
-  )
-}
-
-type LabelBoxProps = {
-  label: Label
-  pin: number | null
-  isSelected: boolean
-  dispatch: (action: Action) => void
-}
-
-function LabelBox({ label: { text, action, isAlert }, pin, isSelected, dispatch }: LabelBoxProps) {
-  const className = ['lb', isAlert && 'hot', pin && 'pin', isSelected && 'sel'].filter(Boolean).join(' ')
-  if (!action) return <div className={className}>{pin ?? text}</div>
-  return (
-    <button type="button" className={className} aria-label={text} onClick={() => dispatch(action)}>
-      {pin ?? text}
-    </button>
+    </Viewport>
   )
 }
 

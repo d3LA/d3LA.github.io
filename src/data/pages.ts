@@ -60,6 +60,13 @@ export const pages: Page[] = [
       'Explore an NVIDIA GB200 NVL72 in 3D. Open a tray, follow one token or break a part and see which GPUs it reaches.',
   },
   {
+    path: '/systems/gb200-data-hall',
+    kicker: 'Interactive 3D model',
+    title: 'AI data hall',
+    summary:
+      'Walk through a hall with 3,456 GPUs in 3D. Follow data from one chip to the whole hall, watch power and cooling run or break a part.',
+  },
+  {
     path: '/notes',
     kicker: 'Building in public',
     title: 'Notes',
