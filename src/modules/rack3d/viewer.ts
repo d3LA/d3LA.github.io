@@ -185,6 +185,14 @@ export abstract class Viewer<P extends BasePlan> {
   protected reachFor(): number | null {
     return null
   }
+  /** In a room, things right beside the camera must not be cut off. */
+  protected closestFor(): number | null {
+    return null
+  }
+  /** On a drawing with less width than this, close labels become numbers. */
+  protected narrowBelow() {
+    return NARROW
+  }
   /** Items that stay in place until everything else has moved. */
   protected abstract leavesLast(item: Item): boolean
   /** Where labels go on a large screen. */
@@ -335,8 +343,9 @@ export abstract class Viewer<P extends BasePlan> {
 
   /** Keeps the last picture on top of the new one and lets it fade. */
   private dropVeil() {
-    // The copy needs one more picture, which takes too long on a computer without a graphics chip.
-    if (this.lastCost > 250) return
+    // The copy needs one more picture. That takes too long on a computer without a graphics chip,
+    // and while the last picture is still being drawn.
+    if (this.lastCost > 250 || !this.renderer.isReady()) return
     const { canvas } = this.elements
     this.veil ??= document.createElement('canvas')
     const { veil } = this
@@ -519,8 +528,9 @@ export abstract class Viewer<P extends BasePlan> {
       const share = to.arrives !== undefined && brightens ? pass(lit, to.arrives - 0.02, to.arrives + 0.07) : pass(t, 0.1, 0.65)
       item.dim = from.dim + (to.dim - from.dim) * share
     }
+    // The last pose stays the same object, so the shadows rest once the camera does.
+    if (this.pose !== pose) this.renderer.shadowIsOld = true
     this.pose = pose
-    if (t < 1 || rest === 0) this.renderer.shadowIsOld = true
     this.labels.show(t > 0.9)
     if (this.plan) this.onLight?.(lit, this.plan)
     if (t < 1 || rest < 1) return
@@ -595,12 +605,13 @@ export abstract class Viewer<P extends BasePlan> {
       theme: this.theme,
       footprint: this.footprintFor(plan),
       reach: this.reachFor(),
+      closest: this.closestFor(),
       melts: this.flies,
       glows: this.glows(),
     })
     const { width, height } = this
     const project = (at: Vec3) => this.renderer.project(at, width, height)
-    this.labels.place(project, width, height, width < NARROW, this.sideFor(plan), plan.clearTop)
+    this.labels.place(project, width, height, width < this.narrowBelow(), this.sideFor(plan), plan.clearTop)
   }
 
   // ---- Size, theme and visibility ----
@@ -658,7 +669,7 @@ export abstract class Viewer<P extends BasePlan> {
     this.height = h
     this.elements.lines.setAttribute('viewBox', `0 0 ${w} ${h}`)
     this.renderer.resize(w, h, this.density)
-    this.onNarrow(w < NARROW)
+    this.onNarrow(w < this.narrowBelow())
     if (!this.plan || !this.pose) return
     const goal = poseFor(this.plan.shot, w, h)
     goal.yaw = shortWay(this.pose.yaw, goal.yaw)

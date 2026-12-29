@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { Layout } from './components/Layout'
 import { pages, tabTitle } from './data/pages'
 import { newAddressFor } from './oldLinks'
+import { Center } from './pages/Center'
 import { Learn } from './pages/Learn'
 import { Hall } from './pages/Hall'
 import { Home } from './pages/Home'
@@ -35,6 +36,7 @@ function Site() {
         <Route path="/stack" element={<Stack />} />
         <Route path="/systems/gb200-nvl72" element={<Rack />} />
         <Route path="/systems/gb200-data-hall" element={<Hall />} />
+        <Route path="/systems/ai-data-center" element={<Center />} />
         <Route path="/notes" element={<NotesIndex />} />
         <Route path="/notes/:slug" element={<NoteDetail />} />
         <Route path="*" element={<NotFound />} />

@@ -67,6 +67,8 @@ export type Frame = {
   footprint: number
   /** How far past the model the view goes, or null for the usual distance. */
   reach: number | null
+  /** The nearest thing to the camera that still shows, or null for a share of the distance. */
+  closest: number | null
   /** Objects that come or go let the ones behind them show through. */
   melts: boolean
   glows: Glow[]
@@ -322,8 +324,7 @@ export class Renderer {
     const distance = length(subtract(eye, target))
     const aspect = this.canvas.width / this.canvas.height
     const reach = frame.reach ?? 60
-    // In a room, things right beside the camera must not be cut off.
-    const near = Math.min(frame.reach ? 0.8 : Infinity, Math.max(0.02, distance * 0.05))
+    const near = Math.min(frame.closest ?? Infinity, Math.max(0.02, distance * 0.05))
     const lens = perspective(frame.angle, aspect, near, distance + reach)
     this.view = multiply(lens, lookAt(eye, target, [0, 1, 0]))
     const sin = Math.sin(lightAngle)

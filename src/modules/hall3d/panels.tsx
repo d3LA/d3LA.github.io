@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { PinList, StepDots, Tabs } from '../rack3d/PanelParts'
 import { EvidenceTag, FactList, Text } from '../rack3d/Text'
 import { SpeedLadder } from './SpeedLadder'
 import { FAULTS, faultOf } from './faults'
@@ -32,6 +33,9 @@ export function ExplorePanel({ state, dispatch, labels, isNarrow }: Props & { la
             <button type="button" className="rk-btn" onClick={() => dispatch({ type: 'mode', mode: 'data' })}>
               Follow the data
             </button>
+            <Link className="rk-btn" to="/systems/ai-data-center">
+              See a whole data center
+            </Link>
           </div>
         )
       )}
@@ -66,25 +70,6 @@ function MachineButtons({ machine: { kind, n }, dispatch }: { machine: Machine; 
   )
 }
 
-/** On a phone the drawing shows numbers, and this list says what they are. */
-export function PinList({ labels, dispatch }: { labels: Label[]; dispatch: Props['dispatch'] }) {
-  return (
-    <>
-      <h3>On the drawing</h3>
-      <ul className="rk-list">
-        {labels.map(({ text, action, isAlert }, i) => (
-          <li key={`${i} ${text}`}>
-            <button type="button" disabled={!action} onClick={() => action && dispatch(action)}>
-              <span className="n">{isAlert ? '!' : i + 1}</span>
-              <Text>{text}</Text>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </>
-  )
-}
-
 export function JourneyPanel({ state: { journey, step }, dispatch }: Props) {
   const { intro, steps } = JOURNEYS[journey]
   const { title, text, note, evidence, source, level, scene } = steps[step]
@@ -98,18 +83,7 @@ export function JourneyPanel({ state: { journey, step }, dispatch }: Props) {
         value={journey}
         onChange={(id) => dispatch({ type: 'journey', journey: id })}
       />
-      <div className="dots" role="group" aria-label="Steps">
-        {steps.map((other, i) => (
-          <button
-            key={other.title}
-            type="button"
-            className={i < step ? 'done' : undefined}
-            aria-current={i === step ? 'step' : undefined}
-            aria-label={`Step ${i + 1}: ${other.title}`}
-            onClick={() => goTo(i)}
-          />
-        ))}
-      </div>
+      <StepDots titles={steps.map((other) => other.title)} step={step} onStep={goTo} />
       {step === 0 && <p className="small">{intro}</p>}
       <h2>
         {step + 1}. {title}
@@ -247,25 +221,6 @@ export function FaultPanel({ state: { fault, target }, dispatch }: Props) {
         </p>
       </div>
     </>
-  )
-}
-
-type TabsProps<T extends string> = {
-  label: string
-  options: { id: T; name: string }[]
-  value: T
-  onChange: (id: T) => void
-}
-
-function Tabs<T extends string>({ label, options, value, onChange }: TabsProps<T>) {
-  return (
-    <div className="systems tabs" role="group" aria-label={label}>
-      {options.map(({ id, name }) => (
-        <button key={id} type="button" aria-pressed={id === value} onClick={() => onChange(id)}>
-          {name}
-        </button>
-      ))}
-    </div>
   )
 }
 

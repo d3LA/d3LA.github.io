@@ -8,6 +8,7 @@ type Props<A, P extends BasePlan & { labels: Label<A>[] }, V extends Viewer<P>> 
   plan: P
   /** Builds the scene. It must stay the same function until the model itself changes. */
   create: (elements: SceneElements, onNarrow: (isNarrow: boolean) => void) => V
+  /** The scene draws nothing until the next new plan, so make one here. */
   onReady: (scene: V) => void
   onNarrow: (isNarrow: boolean) => void
   isNarrow: boolean

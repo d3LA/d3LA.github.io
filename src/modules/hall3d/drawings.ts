@@ -34,7 +34,8 @@ function join(left: HTMLCanvasElement, right: HTMLCanvasElement) {
   return canvas
 }
 
-function drawHall(pen: Pen) {
+/** Every device and surface of the hall, on one sheet. */
+export function drawHall(pen: Pen) {
   const { area, rect, disc, grid } = pen
   const random = seededRandom(11)
 

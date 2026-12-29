@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { PinList } from '../rack3d/PanelParts'
+import { MotionOffer, Player } from '../rack3d/Player'
 import { Viewport } from '../rack3d/Viewport'
 import type { PartBoxes } from '../rack3d/plan'
 import { useHeaderHeight } from '../rack3d/useHeaderHeight'
 import type { SceneElements } from '../rack3d/viewer'
 import { FloorMap } from './FloorMap'
-import { MotionOffer, Player } from './Player'
 import { faultOf } from './faults'
 import { JOURNEYS } from './journeys'
 import { machineName } from './layout'
-import { ExplorePanel, FaultPanel, JourneyPanel, PinList, RunPanel, Sources } from './panels'
+import { ExplorePanel, FaultPanel, JourneyPanel, RunPanel, Sources } from './panels'
 import { planFor } from './plan'
 import { HallScene } from './scene'
 import { START, reduce, type Action, type Mode, type State, type View } from './state'
@@ -76,6 +77,7 @@ export function HallModel() {
     setParts(view.parts)
   }, [])
 
+  const { steps } = JOURNEYS[state.journey]
   return (
     <div className={`rack3d hall3d mode-${state.mode}`} ref={root}>
       <div className="controls">
@@ -105,7 +107,18 @@ export function HallModel() {
           fallback="The 3D model needs WebGL2, which this browser has turned off. The floor plan and every page of text still work."
         >
           {state.mode === 'explore' && <ViewButtons state={state} dispatch={dispatch} />}
-          {state.mode === 'data' && <Player state={state} dispatch={dispatch} counter={counter} />}
+          {state.mode === 'data' && (
+            <Player
+              step={state.step}
+              count={steps.length}
+              title={steps[state.step].title}
+              counts={steps[state.step].count?.what}
+              isPlaying={state.isPlaying}
+              onStep={(step) => dispatch({ type: 'step', step })}
+              onPlay={() => dispatch({ type: 'play' })}
+              counter={counter}
+            />
+          )}
         </Viewport>
         <aside className="panel" ref={panel} aria-label="Details">
           {state.mode === 'explore' && (

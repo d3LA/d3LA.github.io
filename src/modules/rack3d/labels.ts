@@ -7,8 +7,8 @@ type Point = { x: number; y: number }
 type Label = { at: Vec3 }
 type Placed = { label: Label; box: HTMLElement; line: SVGGElement; width: number; height: number }
 type Spot = Placed & Point
-/** Beside means on whichever side is nearer. */
-export type LabelSide = 'beside' | 'left' | 'above'
+/** Beside means on whichever side is nearer. Close means right at the part. */
+export type LabelSide = 'beside' | 'left' | 'above' | 'close'
 type Rect = Point & { width: number; height: number }
 
 const GAP = 32
@@ -51,7 +51,7 @@ export class LabelLayer {
     clearTop = 0,
   ) {
     const spots = this.placed.map((placed) => ({ ...placed, ...project(placed.label.at) }))
-    if (isNarrow) {
+    if (isNarrow || side === 'close') {
       placeClose(spots, width, height, clearTop)
       return
     }
@@ -140,7 +140,7 @@ function freePlace({ x, y }: Point, taken: Rect[]): Point {
   return { x, y }
 }
 
-/** Phones: numbered pins on the parts, or a few labels right beside them. */
+/** Numbered pins on the parts, or labels right beside them. */
 function placeClose(spots: Spot[], width: number, height: number, clearTop: number) {
   spots.sort((a, b) => a.y - b.y)
   const taken: Rect[] = []
