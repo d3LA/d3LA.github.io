@@ -51,6 +51,8 @@ export type Frame = {
   shadowRadius: number
   time: number
   theme: Theme
+  /** Half the width of the soft shadow on the floor. */
+  footprint: number
 }
 export type Hit = { item: Item; part: Part; distance: number }
 
@@ -325,6 +327,7 @@ export class Renderer {
     gl.uniform1f(uniforms.uExpo, theme.exposure)
     gl.uniform1f(uniforms.uTime, frame.time)
     gl.uniform1f(uniforms.uDark, theme.dark ? 1 : 0)
+    gl.uniform1f(uniforms.uFoot, frame.footprint)
     gl.uniform2f(uniforms.uTx, 0.75 / this.sheetSize, 0.75 / this.sheetSize)
 
     for (const item of solid) this.drawItem(item, item.isFloor ? 1 : 0)

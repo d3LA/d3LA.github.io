@@ -1,35 +1,44 @@
 import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { SLOTS, gpuIndex, laneChip, laneTray, type Slot, type SlotKind } from './layout'
+import {
+  LAYOUTS,
+  capital,
+  gpuIndex,
+  gpusPerTray,
+  isSameRack,
+  laneChip,
+  nameOf,
+  rackAndNumber,
+  switchTrayFor,
+  type Slot,
+} from './layout'
 import type { Plan } from './plan'
 import type { Action, State } from './state'
 
-const NAMES: Record<SlotKind, string> = {
-  compute: 'Compute tray',
-  switch: 'NVLink switch tray',
-  shelf: 'Power shelf',
-  management: 'Management switch',
-}
-/** GPUs in a compute tray, chips in a switch tray and one block for the rest. */
-const CELLS: Record<SlotKind, number> = { compute: 4, switch: 2, shelf: 1, management: 1 }
 const FIRST_FOCUS = 8
 
 type Props = { state: State; plan: Plan; dispatch: (action: Action) => void }
 
-/** The whole rack from the front as 37 buttons. It works without the 3D model. */
+/** Every machine from the front, as buttons. It works without the 3D model. */
 export function RackMap({ state, plan, dispatch }: Props) {
   // Tab stops once at the map. The arrow keys move inside it.
   const [focused, setFocused] = useState(FIRST_FOCUS)
   const rows = useRef<HTMLDivElement>(null)
+  const layout = LAYOUTS[state.system]
+  const racks = layout.rackX.map((_, i) => i + 1)
 
   const onKeyDown = (event: KeyboardEvent) => {
-    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key]
-    if (!step || !rows.current) return
-    event.preventDefault()
+    if (!rows.current) return
     const all = [...rows.current.querySelectorAll('button')]
-    // A phone hides the power shelves and management switches.
+    // A phone hides everything that isn't a compute or switch tray.
     const visible = all.filter((row) => row.offsetParent)
+    // With two racks, left and right go to the same place in the other one.
+    const across = racks.length > 1 ? visible.length / racks.length : 1
+    const step = { ArrowDown: 1, ArrowRight: across, ArrowUp: -1, ArrowLeft: -across }[event.key]
+    if (!step) return
+    event.preventDefault()
     const at = visible.findIndex((row) => row === document.activeElement)
-    const next = visible[Math.min(visible.length - 1, Math.max(0, at + step))]
+    const next = visible[at + step]
+    if (!next) return
     setFocused(all.indexOf(next))
     next.focus()
   }
@@ -37,39 +46,49 @@ export function RackMap({ state, plan, dispatch }: Props) {
   const onClick = (event: MouseEvent, i: number) => {
     const cell = event.target instanceof HTMLElement ? event.target.dataset.cell : undefined
     setFocused(i)
-    const { kind, n } = SLOTS[i]
+    const { kind, n } = layout.slots[i]
     dispatch({ type: 'choose', kind, n, cell: cell ? Number(cell) : null })
+  }
+
+  const row = (slot: Slot, i: number) => {
+    const { kind, n } = slot
+    const count = kind === 'compute' ? gpusPerTray(layout) : kind === 'switch' ? 2 : 1
+    const cells = Array.from({ length: count }, (_, cell) => cellState(state, plan, slot, cell))
+    const said = cells.find((cell) => cell?.says)?.says
+    const words = nameOf(layout, kind, n)
+    const name = kind === 'switch' ? `NVLink ${words}` : capital(words)
+    const { number } = rackAndNumber(layout, kind, n)
+    return (
+      <button
+        key={`${kind} ${n}`}
+        type="button"
+        className={`row ${kind}`}
+        tabIndex={i === focused ? 0 : -1}
+        aria-current={isOpen(state, plan, slot)}
+        aria-label={said ? `${name}, ${said}` : name}
+        onClick={(event) => onClick(event, i)}
+      >
+        <b>{kind === 'compute' ? number : kind === 'switch' ? `S${number}` : ''}</b>
+        <span className="g">
+          {cells.map((cell, at) => (
+            <i key={at} data-cell={at} className={cell?.look} />
+          ))}
+        </span>
+      </button>
+    )
   }
 
   return (
     <section className="map" aria-label="Rack map">
       <h2>Rack map</h2>
-      <div className="rows" ref={rows} onKeyDown={onKeyDown}>
-        {SLOTS.map((slot, i) => {
-          const cells = Array.from({ length: CELLS[slot.kind] }, (_, cell) => cellState(state, plan, slot, cell))
-          const said = cells.find((cell) => cell?.says)?.says
-          const name = `${NAMES[slot.kind]} ${slot.n}`
-          return (
-            <button
-              key={name}
-              type="button"
-              className={`row ${slot.kind}`}
-              tabIndex={i === focused ? 0 : -1}
-              aria-current={isOpen(state, plan, slot)}
-              aria-label={said ? `${name}, ${said}` : name}
-              onClick={(event) => onClick(event, i)}
-            >
-              <b>{slot.kind === 'compute' ? slot.n : slot.kind === 'switch' ? `S${slot.n}` : ''}</b>
-              <span className="g">
-                {cells.map((cell, n) => (
-                  <i key={n} data-cell={n} className={cell?.look} />
-                ))}
-              </span>
-            </button>
-          )
-        })}
+      <div className={racks.length > 1 ? 'racks pair' : 'racks'} ref={rows} onKeyDown={onKeyDown}>
+        {racks.map((rack) => (
+          <div key={rack} className="rows" role="group" aria-label={`Rack ${rack}`}>
+            {layout.slots.map((slot, i) => slot.rack === rack && row(slot, i))}
+          </div>
+        ))}
       </div>
-      <MapKey plan={plan} />
+      <MapKey plan={plan} gpus={gpusPerTray(layout)} />
     </section>
   )
 }
@@ -81,7 +100,7 @@ function isOpen(state: State, plan: Plan, { kind, n }: Slot) {
   return n === plan.openTray || (isSendingLinks && n === state.tray)
 }
 
-type Cell = { look: 'lost' | 'slower' | 'bad' | 'end' | 'off'; says?: string }
+type Cell = { look: 'lost' | 'slower' | 'bad' | 'cable' | 'end' | 'off'; says?: string }
 
 /** How one GPU or chip looks on the map, and what a screen reader says about it. */
 function cellState(state: State, plan: Plan, { kind, n }: Slot, cell: number): Cell | undefined {
@@ -91,21 +110,31 @@ function cellState(state: State, plan: Plan, { kind, n }: Slot, cell: number): C
       (fault === 'switch' && kind === 'switch' && n === target.switchTray) ||
       (fault === 'shelf' && kind === 'shelf' && n === target.shelf)
     if (isFailed) return { look: 'bad', says: 'failed' }
-    const health = kind === 'compute' ? plan.report.gpus[gpuIndex(n, cell)] : 'working'
-    return health === 'working' ? undefined : { look: health, says: health }
+    if (kind === 'switch' && plan.cableEnds.some((end) => end.switchTray === n && end.chip === cell)) {
+      return { look: 'cable', says: 'one end of the cable' }
+    }
+    const layout = LAYOUTS[state.system]
+    const health = kind === 'compute' ? plan.report.gpus[gpuIndex(layout, n, cell)] : 'working'
+    if (health === 'working') return undefined
+    return { look: health, says: health === 'slower' ? (plan.report.amber?.toLowerCase() ?? health) : health }
   }
   if (state.mode === 'trace') {
     if (kind === 'compute') {
       const end = (['a', 'b'] as const).find((key) => state[key].tray === n && state[key].gpu === cell)
       if (end) return { look: 'end', says: `GPU ${end.toUpperCase()}` }
     }
-    const isOnPath = kind === 'switch' && n === laneTray(state.lane) && cell === laneChip(state.lane)
+    const layout = LAYOUTS[state.system]
+    const stops = isSameRack(layout, state.a, state.b) ? [state.a] : [state.a, state.b]
+    const isOnPath =
+      kind === 'switch' &&
+      cell === laneChip(state.lane) &&
+      stops.some(({ tray }) => switchTrayFor(layout, tray, state.lane) === n)
     return isOnPath ? { look: 'end' } : { look: 'off' }
   }
   return undefined
 }
 
-function MapKey({ plan: { report } }: { plan: Plan }) {
+function MapKey({ plan: { report, cableEnds }, gpus }: { plan: Plan; gpus: number }) {
   if (report) {
     return (
       <div className="key">
@@ -116,13 +145,19 @@ function MapKey({ plan: { report } }: { plan: Plan }) {
         {report.slower > 0 && (
           <span>
             <i className="key-slower" />
-            Slower
+            {report.amber ?? 'Slower'}
           </span>
         )}
         <span>
           <i className="key-lost" />
           Lost or failed
         </span>
+        {cableEnds.length > 0 && (
+          <span>
+            <i className="key-cable" />
+            Cable end
+          </span>
+        )}
       </div>
     )
   }
@@ -130,7 +165,7 @@ function MapKey({ plan: { report } }: { plan: Plan }) {
     <div className="key">
       <span>
         <i className="key-gpu" />
-        Compute tray, 4 GPUs
+        Compute tray, {gpus} GPUs
       </span>
       <span>
         <i className="key-switch" />

@@ -1,5 +1,7 @@
 // Every fact on the page with the public source behind it.
+import { CATALINA_PARTS, CATALINA_STEPS, CATALINA_VIEWS } from './catalina/facts'
 import type { FaultKind } from './faults'
+import { LAYOUTS, capital, nameOf, rackAndNumber, type System } from './layout'
 import type { State, View } from './state'
 
 export type Evidence = 'documented' | 'calculated' | 'inferred'
@@ -54,12 +56,30 @@ export const SOURCES = {
     title: 'SemiAnalysis, GB200 Hardware Architecture (free part)',
     url: 'https://newsletter.semianalysis.com/p/gb200-hardware-architecture-and-component',
   },
+  catalinaSlides: {
+    title: 'Meta, Catalina slides at Hot Chips 2025',
+    url: 'https://hc2025.hotchips.org/assets/program/tutorials/HC2025.T1DCRacks.S6.Arnold_Bowman.pdf',
+  },
+  catalinaTray: {
+    title: 'Meta, Catalina Compute Tray specification at the Open Compute Project',
+    url: 'https://www.opencompute.org/documents/catalina-compute-tray-ocp-specification-v1d33-pdf-1/',
+  },
+  metaBlog: {
+    title: 'Meta, How its infrastructure changed with AI',
+    url: 'https://engineering.fb.com/2025/09/29/data-infrastructure/metas-infrastructure-evolution-and-the-advent-of-ai/',
+  },
+  twoRackGuide: {
+    title: 'NVIDIA GB200 NVL Multi-Node Tuning Guide, 36x2 and 72x1 systems',
+    url: 'https://docs.nvidia.com/multi-node-nvlink-systems/multi-node-tuning-guide/system.html',
+  },
 }
 export type SourceId = keyof typeof SOURCES
 /** What it is, the fact, how we know it and where it comes from. */
 export type Fact = [name: string, value: string, evidence: Evidence, source: SourceId]
 
-export const VIEW_TEXT: Record<View, { title: string; text: string; facts: Fact[] }> = {
+export type ViewText = { title: string; text: string; facts: Fact[] }
+
+const NVL72_VIEWS: Partial<Record<View, ViewText>> = {
   rack: {
     title: 'One rack, 72 GPUs',
     text: 'Eighteen compute trays hold the GPUs. Nine NVLink switch trays sit in the middle and connect them, so all 72 GPUs can work on one job. Open any tray to go inside it.',
@@ -167,11 +187,23 @@ export const VIEW_TEXT: Record<View, { title: string; text: string; facts: Fact[
   },
 }
 
-export function titleOf({ view, tray, gpu, switchTray }: State) {
-  if (view === 'tray') return `Compute tray ${tray}`
-  if (view === 'switch') return `NVLink switch tray ${switchTray}`
-  if (view === 'package') return `Blackwell GPU ${gpu}, tray ${tray}`
-  return VIEW_TEXT[view].title
+export function viewText(system: System, view: View): ViewText {
+  const own = system === 'nvl72' ? undefined : CATALINA_VIEWS[view]
+  const found = own ?? NVL72_VIEWS[view]
+  if (!found) throw new Error(`There is no text for ${view}`)
+  return found
+}
+
+export function titleOf({ system, view, tray, gpu, switchTray }: State) {
+  const layout = LAYOUTS[system]
+  if (view === 'tray') return capital(nameOf(layout, 'compute', tray))
+  if (view === 'switch') return `NVLink ${nameOf(layout, 'switch', switchTray)}`
+  if (view === 'package') {
+    const { rack, number } = rackAndNumber(layout, 'compute', tray)
+    const place = layout.rackX.length > 1 ? `rack ${rack}, tray ${number}` : `tray ${number}`
+    return `Blackwell GPU ${gpu}, ${place}`
+  }
+  return viewText(system, view).title
 }
 
 /** One line about each part. The first pattern that matches the part's name wins. */
@@ -229,7 +261,10 @@ const PART_TEXT: [RegExp, string][] = [
   [/^Power cable entry/, 'Where the rack’s power cables come in.'],
 ]
 
-export const partText = (name: string) => PART_TEXT.find(([pattern]) => pattern.test(name))?.[1] ?? ''
+export function partText(system: System, name: string) {
+  const texts = system === 'nvl72' ? PART_TEXT : [...CATALINA_PARTS, ...PART_TEXT]
+  return texts.find(([pattern]) => pattern.test(name))?.[1] ?? ''
+}
 
 export type Step = {
   title: string
@@ -239,11 +274,11 @@ export type Step = {
   source: SourceId
   view: View
   /** The part that this step relies on. */
-  breaks: Extract<FaultKind, 'tray' | 'gpu' | 'link' | 'switch'> | null
+  breaks: Extract<FaultKind, 'tray' | 'gpu' | 'link' | 'switch' | 'trunk'> | null
 }
 
 /** The path of one token through the rack. */
-export const STEPS: Step[] = [
+const NVL72_STEPS: Step[] = [
   {
     title: 'A prompt arrives',
     text: 'A question reaches a compute tray over the network, through a BlueField-3 card at the front.',
@@ -308,3 +343,5 @@ export const STEPS: Step[] = [
     breaks: 'tray',
   },
 ]
+
+export const STEPS: Record<System, Step[]> = { nvl72: NVL72_STEPS, catalina: CATALINA_STEPS }

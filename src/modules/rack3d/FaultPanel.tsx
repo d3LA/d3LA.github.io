@@ -1,9 +1,9 @@
 import { EvidenceTag, FactList, Text } from './Text'
 import { SOURCES } from './facts'
-import { FAULTS, type Report } from './faults'
-import { SWITCH_TRAYS, TRAYS } from './layout'
-import { GpuPicker, Stepper } from './Pickers'
-import type { Action, State } from './state'
+import { FAULTS, faultReport, type FaultOptions, type Report } from './faults'
+import { LAYOUTS, type System } from './layout'
+import { Choice, GpuPicker, MachinePicker, Stepper } from './Pickers'
+import { START, type Action, type State } from './state'
 
 type Props = { state: State; dispatch: (action: Action) => void }
 
@@ -11,9 +11,13 @@ export function FaultPanel({ state, dispatch, report }: Props & { report: Report
   return (
     <>
       <h2>Break a part</h2>
-      <p>Choose what fails. Red GPUs are lost and amber GPUs run slower.</p>
+      <p>
+        {state.system === 'nvl72'
+          ? 'Choose what fails. Red GPUs are lost and amber GPUs run slower.'
+          : 'Choose what fails. Red GPUs are lost. Amber GPUs still work, with less speed or with a warning.'}
+      </p>
       <div className="faults" role="group" aria-label="What fails">
-        {FAULTS.map(({ id, name }) => (
+        {FAULTS[state.system].map(({ id, name }) => (
           <button
             key={id}
             type="button"
@@ -33,6 +37,7 @@ export function FaultPanel({ state, dispatch, report }: Props & { report: Report
         <Text>{report.summary}</Text>{' '}
         <EvidenceTag evidence={report.evidence} source={report.sources[0]} />
       </p>
+      <Comparison state={state} dispatch={dispatch} />
       <h3>From silicon to tokens</h3>
       <FactList facts={report.rows} />
       {report.note && (
@@ -58,32 +63,78 @@ export function FaultPanel({ state, dispatch, report }: Props & { report: Report
   )
 }
 
-/** Which part breaks: a GPU, a tray, a cartridge or a shelf. */
-function TargetPicker({ state: { fault, target }, dispatch }: Props) {
+const SYSTEM_NAMES: Record<System, string> = { nvl72: 'one rack', catalina: 'two racks' }
+
+/** The same fault in the other system. */
+function Comparison({ state: { system, fault }, dispatch }: Props) {
+  const other = system === 'nvl72' ? 'catalina' : 'nvl72'
+  if (!FAULTS[other].some(({ id }) => id === fault)) {
+    if (system === 'nvl72') return null
+    return (
+      <p className="small">
+        One rack has no cables between racks, so this fault can’t happen in an NVL72.
+      </p>
+    )
+  }
+  const { headline } = faultReport(other, fault, START.target, START.options)
+  return (
+    <div className="compare">
+      <p>
+        The same fault with {SYSTEM_NAMES[other]}:{' '}
+        <b>
+          <Text>{headline}</Text>
+        </b>
+      </p>
+      <button type="button" className="rk-btn" onClick={() => dispatch({ type: 'system', system: other })}>
+        Compare with {SYSTEM_NAMES[other]}
+      </button>
+    </div>
+  )
+}
+
+/** Which part breaks: a GPU, a tray, a cable, a cartridge or a shelf. */
+function TargetPicker({ state: { system, fault, target }, dispatch }: Props) {
   const change = (next: Partial<typeof target>) => dispatch({ type: 'target', change: next })
-  const trayStepper = (
-    <Stepper label="Compute tray" value={target.tray} max={TRAYS} onChange={(tray) => change({ tray })} />
+  const layout = LAYOUTS[system]
+  const trayPicker = (
+    <MachinePicker
+      layout={layout}
+      kind="compute"
+      label="Compute tray"
+      value={target.tray}
+      onChange={(tray) => change({ tray })}
+    />
+  )
+  const switchPicker = (
+    <MachinePicker
+      layout={layout}
+      kind="switch"
+      label="Switch tray"
+      value={target.switchTray}
+      onChange={(switchTray) => change({ switchTray })}
+    />
   )
   switch (fault) {
     case 'link':
     case 'gpu':
       return (
         <>
-          {trayStepper}
-          <GpuPicker value={target.gpu} onChange={(gpu) => change({ gpu })} />
+          {trayPicker}
+          <GpuPicker layout={layout} value={target.gpu} onChange={(gpu) => change({ gpu })} />
         </>
       )
     case 'tray':
     case 'leak':
-      return trayStepper
+      return trayPicker
     case 'switch':
+      return switchPicker
+    case 'trunk':
+    case 'miswire':
       return (
-        <Stepper
-          label="Switch tray"
-          value={target.switchTray}
-          max={SWITCH_TRAYS}
-          onChange={(switchTray) => change({ switchTray })}
-        />
+        <>
+          {switchPicker}
+          <Stepper label="Cage" value={target.cage} max={18} onChange={(cage) => change({ cage })} />
+        </>
       )
     case 'cartridge':
       return (
@@ -96,14 +147,79 @@ function TargetPicker({ state: { fault, target }, dispatch }: Props) {
       )
     case 'shelf':
       return (
-        <Stepper label="Power shelf" value={target.shelf} max={8} onChange={(shelf) => change({ shelf })} />
+        <MachinePicker
+          layout={layout}
+          kind="shelf"
+          label="Power shelf"
+          value={target.shelf}
+          onChange={(shelf) => change({ shelf })}
+        />
       )
   }
 }
 
+const SOFTWARE: { value: FaultOptions['software']; text: string }[] = [
+  { value: 'before 2.0', text: 'Before 2.0' },
+  { value: '2.0', text: '2.0 or newer' },
+]
+const RESILIENCY: { value: FaultOptions['resiliency']; text: string }[] = [
+  { value: 'adaptive', text: 'Adaptive' },
+  { value: 'full', text: 'Full speed' },
+  { value: 'user', text: 'Wait for me' },
+]
+const MISTAKES: { value: FaultOptions['mistake']; text: string }[] = [
+  { value: 'tray', text: 'Wrong tray' },
+  { value: 'half', text: 'Wrong half' },
+]
+const LEAKS: { value: FaultOptions['leak']; text: string }[] = [
+  { value: 'plate', text: 'Cold plate' },
+  { value: 'tray', text: 'Tray' },
+  { value: 'rack', text: 'Rack' },
+]
+
 /** Choices that change how far a fault reaches. */
-function Options({ state: { fault, options }, dispatch }: Props) {
-  const change = (next: Partial<typeof options>) => dispatch({ type: 'options', change: next })
+function Options({ state: { system, fault, options }, dispatch }: Props) {
+  const change = (next: Partial<FaultOptions>) => dispatch({ type: 'options', change: next })
+  if (system === 'catalina') {
+    switch (fault) {
+      case 'trunk':
+        return (
+          <>
+            <Check checked={options.hasSpare} onChange={(hasSpare) => change({ hasSpare })}>
+              A spare cable is free
+            </Check>
+            {!options.hasSpare && (
+              <Choice
+                label="Partition mode"
+                options={RESILIENCY}
+                value={options.resiliency}
+                onChange={(resiliency) => change({ resiliency })}
+              />
+            )}
+          </>
+        )
+      case 'miswire':
+        return (
+          <Choice
+            label="Mistake"
+            options={MISTAKES}
+            value={options.mistake}
+            onChange={(mistake) => change({ mistake })}
+          />
+        )
+      case 'leak':
+        return (
+          <Choice
+            label="Sensor"
+            options={LEAKS}
+            value={options.leak}
+            onChange={(leak) => change({ leak })}
+          />
+        )
+      default:
+        return null
+    }
+  }
   if (fault === 'leak') {
     return (
       <Check checked={options.isolateRack} onChange={(isolateRack) => change({ isolateRack })}>
@@ -114,25 +230,12 @@ function Options({ state: { fault, options }, dispatch }: Props) {
   if (fault !== 'switch') return null
   return (
     <>
-      <div className="step" role="group" aria-label="Software">
-        <span>Software</span>
-        <button
-          type="button"
-          className="rk-pill"
-          aria-pressed={options.software === 'before 2.0'}
-          onClick={() => change({ software: 'before 2.0' })}
-        >
-          Before 2.0
-        </button>
-        <button
-          type="button"
-          className="rk-pill"
-          aria-pressed={options.software === '2.0'}
-          onClick={() => change({ software: '2.0' })}
-        >
-          2.0 or newer
-        </button>
-      </div>
+      <Choice
+        label="Software"
+        options={SOFTWARE}
+        value={options.software}
+        onChange={(software) => change({ software })}
+      />
       {options.software === '2.0' && (
         <Check
           checked={options.primaryController}

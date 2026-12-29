@@ -1,15 +1,16 @@
 import { FactList, Text } from './Text'
-import { VIEW_TEXT, partText, titleOf } from './facts'
-import { SWITCH_TRAYS, TRAYS } from './layout'
+import { partText, titleOf, viewText } from './facts'
+import { LAYOUTS, superchipOf } from './layout'
 import type { Label } from './plan'
-import { superchipOf, type Action, type State } from './state'
-import { Stepper } from './Pickers'
+import { MachinePicker } from './Pickers'
+import type { Action, State } from './state'
 
 type Props = { state: State; dispatch: (action: Action) => void; labels: Label[]; isNarrow: boolean }
 
 export function ExplorePanel({ state, dispatch, labels, isNarrow }: Props) {
-  const { view, tray, switchTray, part } = state
-  const { text, facts } = VIEW_TEXT[view]
+  const { system, view, tray, switchTray, part } = state
+  const { text, facts } = viewText(system, view)
+  const layout = LAYOUTS[system]
   return (
     <>
       <h2>{titleOf(state)}</h2>
@@ -18,9 +19,9 @@ export function ExplorePanel({ state, dispatch, labels, isNarrow }: Props) {
       </p>
       {part && (
         <div className="note">
-          <strong>{part.replace(/^(NVLink cable cartridge|NVLink connector) \d$|, card \d$/, '$1')}</strong>
+          <strong>{part.replace(/^(NVLink cable cartridge|NVLink connector|Empty GPU position|Front-end network card) \d$|, card \d$/, '$1')}</strong>
           <p>
-            <Text>{partText(part)}</Text>
+            <Text>{partText(system, part)}</Text>
           </p>
         </div>
       )}
@@ -28,18 +29,20 @@ export function ExplorePanel({ state, dispatch, labels, isNarrow }: Props) {
         <NextViews state={state} dispatch={dispatch} />
       </div>
       {view === 'tray' && (
-        <Stepper
+        <MachinePicker
+          layout={layout}
+          kind="compute"
           label="Compute tray"
           value={tray}
-          max={TRAYS}
           onChange={(next) => dispatch({ type: 'change tray', tray: next })}
         />
       )}
       {view === 'switch' && (
-        <Stepper
+        <MachinePicker
+          layout={layout}
+          kind="switch"
           label="Switch tray"
           value={switchTray}
-          max={SWITCH_TRAYS}
           onChange={(next) => dispatch({ type: 'change switch tray', tray: next })}
         />
       )}
@@ -52,6 +55,8 @@ export function ExplorePanel({ state, dispatch, labels, isNarrow }: Props) {
 /** The buttons that lead one level deeper. */
 function NextViews({ state, dispatch }: Pick<Props, 'state' | 'dispatch'>) {
   const { view, gpu, platesLifted } = state
+  const { gpusPerSuperchip } = LAYOUTS[state.system]
+  const chip = superchipOf(LAYOUTS[state.system], gpu)
   const button = (text: string, action: Action, isMain: boolean) => (
     <button
       key={text}
@@ -66,15 +71,15 @@ function NextViews({ state, dispatch }: Pick<Props, 'state' | 'dispatch'>) {
   switch (view) {
     case 'tray':
       return [
-        button('See the superchip', { type: 'open superchip', chip: superchipOf(gpu) }, true),
+        button('See the superchip', { type: 'open superchip', chip }, true),
         button(lift, { type: 'lift plates' }, false),
       ]
     case 'switch':
       return button(lift, { type: 'lift plates' }, true)
     case 'chip':
-      return [0, 1]
-        .map((i) => superchipOf(gpu) * 2 + i)
-        .map((n, i) => button(`Go into GPU ${n}`, { type: 'open GPU', gpu: n }, i === 0))
+      return Array.from({ length: gpusPerSuperchip }, (_, i) => chip * gpusPerSuperchip + i).map((n, i) =>
+        button(`Go into GPU ${n}`, { type: 'open GPU', gpu: n }, i === 0),
+      )
     case 'package':
       return button('Break this GPU', { type: 'break', fault: 'gpu' }, true)
     default:
