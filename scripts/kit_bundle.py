@@ -91,6 +91,8 @@ def build(clone: Path, commit: str) -> dict[Path, str]:
         expected = {}
         for sample in samples:
             inputs = input_files(sample["argv"])
+            if any(sample.get("look", "") not in files[name] for name in inputs):
+                raise SystemExit(f"FAIL  {sample['id']} opens at text that is not in every file: {sample['look']!r}")
             expected[sample["id"]] = run(kit, sample["argv"], {name: files[name] for name in inputs})
             for index, change in enumerate(sample["changes"]):
                 changed = {name: files[name] for name in inputs}

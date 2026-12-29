@@ -31,7 +31,7 @@ export function KitLab() {
   const { phase, percent, problem, run, start } = useKit(bundle.code, job)
   const verdict = run ? readVerdict(run) : null
 
-  // After a one-press change, scroll the file to the line that changed.
+  // Scroll to the line that changed, or to the part a sample wants you to see.
   useLayoutEffect(() => {
     if (showLine.current === null || !box.current) return
     const height = Number.parseFloat(getComputedStyle(box.current).lineHeight)
@@ -39,9 +39,13 @@ export function KitLab() {
     showLine.current = null
   })
 
-  function openSample(next: number) {
+  function openFile(next: number, file: number) {
+    const { id, look } = samples[next]
+    const name = inputFiles(samples[next])[file]
+    const lines = (changed[id]?.files[name] ?? ORIGINAL[name]).split('\n')
+    showLine.current = look ? lines.findIndex((line) => line.includes(look)) : 0
     setIndex(next)
-    setFileIndex(0)
+    setFileIndex(file)
   }
 
   function type(text: string) {
@@ -81,7 +85,7 @@ export function KitLab() {
               type="button"
               className={`kit-sample${position === index ? ' active' : ''}`}
               aria-pressed={position === index}
-              onClick={() => openSample(position)}
+              onClick={() => openFile(position, 0)}
             >
               <strong>{item.title}</strong>
               <span className="muted">{item.summary}</span>
@@ -116,7 +120,7 @@ export function KitLab() {
                 type="button"
                 className={position === fileIndex ? 'active' : undefined}
                 aria-pressed={position === fileIndex}
-                onClick={() => setFileIndex(position)}
+                onClick={() => openFile(index, position)}
               >
                 {fileName(name)}
                 {mine?.files[name] === undefined ? null : ' (changed)'}
