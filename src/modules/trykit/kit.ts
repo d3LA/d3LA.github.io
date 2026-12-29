@@ -9,6 +9,8 @@ export type Sample = {
   id: string
   title: string
   summary: string
+  /** The files open at the first line with this text. */
+  look?: string
   argv: string[]
   changes: Change[]
 }
@@ -42,17 +44,21 @@ export function applyEdit(text: string, { after, find, replace, all }: Edit): st
   return at < 0 ? text : text.slice(0, at) + replace + text.slice(at + find.length)
 }
 
-/** The command as the README writes it, with one option on each line. */
+/** The command as the README writes it: options, and files that follow them, start a new line. */
 export function commandText(argv: string[], asJson: boolean): string {
   const words = asJson ? [...argv, '--json'] : argv
-  return `$ gpu-triage ${words.join(' ')}`.replaceAll(' --', ' \\\n    --')
+  const parts = words.map((word, at) => {
+    const isFile = at > 1 && word.startsWith('fixtures/') && !words[at - 1].startsWith('--')
+    return (isFile || word.startsWith('--') ? ' \\\n    ' : ' ') + word
+  })
+  return `$ gpu-triage${parts.join('')}`
 }
 
 export type Verdict = { word: string; tone: 'good' | 'watch' | 'bad'; action: string }
 
 /** Reads the first line and the ACTION line of the report. */
 export function readVerdict({ code, report }: Run): Verdict {
-  const word = report.match(/^(?:NODE \S+\s+TRIAGE|THROTTLE)\s+([A-Z]+)/)?.[1]
+  const word = report.match(/^(?:(?:NODE|NVLINK) \S+\s+TRIAGE|THROTTLE)\s+([A-Z]+)/)?.[1]
   if (!word) return { word: 'NOT READ', tone: 'watch', action: report.trim().split('\n').at(-1) ?? '' }
   const action = report.match(/^ACTION\s+(.+)$/m)?.[1] ?? ''
   const watch = word === 'WARN' || action.startsWith('watch')
