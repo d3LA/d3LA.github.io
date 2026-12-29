@@ -1,4 +1,4 @@
-// The 3D models in order of size.
+// The 3D models: the hardware in order of size, then the work it does.
 import campusDark from '../assets/systems/campus-dark.webp'
 import campusLight from '../assets/systems/campus-light.webp'
 import centerDark from '../assets/systems/center-dark.webp'
@@ -9,6 +9,8 @@ import rackDark from '../assets/systems/rack-dark.webp'
 import rackLight from '../assets/systems/rack-light.webp'
 import regionsDark from '../assets/systems/regions-dark.webp'
 import regionsLight from '../assets/systems/regions-light.webp'
+import trainingDark from '../assets/systems/training-dark.webp'
+import trainingLight from '../assets/systems/training-light.webp'
 
 export type System = {
   path: string
@@ -84,6 +86,18 @@ export const systems: System[] = [
       ['GPUs', '1,769,472'],
       ['Power', 'about 4.2 gigawatts'],
     ],
+    next: 'And this is the work that such machines do',
     picture: { light: regionsLight, dark: regionsDark },
+  },
+  {
+    path: '/systems/ai-training',
+    short: 'Training',
+    title: 'AI training',
+    text: 'One model on 16,384 GPUs, after the published Llama 3 training run. Follow one step, watch one failed GPU stop everybody or find the one that is slow.',
+    facts: [
+      ['GPUs', '16,384 in one job'],
+      ['One step', 'about 6 seconds'],
+    ],
+    picture: { light: trainingLight, dark: trainingDark },
   },
 ]

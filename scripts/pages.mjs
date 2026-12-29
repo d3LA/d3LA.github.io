@@ -37,13 +37,14 @@ const options = { configFile: false, logLevel: 'error' }
 /** What the drawings show: the healthy `nvidia-smi topo -m` matrix, the five layers and the places of the 3D models. */
 export async function loadDrawingData() {
   const load = async (file) => (await runnerImport(`./src/${file}`, options)).module
-  const [faults, stack, hall, center, campus, ...regions] = await Promise.all(
+  const [faults, stack, hall, center, campus, training, ...regions] = await Promise.all(
     [
       'data/faults.ts',
       'data/stack.ts',
       'modules/hall3d/layout.ts',
       'modules/center3d/layout.ts',
       'modules/campus3d/layout.ts',
+      'modules/train3d/layout.ts',
       'modules/region3d/layout.ts',
       'modules/region3d/land.ts',
       'modules/region3d/routes.ts',
@@ -55,6 +56,7 @@ export async function loadDrawingData() {
     hall,
     center,
     campus,
+    training,
     regions: Object.assign({}, ...regions),
   }
 }

@@ -75,7 +75,7 @@ const MOST_GLOWS = 700
 
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2)
 /** From 0 to 1 while `t` passes from `low` to `high`, with a soft start and end. */
-const pass = (t: number, low: number, high: number) => {
+export const pass = (t: number, low: number, high: number) => {
   const x = Math.min(1, Math.max(0, (t - low) / (high - low)))
   return x * x * (3 - 2 * x)
 }
@@ -176,6 +176,8 @@ export abstract class Viewer<P extends BasePlan> {
   /** Shapes the moving light for this plan. */
   protected abstract setFlows(plan: P, looks: Looks): void
   protected abstract applyPaint(plan: P, looks: Looks): void
+  /** Lets a scene change its colors on the way. `t` is the way of the camera and `lit` the way of the light. */
+  protected onMove(_t: number, _lit: number) {}
   protected abstract canSelect(plan: P, item: Item, part: Part): boolean
   protected abstract select(plan: P, hit: Hit | null): void
   protected abstract tipFor(plan: P, hit: Hit): string
@@ -498,6 +500,7 @@ export abstract class Viewer<P extends BasePlan> {
 
   private arrive() {
     this.transition = null
+    this.onMove(1, 1)
     if (this.wantsSway && !this.skipsMotion()) this.sway = { start: performance.now() }
     if (!this.plan) return
     this.onLight?.(1, this.plan)
@@ -532,6 +535,7 @@ export abstract class Viewer<P extends BasePlan> {
     if (this.pose !== pose) this.renderer.shadowIsOld = true
     this.pose = pose
     this.labels.show(t > 0.9)
+    this.onMove(t, lit)
     if (this.plan) this.onLight?.(lit, this.plan)
     if (t < 1 || rest < 1) return
     for (const { item, to } of moves) {

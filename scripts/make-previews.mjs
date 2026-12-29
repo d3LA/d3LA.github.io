@@ -196,6 +196,19 @@ function regions({ regions: { ALL_CAMPUSES, ALL_GPUS, LONG_ROUTES, campusPlace, 
   )
 }
 
+// Every small block is one copy of the model. The bright one is the copy that the page follows.
+function training({ training: { ALL_COPIES, ALL_GPUS, COPIES, HERO } }) {
+  const block = (n) => {
+    const [column, row] = [(n - 1) % 8, Math.floor((n - 1) / 8)]
+    return `<rect x="${11 + column * 51}" y="${20 + row * 26}" width="43" height="18" rx="4" fill="${n === HERO ? AMBER : '#9dba6a'}"/>`
+  }
+  return (
+    ALL_COPIES.map(block).join('') +
+    text(211, 520, 72, TEXT, ALL_GPUS.toLocaleString('en-US')) +
+    text(211, 576, 40, MUTED, `GPUs, ${COPIES} copies`)
+  )
+}
+
 function sizes({ hall, center: site, campus: { CAMPUS_GPUS } }) {
   const number = (value) => value.toLocaleString('en-US')
   return (
@@ -222,6 +235,7 @@ const DRAWINGS = {
   '/systems/ai-data-center': center,
   '/systems/ai-campus': campus,
   '/systems/ai-regions': regions,
+  '/systems/ai-training': training,
   '/systems': sizes,
   '/notes/reading-nvidia-smi-topo-m': matrix,
   '/notes/thermal-slowdown-vs-power-cap-vs-pwr-brk': clock,

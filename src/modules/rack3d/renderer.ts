@@ -95,6 +95,9 @@ export class Renderer {
   private readonly shadowFrame: WebGLFramebuffer
   private readonly paintTexture: WebGLTexture
   private readonly paintBytes = new Uint8Array(PAINT_SIZE * PAINT_SIZE * 4)
+  /** The paint that a move started with, and a mix of both on the way. */
+  private readonly lastPaint = new Uint8Array(PAINT_SIZE * PAINT_SIZE * 4)
+  private readonly mixedPaint = new Uint8Array(PAINT_SIZE * PAINT_SIZE * 4)
   private readonly colorSheet: WebGLTexture
   private readonly surfaceSheet: WebGLTexture
   private readonly dot: [number, number]
@@ -278,10 +281,31 @@ export class Renderer {
     this.paintBytes.fill(0)
   }
 
-  sendPaint() {
+  sendPaint(bytes = this.paintBytes) {
     const { gl } = this
     gl.bindTexture(gl.TEXTURE_2D, this.paintTexture)
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, PAINT_SIZE, PAINT_SIZE, gl.RGBA, gl.UNSIGNED_BYTE, this.paintBytes)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, PAINT_SIZE, PAINT_SIZE, gl.RGBA, gl.UNSIGNED_BYTE, bytes)
+  }
+
+  /** Remembers what is on the screen now, so the next paint can grow out of it. */
+  keepPaint() {
+    this.lastPaint.set(this.mixedPaint)
+  }
+
+  /** Shows a mix of the last paint and the new one, with its own share for every object. */
+  mixPaint(shareOf: (item: Item) => number) {
+    const { lastPaint: a, paintBytes: b, mixedPaint: out } = this
+    for (const item of this.items) {
+      const share = shareOf(item)
+      for (const { id } of item.mesh.parts) {
+        const i = (item.paintRow + id) * 4
+        const [from, to] = [a[i + 3] * (1 - share), b[i + 3] * share]
+        const amount = from + to
+        for (let k = 0; k < 3; k += 1) out[i + k] = amount ? (a[i + k] * from + b[i + k] * to) / amount : 0
+        out[i + 3] = amount
+      }
+    }
+    this.sendPaint(out)
   }
 
   resize(width: number, height: number, density: number) {

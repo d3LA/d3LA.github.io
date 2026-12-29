@@ -110,3 +110,27 @@ export function Slider({ name, value, unit, range: [min, max, step], onChange }:
     </label>
   )
 }
+
+type ChoiceProps<T> = { name: string; options: { value: T; text: string }[]; value: T; onChange: (value: T) => void }
+/** A few options in a row, with one of them chosen. */
+export function Choice<T extends string | number | boolean>({ name, options, value, onChange }: ChoiceProps<T>) {
+  return (
+    <div className="step" role="group" aria-label={name}>
+      <span>{name}</span>
+      <div className="options">
+        {options.map((option) => (
+          <button
+            key={option.text}
+            type="button"
+            className="rk-pill"
+            aria-pressed={option.value === value}
+            aria-label={`${name}: ${option.text}`}
+            onClick={() => onChange(option.value)}
+          >
+            {option.text}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}

@@ -57,7 +57,7 @@ export const JOURNEYS: Record<Journey, { name: string; intro: string; steps: Ste
         scale: 'speed',
         rung: 'inside',
         count: { from: 0, to: STEPS_ALONE, what: 'Steps on its own' },
-        link: CAMPUS_PAGE,
+        link: { to: '/systems/ai-training', name: 'Follow one of these steps' },
       },
       {
         scene: 'leave',
