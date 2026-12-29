@@ -42,15 +42,12 @@ const PAGES: Record<ThingKind, (n: number) => Omit<Page, 'title'> & { title?: st
     facts: [
       ['GPUs', '1,536 racks × 72 = 110,592', 'documented', dsx],
       ['Power', `${COMPUTE_MW} MW for the halls and ${CORE_MW} MW for the network core, both with their cooling`, 'documented', dsx],
-      ['Land', '157 acres. The square here is about 800 m wide.', 'documented', dsx],
+      ['Land', '157 acres', 'documented', dsx],
+      ['Width of the square', 'About 800 m, if the land were square', 'calculated', dsx],
       ['Buildings', '972,500 square feet', 'documented', dsx],
       ['Positions', 'Follow NVIDIA’s picture of the site. Sizes are fitted to the documented areas.', 'inferred', dsx],
-      [
-        'Racks',
-        'The design is for newer NVL72 racks of 198 to 330 kW. The racks here have the shape of the GB200 one.',
-        'documented',
-        dsx,
-      ],
+      ['Racks', 'Newer NVL72 racks of 198 to 330 kW', 'documented', dsx],
+      ['Shape of the racks', 'Drawn like the GB200 one', 'inferred'],
     ],
   }),
   building: () => ({
@@ -131,7 +128,8 @@ const PAGES: Record<ThingKind, (n: number) => Omit<Page, 'title'> & { title?: st
     text: 'Containers full of batteries stand on both sides of the main switchgear. They can smooth the load, bridge a short gap or help the grid.',
     facts: [
       ['Jobs', 'Smooth swings, react to faults, bridge the change to another source, support the grid', 'documented', dsx],
-      ['Size', 'Decided for each site. The number of containers here is our choice.', 'documented', bess],
+      ['Size', 'Decided for each site', 'documented', bess],
+      ['Number of containers', 'Our choice', 'inferred'],
       ['Connected at', '34.5 kV, at the main switchgear', 'documented', dsx],
       ['For the GPUs', 'They are not a UPS for the GPU racks', 'documented', dsx],
     ],
