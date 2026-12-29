@@ -106,57 +106,6 @@
     width: 100%;
   }
 
-  .region-bars {
-    margin: 0 0 14px;
-  }
-
-  .region-bars .way {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 4px 12px;
-    margin: 0 0 10px;
-    font-size: 15px;
-  }
-
-  .region-bars .way b {
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .region-bars .way.now span,
-  .region-bars .way.now b {
-    font-weight: 700;
-  }
-
-  .region-bars .region-rail {
-    grid-column: 1 / -1;
-    display: flex;
-    gap: 2px;
-    height: 12px;
-    border-radius: 3px;
-    overflow: hidden;
-    background: var(--inset);
-  }
-
-  .region-bars .data,
-  .swing-key .data {
-    background: var(--data);
-  }
-
-  .region-bars .moved,
-  .swing-key .moved {
-    background: var(--power);
-  }
-
-  .swing-key i {
-    width: 12px;
-    height: 12px;
-    border: 0;
-    border-radius: 2px;
-    vertical-align: -1px;
-  }
-
   @media (max-width: 860px) {
     .region-plan {
       width: calc(100% - 28px);

@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { Ladder } from '../rack3d/Ladder'
-import { Note, PinList, Slider, StepDots, Tabs } from '../rack3d/PanelParts'
+import { Choice, Note, PinList, Slider, StepDots, Tabs } from '../rack3d/PanelParts'
 import { EvidenceTag, FactList, Text } from '../rack3d/Text'
 import { LoadBars, StepBars } from './charts'
 import { FAULTS, GROUPS, faultOf } from './faults'
@@ -108,29 +108,6 @@ export function JourneyPanel({ state: { journey, step }, dispatch }: Props) {
       </div>
       <Ladder scale={LADDERS[scale]} now={rung} />
     </>
-  )
-}
-
-type ChoiceProps<T> = { name: string; options: { value: T; text: string }[]; value: T; onChange: (value: T) => void }
-function Choice<T extends string | number | boolean>({ name, options, value, onChange }: ChoiceProps<T>) {
-  return (
-    <div className="step" role="group" aria-label={name}>
-      <span>{name}</span>
-      <div className="options">
-        {options.map((option) => (
-          <button
-            key={option.text}
-            type="button"
-            className="rk-pill"
-            aria-pressed={option.value === value}
-            aria-label={`${name}: ${option.text}`}
-            onClick={() => onChange(option.value)}
-          >
-            {option.text}
-          </button>
-        ))}
-      </div>
-    </div>
   )
 }
 

@@ -1,0 +1,163 @@
+/* The training page. It uses the styles of the other pages and adds its own map. */
+.train3d {
+  .copies {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 2px;
+    width: 100%;
+    min-height: 44px;
+    margin: 0 0 12px;
+    padding: 6px;
+    border: 1px solid var(--line2);
+    border-radius: 6px;
+    background: var(--inset);
+    cursor: pointer;
+  }
+
+  .copies i {
+    height: 4px;
+    border-radius: 1px;
+    background: var(--nv);
+  }
+
+  .copies .off {
+    background: var(--line2);
+  }
+
+  .copies .ours {
+    outline: 2px solid var(--data);
+    background: var(--data);
+  }
+
+  .copies .slower {
+    background: var(--power);
+  }
+
+  .copies .broken {
+    background: var(--red);
+  }
+
+  .train-map .plan {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    height: auto;
+    margin: 0 0 12px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .train-map .cell {
+    position: static;
+    display: grid;
+    place-items: center;
+    width: auto;
+    height: auto;
+    min-height: 26px;
+    padding: 0;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .train-map .cell:not(.broken, .slower) {
+    background: var(--nv);
+    color: #fff;
+  }
+
+  [data-theme=dark] & .train-map .cell:not(.broken, .slower) {
+    color: #131311;
+  }
+
+  /* A frame keeps the number readable where stripes would cover it. */
+  .train-map .cell.slower {
+    background: var(--card);
+    box-shadow: inset 0 0 0 3px var(--power);
+    color: var(--text) !important;
+  }
+
+  /* The name of a choice stands above its options. */
+  .step > span {
+    width: 100%;
+  }
+
+  .train-chart {
+    margin: 0 0 14px;
+  }
+
+  .train-chart svg {
+    display: block;
+    width: 100%;
+  }
+
+  .train-chart text {
+    fill: var(--muted);
+    font-size: 11px;
+  }
+
+  .train-chart .busy {
+    fill: var(--data);
+  }
+
+  .train-chart .idle {
+    fill: var(--inset);
+  }
+
+  .train-chart .stop {
+    fill: var(--red);
+  }
+
+  .train-chart i.busy {
+    background: var(--data);
+  }
+
+  .train-chart i.idle {
+    background: var(--inset);
+    box-shadow: inset 0 0 0 1px var(--line2);
+  }
+
+  .train-chart .day {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 12px;
+    margin: 0 0 10px;
+    font-size: 15px;
+  }
+
+  .train-chart .day b {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .train-chart .day.now :is(span, b) {
+    font-weight: 700;
+  }
+
+  .train-chart .day svg {
+    grid-column: 1 / -1;
+    height: 12px;
+    border-radius: 3px;
+  }
+
+  @media (max-width: 860px) {
+    .train-map > :is(.plan, .copies) {
+      width: calc(100% - 28px);
+      margin-inline: 14px;
+    }
+
+    &.mode-explore .train-map > .copies {
+      order: 2;
+    }
+
+    .train-map .cell {
+      min-height: 40px;
+    }
+
+    .train-map .servers,
+    .train-map .gpus {
+      grid-template-columns: repeat(8, 1fr);
+    }
+  }
+}

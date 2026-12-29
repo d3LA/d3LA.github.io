@@ -38,7 +38,7 @@
   display: none;
 }
 
-/* All six on one line of a phone. */
+/* Short names and little space, so a phone needs two lines at most. */
 @media (max-width: 560px) {
   .system-links {
     gap: 0;

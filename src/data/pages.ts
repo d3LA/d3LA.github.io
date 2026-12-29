@@ -57,7 +57,7 @@ export const pages: Page[] = [
     kicker: 'Interactive 3D models',
     title: 'AI systems in 3D',
     summary:
-      'Explore a 72-GPU rack, a data hall, a data center, a campus and four regions in 3D. Follow a token, a training step or a watt, or break a part.',
+      'Explore a 72-GPU rack, a data hall, a data center, a campus and four regions in 3D, and see how one model trains on 16,384 GPUs. Follow a token or a watt, or break a part.',
   },
   {
     path: '/systems/gb200-nvl72',
@@ -93,6 +93,13 @@ export const pages: Page[] = [
     title: 'AI regions',
     summary:
       'Four campuses with 1,769,472 GPUs train one model together in 3D. Follow a training run or a question across an invented country, or make one region fail.',
+  },
+  {
+    path: '/systems/ai-training',
+    kicker: 'Interactive 3D model',
+    title: 'AI training',
+    summary:
+      'See how 16,384 GPUs train one model together in 3D. Follow one training step, watch a failed GPU stop the whole job or find the slow one.',
   },
   {
     path: '/notes',

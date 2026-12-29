@@ -1,31 +1,7 @@
+import { Bars, type Row } from '../rack3d/Bars'
 import { FULL, OWN_LOAD, STEP_SECONDS, share, tenth, whole, type LinkSpeed, type Method } from './numbers'
 import type { State } from './state'
 import { LINKS, METHODS } from './systems'
-
-type Row = { name: string; parts: { value: number; kind: string }[]; text: string; isNow?: boolean }
-/** Bars on one scale, with the name above each bar and the value at its right end. */
-function Bars({ title, about, rows, most }: { title: string; about: string; rows: Row[]; most: number }) {
-  return (
-    <figure className="region-bars">
-      <figcaption>
-        <h3>{title}</h3>
-      </figcaption>
-      <div role="img" aria-label={about}>
-        {rows.map(({ name, parts, text, isNow }) => (
-          <div key={name} className={isNow ? 'way now' : 'way'}>
-            <span>{name}</span>
-            <b>{text}</b>
-            <div className="region-rail">
-              {parts.map(({ value, kind }) => (
-                <i key={kind} className={kind} style={{ width: `${(100 * value) / most}%` }} />
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </figure>
-  )
-}
 
 /** Seconds for one training step with each way of sharing. */
 export function StepBars({ method, link }: { method: Method; link: LinkSpeed }) {
@@ -58,7 +34,7 @@ export function LoadBars({ crowd }: Pick<State, 'crowd'>) {
   return (
     <>
       <Bars title="How busy each campus is, an example" about={rows.map(({ name, text }) => `${name}: ${text}`).join('. ')} rows={rows} most={100} />
-      <p className="swing-key">
+      <p className="swing-key value-key">
         <span>
           <i className="data" /> Own region
         </span>
