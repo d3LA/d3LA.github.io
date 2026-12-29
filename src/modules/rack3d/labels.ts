@@ -6,6 +6,8 @@ import type { Vec3 } from './vector'
 type Point = { x: number; y: number }
 type Placed = { label: Label; box: HTMLElement; line: SVGGElement; width: number; height: number }
 type Spot = Placed & Point
+/** Beside means on whichever side is nearer. */
+type LabelSide = 'beside' | 'left' | 'above'
 type Rect = Point & { width: number; height: number }
 
 const GAP = 32
@@ -35,14 +37,18 @@ export class LabelLayer {
     this.boxes.style.pointerEvents = isVisible ? '' : 'none'
   }
 
-  /** `oneSide` puts every label on the left, where the front view has room. */
-  place(project: (at: Vec3) => Point, width: number, height: number, isNarrow: boolean, oneSide: boolean) {
+  /** `side` says where labels go on a large screen. The front view has room on the left. */
+  place(project: (at: Vec3) => Point, width: number, height: number, isNarrow: boolean, side: LabelSide) {
     const spots = this.placed.map((placed) => ({ ...placed, ...project(placed.label.at) }))
     if (isNarrow) {
       placeClose(spots, width, height)
       return
     }
-    const isLeft = (spot: Spot) => oneSide || spot.x < width / 2
+    if (side === 'above') {
+      placeRows(spots, width, height)
+      return
+    }
+    const isLeft = (spot: Spot) => side === 'left' || spot.x < width / 2
     placeColumn(spots.filter(isLeft), 'left', width, height)
     placeColumn(
       spots.filter((spot) => !isLeft(spot)),
@@ -81,17 +87,47 @@ function placeColumn(spots: Spot[], side: 'left' | 'right', width: number, heigh
   })
 }
 
+/** A wide model: one row of labels above it and one below. */
+function placeRows(spots: Spot[], width: number, height: number) {
+  if (!spots.length) return
+  const ys = spots.map((spot) => spot.y)
+  const middle = (Math.min(...ys) + Math.max(...ys)) / 2
+  for (const isAbove of [true, false]) {
+    const row = spots.filter((spot) => spot.y < middle === isAbove).sort((a, b) => a.x - b.x)
+    // The buttons keep the last 66 pixels.
+    const y = isAbove ? Math.max(26, Math.min(...ys) - 70) : Math.min(height - 84, Math.max(...ys) + 90)
+    let free = 12
+    for (const spot of row) {
+      const x = Math.min(width - spot.width - 12, Math.max(free, spot.x - spot.width / 2))
+      free = x + spot.width + 10
+      move(spot.box, x, y - spot.height / 2)
+      const edge = y + ((isAbove ? 1 : -1) * spot.height) / 2
+      drawLine(spot, `M${(x + spot.width / 2).toFixed(1)} ${edge.toFixed(1)}`)
+    }
+  }
+}
+
+/** The nearest place for a pin that covers no other pin: here, to the right or further down. */
+function freePlace({ x, y }: Point, taken: Rect[]): Point {
+  const size = PIN + 1
+  const isFree = (at: Point) =>
+    taken.every((other) => Math.abs(other.x - at.x) >= size || Math.abs(other.y - at.y) >= size)
+  for (let down = 0; down < 200; down += 5) {
+    for (const right of [0, size]) {
+      const at = { x: x + right, y: y + down }
+      if (isFree(at)) return at
+    }
+  }
+  return { x, y }
+}
+
 /** Phones: numbered pins on the parts, or a few labels right beside them. */
 function placeClose(spots: Spot[], width: number, height: number) {
   spots.sort((a, b) => a.y - b.y)
   const taken: Rect[] = []
   for (const spot of spots) {
     if (spot.box.classList.contains('pin')) {
-      const x = spot.x - PIN / 2
-      let y = spot.y - PIN / 2
-      for (const other of taken) {
-        if (Math.abs(other.x - x) < PIN + 1 && Math.abs(other.y - y) < PIN + 1) y = other.y + PIN + 1
-      }
+      const { x, y } = freePlace({ x: spot.x - PIN / 2, y: spot.y - PIN / 2 }, taken)
       taken.push({ x, y, width: PIN, height: PIN })
       move(spot.box, x, y)
       spot.line.style.display = 'none'

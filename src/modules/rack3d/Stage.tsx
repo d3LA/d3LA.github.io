@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { LAYOUTS, rackAndNumber, superchipOf } from './layout'
 import type { Label, PartBoxes, Plan } from './plan'
 import { RackScene } from './scene'
-import { superchipOf, type Action, type State } from './state'
+import type { Action, RackView, State } from './state'
 
 type Props = {
   state: State
@@ -21,6 +22,7 @@ export function Stage({ state, plan, dispatch, isNarrow, onNarrow, onReady }: Pr
   const scene = useRef<RackScene>(null)
   const failure = useRef<HTMLDivElement>(null)
   const [attempt, setAttempt] = useState(0)
+  const { system } = state
 
   useEffect(() => {
     if (!stage.current || !labels.current || !lines.current || !tip.current) return
@@ -30,7 +32,7 @@ export function Stage({ state, plan, dispatch, isNarrow, onNarrow, onReady }: Pr
     canvas.setAttribute('role', 'img')
     canvas.setAttribute(
       'aria-label',
-      '3D model of the rack. Drag or use the arrow keys to turn it. Plus and minus zoom.',
+      '3D model of the hardware. Drag or use the arrow keys to turn it. Plus and minus zoom.',
     )
     stage.current.prepend(canvas)
     const elements = {
@@ -42,7 +44,7 @@ export function Stage({ state, plan, dispatch, isNarrow, onNarrow, onReady }: Pr
     }
     let view: RackScene
     try {
-      view = new RackScene(elements, dispatch, onNarrow)
+      view = new RackScene(system, elements, dispatch, onNarrow)
     } catch (error) {
       console.warn(error)
       canvas.remove()
@@ -59,7 +61,7 @@ export function Stage({ state, plan, dispatch, isNarrow, onNarrow, onReady }: Pr
       canvas.remove()
       view.dispose()
     }
-  }, [attempt, dispatch, onNarrow, onReady])
+  }, [system, attempt, dispatch, onNarrow, onReady])
 
   // Runs after React has written the labels, because the scene measures them.
   useLayoutEffect(() => scene.current?.show(plan), [plan])
@@ -134,15 +136,23 @@ type ButtonsProps = Pick<Props, 'state' | 'dispatch'>
 
 /** Rack, tray, superchip and GPU: the way back out. */
 function Breadcrumbs({ state, dispatch }: ButtonsProps) {
-  const { mode, view, tray, switchTray, gpu } = state
-  if (mode !== 'explore' || view === 'rack' || view === 'rear' || view === 'xray') return null
-  const path: { text: string; action?: Action }[] = [{ text: 'Rack', action: { type: 'view', view: 'rack' } }]
-  if (view === 'switch') {
-    path.push({ text: `Switch tray ${switchTray}` })
+  const { system, mode, view, tray, switchTray, gpu } = state
+  if (mode !== 'explore' || RACK_VIEWS.has(view)) return null
+  const layout = LAYOUTS[system]
+  const isSwitch = view === 'switch'
+  const { rack, number } = rackAndNumber(
+    layout,
+    isSwitch ? 'switch' : 'compute',
+    isSwitch ? switchTray : tray,
+  )
+  const first = layout.rackX.length > 1 ? `Rack ${rack}` : 'Rack'
+  const path: { text: string; action?: Action }[] = [{ text: first, action: { type: 'view', view: 'rack' } }]
+  if (isSwitch) {
+    path.push({ text: `Switch tray ${number}` })
   } else {
-    path.push({ text: `Tray ${tray}`, action: { type: 'open tray', tray } })
+    path.push({ text: `Tray ${number}`, action: { type: 'open tray', tray } })
     if (view !== 'tray') {
-      path.push({ text: 'Superchip', action: { type: 'open superchip', chip: superchipOf(gpu) } })
+      path.push({ text: 'Superchip', action: { type: 'open superchip', chip: superchipOf(layout, gpu) } })
     }
     if (view === 'package') path.push({ text: `GPU ${gpu}` })
   }
@@ -163,17 +173,21 @@ function Breadcrumbs({ state, dispatch }: ButtonsProps) {
   )
 }
 
-const VIEWS = [
+const VIEWS: { view: RackView; text: string }[] = [
   { view: 'rack', text: 'Front' },
   { view: 'rear', text: 'Rear' },
   { view: 'xray', text: 'See inside' },
-] as const
+]
+/** Two racks also have the pod around them. */
+const PAIR_VIEWS = [...VIEWS, { view: 'pod' as const, text: 'Pod' }]
+const RACK_VIEWS = new Set<State['view']>(PAIR_VIEWS.map(({ view }) => view))
 
-function ViewButtons({ state: { mode, view: current }, dispatch }: ButtonsProps) {
-  if (mode !== 'explore' || !VIEWS.some(({ view }) => view === current)) return null
+function ViewButtons({ state: { system, mode, view: current }, dispatch }: ButtonsProps) {
+  if (mode !== 'explore' || !RACK_VIEWS.has(current)) return null
+  const views = system === 'catalina' ? PAIR_VIEWS : VIEWS
   return (
     <div className="views" role="group" aria-label="View">
-      {VIEWS.map(({ view, text }) => (
+      {views.map(({ view, text }) => (
         <button
           key={view}
           type="button"

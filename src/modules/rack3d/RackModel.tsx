@@ -7,6 +7,7 @@ import { Stage } from './Stage'
 import { TokenPanel } from './TokenPanel'
 import { TracePanel } from './TracePanel'
 import { STEPS, partText, titleOf } from './facts'
+import type { System } from './layout'
 import { planFor, type PartBoxes, type Plan } from './plan'
 import { START, reduce, type Mode, type State } from './state'
 import './rack3d.css'
@@ -18,6 +19,11 @@ const MODES: { mode: Mode; text: string }[] = [
   { mode: 'trace', text: 'Trace NVLink' },
 ]
 
+const SYSTEMS: { system: System; text: string }[] = [
+  { system: 'nvl72', text: 'One rack' },
+  { system: 'catalina', text: 'Two racks' },
+]
+
 export function RackModel() {
   const [state, dispatch] = useReducer(reduce, START)
   const [parts, setParts] = useState<PartBoxes | null>(null)
@@ -27,28 +33,43 @@ export function RackModel() {
   const panel = useRef<HTMLElement>(null)
 
   // A new page of text starts at its top.
-  const page = `${state.mode} ${state.view} ${state.step}`
+  const page = `${state.system} ${state.mode} ${state.view} ${state.step}`
   useEffect(() => {
     if (panel.current) panel.current.scrollTop = 0
   }, [page])
 
   return (
     <div className="rack3d" ref={root}>
-      <nav className="modes" aria-label="What to do with the rack">
-        {MODES.map(({ mode, text }) => (
-          <button
-            key={mode}
-            type="button"
-            aria-pressed={mode === state.mode}
-            onClick={() => dispatch({ type: 'mode', mode })}
-          >
-            {text}
-          </button>
-        ))}
-      </nav>
+      <div className="controls">
+        <nav className="modes" aria-label="What to do with the rack">
+          {MODES.map(({ mode, text }) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={mode === state.mode}
+              onClick={() => dispatch({ type: 'mode', mode })}
+            >
+              {text}
+            </button>
+          ))}
+        </nav>
+        <div className="systems" role="group" aria-label="How the 72 GPUs are built">
+          {SYSTEMS.map(({ system, text }) => (
+            <button
+              key={system}
+              type="button"
+              aria-pressed={system === state.system}
+              onClick={() => dispatch({ type: 'system', system })}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="app">
-        <RackMap state={state} plan={plan} dispatch={dispatch} />
+        <RackMap key={state.system} state={state} plan={plan} dispatch={dispatch} />
         <Stage
+          key={`stage ${state.system}`}
           state={state}
           plan={plan}
           dispatch={dispatch}
@@ -60,7 +81,7 @@ export function RackModel() {
           {state.mode === 'explore' && (
             <ExplorePanel state={state} dispatch={dispatch} labels={plan.labels} isNarrow={isNarrow} />
           )}
-          {state.mode === 'token' && <TokenPanel step={state.step} dispatch={dispatch} />}
+          {state.mode === 'token' && <TokenPanel system={state.system} step={state.step} dispatch={dispatch} />}
           {plan.report && <FaultPanel state={state} dispatch={dispatch} report={plan.report} />}
           {state.mode === 'trace' && <TracePanel state={state} dispatch={dispatch} />}
           <SourceList />
@@ -76,9 +97,9 @@ export function RackModel() {
 /** What a screen reader says after a change. */
 function announcement(state: State, plan: Plan) {
   if (plan.report) return plan.report.headline
-  if (state.mode === 'token') return `${state.step + 1}. ${STEPS[state.step].title}`
+  if (state.mode === 'token') return `${state.step + 1}. ${STEPS[state.system][state.step].title}`
   if (state.mode === 'trace') return 'Trace NVLink between two GPUs'
-  return state.part ? `${state.part}. ${partText(state.part)}` : titleOf(state)
+  return state.part ? `${state.part}. ${partText(state.system, state.part)}` : titleOf(state)
 }
 
 /** On a phone the model stays in view under the site header, so the styles need the header's height. */

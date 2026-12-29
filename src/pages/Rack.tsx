@@ -11,8 +11,8 @@ export function Rack() {
         <p className="kicker">Interactive 3D model</p>
         <h1>GB200 NVL72 rack</h1>
         <p className="lede">
-          Open a tray, follow one token from prompt to answer or break a part and see which of the 72 GPUs
-          it reaches. Every fact is marked documented, calculated or inferred.
+          Open a tray, follow a token or break a part, in one rack or in the two-rack version Meta runs.
+          Every fact is marked documented, calculated or inferred.
         </p>
       </header>
       <Suspense

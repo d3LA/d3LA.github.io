@@ -54,6 +54,7 @@ uniform sampler2D uCol, uMat;
 uniform sampler2DShadow uShadow;
 uniform vec3 uEye, uKey, uBg, uGhostCol, uFx;
 uniform float uGhost, uDim, uVis, uLy, uExpo, uTime, uMode, uDark;
+uniform float uFoot;
 uniform vec2 uTx;
 out vec4 o;
 float sbox(vec3 d, vec3 a, vec3 u, vec2 s, float r) {
@@ -112,14 +113,14 @@ void main() {
   }
   if (uMode>.5) {
     // floor
-    float d = length(vW.xz)/16.;
+    float d = length(vW.xz)/(12.6+uFoot);
     float s = shadow();
     vec3 f = mix(uBg*(uDark>.5 ? 1.55:.97), uBg, smoothstep(.15, 1., d));
     vec2 g = abs(fract(vW.xz/3.)-.5);
     float l = smoothstep(.492, .5, max(g.x, g.y))*(1.-smoothstep(.3, .95, d));
     f *= 1.+l*(uDark>.5 ? .5:-.07);
     f *= mix(uDark>.5 ? .45:.72, 1., s);
-    float ct = 1.-.55*smoothstep(1.25, .55, max(abs(vW.x)/3.4, abs(vW.z)/5.4))*step(-1., vW.y);
+    float ct = 1.-.55*smoothstep(1.25, .55, max(1.+(abs(vW.x)-uFoot)/3.4, abs(vW.z)/5.4))*step(-1., vW.y);
     f *= ct;
     o = vec4(pow(f, vec3(1./2.2)), 1.);
     return;

@@ -4,17 +4,23 @@ import { CPU_X, NIC_X, SIDES, STIFFENER, both, sideBox, slotPlate, type Art } fr
 import { MAT, material } from './materials'
 
 /** The metal case shared by both kinds of tray. `front` names the drawing on the front panel. */
-export function trayShell(g: Geometry, art: Art, front: 'trayFront' | 'switchFront') {
+export function trayShell(
+  g: Geometry,
+  art: Art,
+  front: 'trayFront' | 'switchFront',
+  finish: Material = MAT.gold,
+  hasDeck = true,
+) {
   g.part(
     'Front',
-    () => g.box(-2.2, 2.2, 0.012, 0.418, -0.06, 0, MAT.gold, 0.008, { faces: '+z', area: art[front] }),
+    () => g.box(-2.2, 2.2, 0.012, 0.418, -0.06, 0, finish, 0.008, { faces: '+z', area: art[front] }),
   )
   g.part('', () => {
     both((s) => {
-      g.cylinder([s * 2.29, 0.012, -0.06], 0.115, 0.406, 1, MAT.gold, 24)
+      g.cylinder([s * 2.29, 0.012, -0.06], 0.115, 0.406, 1, finish, 24)
       g.cylinder([s * 2.29, 0.418, -0.06], 0.06, 0.006, 1, MAT.steel2, 16)
-      sideBox(g, s, 2.19, 2.3, 0.012, 0.418, -0.17, -0.06, MAT.gold, 0.01)
-      slotPlate(g, { x: s * 1.17, z: 0.15 }, [2.24, 0.36, 0.13], [1.42, 0.17, 0.08], 0.012, 0.05, MAT.gold)
+      sideBox(g, s, 2.19, 2.3, 0.012, 0.418, -0.17, -0.06, finish, 0.01)
+      slotPlate(g, { x: s * 1.17, z: 0.15 }, [2.24, 0.36, 0.13], [1.42, 0.17, 0.08], 0.012, 0.05, finish)
     })
   })
   g.part('Chassis', () => {
@@ -23,12 +29,7 @@ export function trayShell(g: Geometry, art: Art, front: 'trayFront' | 'switchFro
       sideBox(g, s, 2.17, 2.2, 0.018, 0.418, -7.58, -0.06, MAT.steel, 0.006)
       sideBox(g, s, 2.205, 2.25, 0.1, 0.34, -7.5, -0.4, MAT.steel2, 0.012)
     })
-    g.box(-2.2, 2.2, 0.4, 0.42, -1.05, -0.05, MAT.steel, 0.006)
-    for (let i = 0; i < 9; i += 1) {
-      for (const z of [-0.32, -0.62, -0.92]) {
-        g.cylinder([-2 + i * 0.5 + (z === -0.62 ? 0.12 : 0), 0.419, z], 0.022, 0.006, 1, MAT.steel2, 10)
-      }
-    }
+    if (hasDeck) deck(g)
   })
   g.part(
     'Rear',
@@ -46,6 +47,16 @@ export function trayShell(g: Geometry, art: Art, front: 'trayFront' | 'switchFro
   }
   g.part('Cold water inlet', () => water(-1, MAT.blue))
   g.part('Hot water outlet', () => water(1, MAT.red))
+}
+
+/** The strip of the cover above the front, which stays on in an NVL72. */
+export function deck(g: Geometry) {
+  g.box(-2.2, 2.2, 0.4, 0.42, -1.05, -0.05, MAT.steel, 0.006)
+  for (let i = 0; i < 9; i += 1) {
+    for (const z of [-0.32, -0.62, -0.92]) {
+      g.cylinder([-2 + i * 0.5 + (z === -0.62 ? 0.12 : 0), 0.419, z], 0.022, 0.006, 1, MAT.steel2, 10)
+    }
+  }
 }
 
 /** The top cover. */
@@ -129,20 +140,20 @@ function memoryStacks(g: Geometry, art: Art, cx: number, cz: number) {
   })
 }
 
-/** Everything inside a compute tray except the cold plates. */
-export function trayInside(g: Geometry, art: Art) {
-  GPU_X.forEach((x, i) => {
+/** The bare chips: GPUs with their memory, then the CPUs with theirs. */
+export function chips(g: Geometry, art: Art, gpus: number[]) {
+  gpus.forEach((x, i) => {
     g.part('GPU ' + i, () => {
       gpuPackage(g, x, -6.78)
     })
   })
-  GPU_X.forEach((x, i) => {
+  gpus.forEach((x, i) => {
     g.part('Compute dies, GPU ' + i, () => {
       computeDie(g, art, x, -6.78, -1)
       computeDie(g, art, x, -6.78, 1)
     })
   })
-  GPU_X.forEach((x, i) => {
+  gpus.forEach((x, i) => {
     g.part('HBM3E, GPU ' + i, () => memoryStacks(g, art, x, -6.78))
   })
   CPU_X.forEach((x, i) => {
@@ -176,6 +187,10 @@ export function trayInside(g: Geometry, art: Art) {
       }),
     )
   })
+}
+
+/** The two boards under the chips, with their small parts. */
+export function superchipBoards(g: Geometry, art: Art) {
   g.part(
     'Superchip board',
     () => both((s) => {
@@ -226,13 +241,35 @@ export function trayInside(g: Geometry, art: Art) {
       }
     }),
   )
-  GPU_X.forEach((x, i) => g.part('NVLink connector ' + i, () => {
+}
+
+/** Where the NVLink cables of each GPU leave the tray. */
+export function linkConnectors(g: Geometry, gpus: number[]) {
+  gpus.forEach((x, i) => g.part('NVLink connector ' + i, () => {
       g.box(x - 0.3, x + 0.3, 0.05, 0.36, -7.55, -7.3, MAT.plug, 0.015)
       for (let k = 0; k < 8; k += 1) {
         g.box(x - 0.27 + k * 0.07, x - 0.22 + k * 0.07, 0.1, 0.3, -7.3, -7.285, MAT.cap, 0.002)
       }
     }),
   )
+}
+
+/** The row of eight fans. */
+export function fans(g: Geometry, art: Art) {
+  g.part('Fan modules', () => {
+    for (const [a, b] of [[-2.1, -1.68], [-1.66, -1.24], [-1.22, -0.8], [-0.6, -0.18], [0.18, 0.6], [0.8, 1.22], [1.24, 1.66], [1.68, 2.1]]) {
+      g.box(a, b, 0.02, 0.37, -3.9, -3.34, MAT.black, 0.012, { faces: '+z-z', area: art.fan })
+      g.box(a + 0.03, b - 0.03, 0.37, 0.378, -3.86, -3.66, MAT.dark, 0.003)
+      g.box(a + 0.03, b - 0.03, 0.37, 0.378, -3.58, -3.38, MAT.dark, 0.003)
+    }
+  })
+}
+
+/** Everything inside a compute tray except the cold plates. */
+export function trayInside(g: Geometry, art: Art) {
+  chips(g, art, GPU_X)
+  superchipBoards(g, art)
+  linkConnectors(g, GPU_X)
   NIC_X.forEach((x, i) => g.part('ConnectX-7, card ' + i, () => {
       g.box(x - 0.36, x + 0.36, 0.1, 0.115, -4.98, -4.42, MAT.pcb, 0.003, { faces: '+y', area: art.board })
       g.box(x - 0.15, x + 0.15, 0.115, 0.15, -4.86, -4.56, MAT.black, 0.006)
@@ -253,13 +290,7 @@ export function trayInside(g: Geometry, art: Art) {
       }
     })
   })
-  g.part('Fan modules', () => {
-    for (const [a, b] of [[-2.1, -1.68], [-1.66, -1.24], [-1.22, -0.8], [-0.6, -0.18], [0.18, 0.6], [0.8, 1.22], [1.24, 1.66], [1.68, 2.1]]) {
-      g.box(a, b, 0.02, 0.37, -3.9, -3.34, MAT.black, 0.012, { faces: '+z-z', area: art.fan })
-      g.box(a + 0.03, b - 0.03, 0.37, 0.378, -3.86, -3.66, MAT.dark, 0.003)
-      g.box(a + 0.03, b - 0.03, 0.37, 0.378, -3.58, -3.38, MAT.dark, 0.003)
-    }
-  })
+  fans(g, art)
   g.part('Power distribution board', () => {
     g.box(-0.62, 0.72, 0.05, 0.07, -2.92, -1.78, MAT.pcb, 0.004, { faces: '+y', area: art.board })
     for (const x of [0.12, -0.5]) {
@@ -383,9 +414,9 @@ export function trayInside(g: Geometry, art: Art) {
   })
 }
 
-/** The cold plates and their hoses, which lift off together. */
-export function trayPlates(g: Geometry) {
-  GPU_X.forEach((x, i) => g.part('Cold plate, GPU ' + i, () => {
+/** The cold plates on the GPUs. */
+export function gpuPlates(g: Geometry, gpus: number[]) {
+  gpus.forEach((x, i) => g.part('Cold plate, GPU ' + i, () => {
       g.box(x - 0.41, x + 0.41, 0.114, 0.15, -7.2, -6.36, MAT.copper, 0.008)
       g.box(x - 0.4, x + 0.4, 0.15, 0.3, -7.19, -6.37, MAT.black, 0.03)
       g.box(x - 0.16, x + 0.16, 0.3, 0.335, -6.94, -6.62, MAT.dark, 0.03)
@@ -395,6 +426,11 @@ export function trayPlates(g: Geometry) {
       }
     }),
   )
+}
+
+/** The cold plates and their hoses, which lift off together. */
+export function trayPlates(g: Geometry) {
+  gpuPlates(g, GPU_X)
   SIDES.forEach(
     (s, i) => g.part('Cold plate, CPU ' + i, () => {
       sideBox(g, s, 0.24, 1.72, 0.112, 0.15, -6.12, -5.08, MAT.copper, 0.008)
@@ -437,8 +473,8 @@ export function trayPlates(g: Geometry) {
 }
 
 /** Plain blocks for the chips, used in the see-through views. */
-export function trayChips(g: Geometry) {
-  GPU_X.forEach((x, i) => g.part('GPU ' + i, () => g.box(x - 0.39, x + 0.39, 0.07, 0.36, -7.2, -6.36, MAT.gpu, 0.03)),
+export function trayChips(g: Geometry, gpus: number[]) {
+  gpus.forEach((x, i) => g.part('GPU ' + i, () => g.box(x - 0.39, x + 0.39, 0.07, 0.36, -7.2, -6.36, MAT.gpu, 0.03)),
   )
   CPU_X.forEach((x, i) => g.part(
       'Grace CPU ' + i,

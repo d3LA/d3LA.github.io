@@ -4,7 +4,14 @@ import { add, cross, dot, length, mix, normalize, scale, subtract, type Vec3 } f
 export const LENS = 0.42
 
 /** A box to look at and the angle to look from. Yaw turns around the rack and pitch looks down on it. */
-export type Shot = { low: Vec3; high: Vec3; yaw: number; pitch: number }
+export type Shot = {
+  low: Vec3
+  high: Vec3
+  yaw: number
+  pitch: number
+  /** The labels go above and below, so a wide model can fill the width. */
+  labelsAbove?: boolean
+}
 
 /** Where the camera and the light stand. */
 export type Pose = {
@@ -27,9 +34,9 @@ export const directionOf = (yaw: number, pitch: number): Vec3 => [
 /** Finds the closest position that shows the whole box and leaves room for labels and buttons. */
 export function poseFor(shot: Shot, width: number, height: number): Pose {
   const wide = width >= 720
-  const side = wide ? Math.min(196, width * 0.2) : 16
-  const top = wide ? 66 : 58
-  const bottom = wide ? 70 : 58
+  const side = wide && !shot.labelsAbove ? Math.min(196, width * 0.2) : 16
+  const top = wide ? (shot.labelsAbove ? 90 : 66) : 58
+  const bottom = wide ? (shot.labelsAbove ? 128 : 70) : 58
   const usableWidth = 1 - (2 * side) / width
   const usableHeight = 1 - (top + bottom) / height
 

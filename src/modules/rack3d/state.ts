@@ -1,11 +1,22 @@
 // What the page is showing, and everything a visitor can do to change it.
-import type { FaultKind, FaultOptions, FaultTarget } from './faults'
-import type { GpuPosition, SlotKind } from './layout'
+import { FAULTS, type FaultKind, type FaultOptions, type FaultTarget } from './faults'
+import {
+  LAYOUTS,
+  gpusPerTray,
+  rackAndNumber,
+  superchipOf,
+  type GpuPosition,
+  type SlotKind,
+  type System,
+} from './layout'
 
 export type Mode = 'explore' | 'token' | 'fault' | 'trace'
-export type View = 'rack' | 'rear' | 'xray' | 'tray' | 'chip' | 'package' | 'switch'
+export type View = 'rack' | 'pod' | 'rear' | 'xray' | 'tray' | 'chip' | 'package' | 'switch'
+/** The views that show whole racks. */
+export type RackView = Extract<View, 'rack' | 'pod' | 'rear' | 'xray'>
 
 export type State = {
+  system: System
   mode: Mode
   view: View
   /** Token mode: the step on show, from 0. */
@@ -29,6 +40,7 @@ export type State = {
 }
 
 export const START: State = {
+  system: 'nvl72',
   mode: 'explore',
   view: 'rack',
   step: 0,
@@ -38,8 +50,16 @@ export const START: State = {
   part: null,
   platesLifted: false,
   fault: 'switch',
-  target: { tray: 12, gpu: 1, switchTray: 5, cartridge: 2, shelf: 6 },
-  options: { software: '2.0', primaryController: false, isolateRack: false },
+  target: { tray: 12, gpu: 1, switchTray: 5, cartridge: 2, shelf: 6, cage: 8 },
+  options: {
+    software: '2.0',
+    primaryController: false,
+    isolateRack: false,
+    hasSpare: false,
+    resiliency: 'adaptive',
+    mistake: 'tray',
+    leak: 'tray',
+  },
   a: { tray: 16, gpu: 0 },
   b: { tray: 3, gpu: 3 },
   nextEnd: 'a',
@@ -47,9 +67,21 @@ export const START: State = {
   cameraResets: 0,
 }
 
+/** What changes when the visitor goes from one rack to two. */
+const START_CATALINA: Partial<State> = {
+  tray: 12,
+  gpu: 1,
+  switchTray: 5,
+  fault: 'switch',
+  target: { ...START.target, shelf: 2 },
+  a: { tray: 16, gpu: 0 },
+  b: { tray: 21, gpu: 1 },
+}
+
 export type Action =
+  | { type: 'system'; system: System }
   | { type: 'mode'; mode: Mode }
-  | { type: 'view'; view: 'rack' | 'rear' | 'xray' }
+  | { type: 'view'; view: RackView }
   | { type: 'open tray'; tray: number }
   | { type: 'open switch tray'; tray: number }
   | { type: 'open superchip'; chip: number }
@@ -69,7 +101,6 @@ export type Action =
   /** A machine chosen on the rack map or on the model. `cell` is a GPU or a switch chip. */
   | { type: 'choose'; kind: SlotKind; n: number; cell: number | null }
 
-export const superchipOf = (gpu: number) => (gpu < 2 ? 0 : 1)
 export const isSameGpu = (a: GpuPosition, b: GpuPosition) => a.tray === b.tray && a.gpu === b.gpu
 
 /** Changes the state and returns the camera to its starting angle. */
@@ -82,6 +113,8 @@ const turnTo = (state: State, change: Partial<State>): State => ({
 
 export function reduce(state: State, action: Action): State {
   switch (action.type) {
+    case 'system':
+      return changeSystem(state, action.system)
     case 'mode': {
       const view = state.mode === 'explore' ? state.view : 'rack'
       return turnTo(state, { mode: action.mode, view, platesLifted: false })
@@ -98,7 +131,9 @@ export function reduce(state: State, action: Action): State {
         platesLifted: false,
       })
     case 'open superchip': {
-      const gpu = action.chip === superchipOf(state.gpu) ? state.gpu : action.chip * 2
+      const layout = LAYOUTS[state.system]
+      const isHere = action.chip === superchipOf(layout, state.gpu)
+      const gpu = isHere ? state.gpu : action.chip * layout.gpusPerSuperchip
       return turnTo(state, { view: 'chip', gpu })
     }
     case 'open GPU':
@@ -133,15 +168,40 @@ export function reduce(state: State, action: Action): State {
   }
 }
 
+/** Keeps the mode, the step and the kind of fault, and starts again at whole racks. */
+function changeSystem(state: State, system: System): State {
+  if (system === state.system) return state
+  const { mode, step, fault } = state
+  const fresh = { ...START, ...(system === 'catalina' && START_CATALINA) }
+  const canKeep = FAULTS[system].some(({ id }) => id === fault)
+  return {
+    ...fresh,
+    system,
+    mode,
+    step,
+    fault: canKeep ? fault : fresh.fault,
+    cameraResets: state.cameraResets + 1,
+  }
+}
+
 /** Moves one end of the trace. If both ends land on one GPU, the other end steps aside. */
 function moveEnd(state: State, end: 'a' | 'b', to: Partial<GpuPosition>): State {
   const moved = { ...state, [end]: { ...state[end], ...to } }
   if (!isSameGpu(moved.a, moved.b)) return moved
   const other = end === 'a' ? 'b' : 'a'
-  return { ...moved, [other]: { ...moved[other], gpu: (moved[other].gpu + 1) % 4 } }
+  const gpu = (moved[other].gpu + 1) % gpusPerTray(LAYOUTS[state.system])
+  return { ...moved, [other]: { ...moved[other], gpu } }
 }
 
 type Choice = Extract<Action, { type: 'choose' }>
+const PART_NAMES = {
+  shelf: 'Power shelf',
+  management: 'Management switch',
+  battery: 'Battery shelf',
+  frontend: 'Front-end switch',
+  controller: 'Rack management controller',
+  patch: 'Fiber patch panel',
+}
 
 function choose(state: State, choice: Choice): State {
   if (state.mode === 'fault') return chooseFault(state, choice)
@@ -151,14 +211,13 @@ function choose(state: State, choice: Choice): State {
       return reduce(state, { type: 'open tray', tray: choice.n })
     case 'switch':
       return reduce(state, { type: 'open switch tray', tray: choice.n })
-    default: {
-      const part = choice.kind === 'shelf' ? 'Power shelf' : 'Management switch'
-      return turnTo(state, { mode: 'explore', view: 'rack', part })
-    }
+    default:
+      return turnTo(state, { mode: 'explore', view: 'rack', part: PART_NAMES[choice.kind] })
   }
 }
 
 const TRAY_FAULTS: FaultKind[] = ['link', 'gpu', 'tray', 'leak']
+const SWITCH_FAULTS: FaultKind[] = ['switch', 'trunk', 'miswire']
 
 function chooseFault(state: State, { kind, n, cell }: Choice): State {
   const { target, fault } = state
@@ -170,7 +229,11 @@ function chooseFault(state: State, { kind, n, cell }: Choice): State {
         target: { ...target, tray: n, gpu: cell ?? target.gpu },
       }
     case 'switch':
-      return { ...state, fault: 'switch', target: { ...target, switchTray: n } }
+      return {
+        ...state,
+        fault: SWITCH_FAULTS.includes(fault) ? fault : 'switch',
+        target: { ...target, switchTray: n },
+      }
     case 'shelf':
       return { ...state, fault: 'shelf', target: { ...target, shelf: n } }
     default:
@@ -179,7 +242,10 @@ function chooseFault(state: State, { kind, n, cell }: Choice): State {
 }
 
 function chooseEnd(state: State, { kind, n, cell }: Choice): State {
-  if (kind === 'switch') return { ...state, lane: (n - 1) * 2 + (cell ?? 0) }
+  if (kind === 'switch') {
+    const { number } = rackAndNumber(LAYOUTS[state.system], 'switch', n)
+    return { ...state, lane: (number - 1) * 2 + (cell ?? 0) }
+  }
   if (kind !== 'compute') return state
   const end = state.nextEnd
   const other = end === 'a' ? 'b' : 'a'

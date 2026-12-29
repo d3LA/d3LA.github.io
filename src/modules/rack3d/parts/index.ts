@@ -1,6 +1,8 @@
 // Every part of the rack, built once and then placed as often as needed. Placement follows
 // NVIDIA's DGX GB200 pictures. Sizes are read from the pictures, so they are close and not exact.
+import { catalinaParts } from '../catalina/parts'
 import { Geometry } from '../geometry'
+import { GPU_X, type System } from '../layout'
 import type { Vec3 } from '../vector'
 import { lid, trayChips, trayInside, trayPlates, trayShell } from './computeTray'
 import type { Art } from './helpers'
@@ -16,9 +18,22 @@ function build(draw: (g: Geometry, art: Art) => void, art: Art, shade?: (point: 
   draw(g, art)
   return g
 }
+export type Build = typeof build
 
-export function buildParts(art: Art) {
-  return {
+/** The shapes that make up trays, in every system. */
+export type TrayKind =
+  | 'trayShell'
+  | 'switchShell'
+  | 'lid'
+  | 'trayInside'
+  | 'trayPlates'
+  | 'switchInside'
+  | 'switchPlates'
+  | 'trayChips'
+  | 'switchChips'
+
+function nvl72Parts(art: Art) {
+  const trays: Record<TrayKind, Geometry> = {
     trayShell: build((g) => trayShell(g, art, 'trayFront'), art),
     switchShell: build((g) => trayShell(g, art, 'switchFront'), art),
     lid: build(lid, art),
@@ -26,10 +41,13 @@ export function buildParts(art: Art) {
     trayPlates: build(trayPlates, art, underLid),
     switchInside: build(switchInside, art, inTray),
     switchPlates: build(switchPlates, art),
-    trayChips: build(trayChips, art),
+    trayChips: build((g) => trayChips(g, GPU_X), art),
     switchChips: build(switchChips, art),
-    powerShelf: build(rack.powerShelf, art),
-    managementSwitch: build(rack.managementSwitch, art),
+  }
+  return {
+    ...trays,
+    shelf: build(rack.powerShelf, art),
+    management: build(rack.managementSwitch, art),
     blankPanel: build(rack.blankPanel, art),
     frontBezel: build(rack.frontBezel, art),
     frame: build(rack.frame, art),
@@ -40,4 +58,9 @@ export function buildParts(art: Art) {
     floor: build(rack.floor, art),
   }
 }
-export type PartKind = keyof ReturnType<typeof buildParts>
+
+export type PartKind = keyof ReturnType<typeof nvl72Parts> | keyof ReturnType<typeof catalinaParts>
+export type Shapes = Partial<Record<PartKind, Geometry>>
+
+export const buildParts = (system: System, art: Art): Shapes =>
+  system === 'nvl72' ? nvl72Parts(art) : catalinaParts(art, build, { inTray, underLid })

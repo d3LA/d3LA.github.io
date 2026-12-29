@@ -53,12 +53,58 @@
     white-space: nowrap;
   }
 
+  /* One rack or two. */
+  .systems {
+    display: flex;
+    gap: 4px;
+    margin: 0 10px 0 auto;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--inset);
+  }
+
+  .systems button {
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: 8px;
+    font-weight: 500;
+    font-size: 14.5px;
+    color: var(--muted);
+  }
+
+  .systems button:hover {
+    color: var(--text);
+  }
+
+  .systems button[aria-pressed=true] {
+    color: var(--text);
+    background: var(--card);
+    box-shadow: 0 0 0 1.5px var(--accent);
+  }
+
+  .compare {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px 12px;
+    margin: 12px 0;
+  }
+
+  .compare p {
+    margin: 0 0 9px;
+  }
+
   /* The four modes across the top. */
+  .controls {
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+  }
+
   .modes {
     display: flex;
     gap: 4px;
     padding: 8px 10px;
-    border-bottom: 1px solid var(--line);
   }
 
   .modes button {
@@ -104,11 +150,29 @@
     margin: 0 0 6px;
   }
 
+  .racks {
+    flex: 1;
+    display: flex;
+    gap: 5px;
+    min-height: 0;
+  }
+
+  .racks.pair .row {
+    gap: 3px;
+    padding: 0 2px;
+  }
+
+  .racks.pair .row b {
+    width: 15px;
+    font-size: 10px;
+  }
+
   .rows {
     flex: 1;
     display: flex;
     flex-direction: column;
     gap: 1px;
+    min-width: 0;
     min-height: 0;
     border: 1px solid var(--line2);
     border-radius: 6px;
@@ -157,8 +221,7 @@
     background: var(--sw);
   }
 
-  .row.shelf i,
-  .row.management i {
+  .row:not(.compute, .switch) i {
     background: var(--line2);
     opacity: 0.65;
   }
@@ -198,6 +261,11 @@
     box-shadow: 0 0 0 2px var(--accent);
   }
 
+  .row i.cable {
+    background: var(--card);
+    box-shadow: inset 0 0 0 2px var(--red), 0 0 0 1px var(--red);
+  }
+
   .row i.off {
     opacity: 0.28;
   }
@@ -233,6 +301,10 @@
 
   .key .key-other {
     background: var(--line2);
+  }
+
+  .key .key-cable {
+    box-shadow: inset 0 0 0 2px var(--red);
   }
 
   .key .key-slower {
@@ -627,9 +699,16 @@
   }
 
   .step > span {
-    width: 104px;
+    width: 94px;
     color: var(--muted);
     font-size: 14px;
+  }
+
+  .step .options {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   .step .rk-pill {
@@ -812,6 +891,20 @@
   }
 
   @media (max-width: 860px) {
+    .controls {
+      display: block;
+    }
+
+    .systems {
+      margin: 0 10px 8px;
+    }
+
+    .systems button {
+      flex: 1;
+      min-height: 44px;
+      text-align: center;
+    }
+
     .modes {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -897,9 +990,13 @@
       max-height: none;
     }
 
-    .row.shelf,
-    .row.management {
+    .row:not(.compute, .switch) {
       display: none;
+    }
+
+    .racks {
+      flex-direction: column;
+      gap: 8px;
     }
 
     .row.compute {

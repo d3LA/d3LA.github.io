@@ -4,12 +4,23 @@ import { LENS, directionOf, mixPoses, poseFor, shortWay, type Pose } from './cam
 import { drawSheets } from './drawings'
 import { Geometry, type Part } from './geometry'
 import { LabelLayer } from './labels'
-import { SLIDE, SLOTS, TRAY_Z, slotY, type SlotKind } from './layout'
+import {
+  LAYOUTS,
+  SLIDE,
+  TRAY_Z,
+  capital,
+  nameOf,
+  slotY,
+  superchipOf,
+  type Layout,
+  type SlotKind,
+  type System,
+} from './layout'
 import { buildParts, type PartKind } from './parts'
 import { MAT } from './parts/materials'
 import type { Flow, Paint, PartBoxes, Plan, Tone } from './plan'
 import { Renderer, type Hit, type Item, type Mesh, type Theme } from './renderer'
-import { superchipOf, type Action } from './state'
+import type { Action } from './state'
 import { add, cross, hexToLinear, hexToRgb, mix, normalize, scale, type Vec3 } from './vector'
 
 const MOVE_MS = 950
@@ -17,6 +28,8 @@ const MIN_PITCH = -0.02
 const MAX_PITCH = 1.45
 /** Below this width the labels turn into numbered pins. */
 const NARROW = 720
+/** Half the width of the soft shadow under one rack, under two and under a whole pod. */
+const FOOTPRINT = { one: 3.4, two: 6.4, pod: 18.6 }
 /** Rack slots with a blank panel. */
 const BLANK_SLOTS = [0, 1, 43, 44, 45, 46, 47]
 const INSIDES = ['trayInside', 'trayPlates', 'switchInside', 'switchPlates'] as const
@@ -66,15 +79,23 @@ export class RackScene {
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly prefersDark = matchMedia('(prefers-color-scheme: dark)')
 
-  // Everything in the rack.
+  private readonly layout: Layout
+  private readonly isPair: boolean
+
+  // Everything in the racks.
   private readonly trays = new Map<number, Tray>()
   private readonly switchTrays = new Map<number, Tray>()
   private readonly shelves = new Map<number, Item>()
+  /** The cables in front of each tray. They come off when the tray opens. */
+  private readonly trayCables = new Map<number, Item>()
+  private readonly trunks = new Map<number, Item>()
+  /** Shown in the view of the whole pod only. */
+  private readonly coolingRacks: Item[] = []
   private readonly body: Item[] = []
   private readonly machineOf = new Map<Item, { kind: SlotKind; n: number }>()
   private readonly floor: Item
-  private readonly rear: Item
-  private readonly rearBezel: Item
+  private readonly rears: Item[] = []
+  private readonly rearBezel: Item | null = null
   private readonly sides: Item[]
   private readonly insides: Record<(typeof INSIDES)[number], Item>
   /** The tray each inside shape is in now. */
@@ -110,6 +131,7 @@ export class RackScene {
   private pinch = 0
 
   constructor(
+    system: System,
     elements: SceneElements,
     onAction: (action: Action) => void,
     onNarrow: (isNarrow: boolean) => void,
@@ -117,24 +139,32 @@ export class RackScene {
     this.elements = elements
     this.onAction = onAction
     this.onNarrow = onNarrow
-    const sheets = drawSheets()
+    this.layout = LAYOUTS[system]
+    this.isPair = system === 'catalina'
+    const sheets = drawSheets(system)
     const renderer = new Renderer(elements.canvas, sheets)
     this.renderer = renderer
     this.labels = new LabelLayer(elements.labels, elements.lines)
 
-    const shapes = buildParts(sheets.areas)
+    const shapes = buildParts(system, sheets.areas)
     const kinds = Object.keys(shapes) as PartKind[]
-    const meshes = Object.fromEntries(kinds.map((kind) => [kind, renderer.mesh(shapes[kind])])) as Record<
-      PartKind,
-      Mesh
-    >
-    this.parts = Object.fromEntries(kinds.map((kind) => [kind, shapes[kind].parts])) as PartBoxes
+    const meshes = new Map<PartKind, Mesh>()
+    this.parts = {}
+    for (const kind of kinds) {
+      const shape = shapes[kind]
+      if (!shape) continue
+      meshes.set(kind, renderer.mesh(shape))
+      this.parts[kind] = shape.parts
+    }
 
-    const place = (kind: PartKind, home: Vec3 = [0, 0, 0], extra: Partial<Item> = {}) =>
-      renderer.place(meshes[kind], home, extra)
+    const place = (kind: PartKind, home: Vec3 = [0, 0, 0], extra: Partial<Item> = {}) => {
+      const mesh = meshes.get(kind)
+      if (!mesh) throw new Error(`There is no shape called ${kind}`)
+      return renderer.place(mesh, home, extra)
+    }
     this.floor = place('floor', [0, 0, 0], { isFloor: true, castsShadow: false })
-    for (const { kind, slot, n } of SLOTS) {
-      const home: Vec3 = [0, slotY(slot), TRAY_Z]
+    for (const { kind, n, x, y } of this.layout.slots) {
+      const home: Vec3 = [x, y, TRAY_Z]
       if (kind === 'compute' || kind === 'switch') {
         const tray = {
           shell: place(kind === 'compute' ? 'trayShell' : 'switchShell', home),
@@ -146,22 +176,39 @@ export class RackScene {
         for (const item of Object.values(tray)) this.machineOf.set(item, { kind, n })
         continue
       }
-      const item = place(kind === 'shelf' ? 'powerShelf' : 'managementSwitch', home)
+      const item = place(kind, home)
       this.body.push(item)
-      if (kind === 'shelf') {
-        this.shelves.set(n, item)
-        this.machineOf.set(item, { kind, n })
-      }
+      if (kind === 'shelf') this.shelves.set(n, item)
+      if (kind === 'shelf' || this.isPair) this.machineOf.set(item, { kind, n })
     }
-    for (const slot of BLANK_SLOTS) this.body.push(place('blankPanel', [0, slotY(slot), TRAY_Z]))
-    this.body.push(place('frontBezel'), place('frame'))
-    this.sides = [
-      place('leftSide', [0, 0, 0], { blocksClicks: true }),
-      place('rightSide', [0, 0, 0], { blocksClicks: true }),
-    ]
-    this.rear = place('rear')
-    this.rearBezel = place('rearBezel')
-    this.body.push(...this.sides, this.rear, this.rearBezel)
+
+    if (this.isPair) {
+      const [left, right] = this.layout.rackX
+      for (const x of this.layout.rackX) {
+        this.body.push(place('frame', [x, 0, 0]), place('bundles', [x, 0, 0]))
+        this.rears.push(place('rear', [x, 0, 0]))
+      }
+      this.sides = [
+        place('leftSide', [left, 0, 0], { blocksClicks: true }),
+        place('rightSide', [right, 0, 0], { blocksClicks: true }),
+      ]
+      this.addCables(place)
+      const width = right - left
+      for (const x of [left - 2 * width, left - width, right + width, right + 2 * width]) {
+        this.coolingRacks.push(place('coolingRack', [x, 0, 0], { visible: 0 }))
+      }
+    } else {
+      for (const slot of BLANK_SLOTS) this.body.push(place('blankPanel', [0, slotY(slot), TRAY_Z]))
+      this.body.push(place('frontBezel'), place('frame'))
+      this.sides = [
+        place('leftSide', [0, 0, 0], { blocksClicks: true }),
+        place('rightSide', [0, 0, 0], { blocksClicks: true }),
+      ]
+      this.rears.push(place('rear'))
+      this.rearBezel = place('rearBezel')
+      this.body.push(this.rearBezel)
+    }
+    this.body.push(...this.sides, ...this.rears)
     this.insides = Object.fromEntries(
       INSIDES.map((kind) => [kind, place(kind, [0, 0, 0], { visible: 0 })]),
     ) as typeof this.insides
@@ -175,6 +222,16 @@ export class RackScene {
     this.theme = this.isDark() ? DARK : LIGHT
     this.resize()
     this.listen()
+  }
+
+  /** The cables at the front of both racks. Three versions take turns, so neighbors look different. */
+  private addCables(place: (kind: PartKind, home: Vec3) => Item) {
+    const versions = [0, 1, 2] as const
+    for (const { kind, n, x, y } of this.layout.slots) {
+      const version = versions[n % 3]
+      if (kind === 'compute') this.trayCables.set(n, place(`trayCables${version}`, [x, y, TRAY_Z]))
+      if (kind === 'switch' && n <= 9) this.trunks.set(n, place(`trunk${version}`, [0, y, TRAY_Z]))
+    }
   }
 
   /** Moves the model to match a new plan. The first plan appears at once. */
@@ -250,8 +307,19 @@ export class RackScene {
 
     for (const item of this.body) set(item, {})
     set(this.floor, { dim: 0, ghost: false })
-    const showsRearBezel = plan.view === 'rack' || plan.openTray !== null || plan.openSwitchTray !== null
-    set(this.rearBezel, { visible: showsRearBezel ? 1 : 0 })
+    if (this.rearBezel) {
+      const isShown = plan.view === 'rack' || plan.openTray !== null || plan.openSwitchTray !== null
+      set(this.rearBezel, { visible: isShown ? 1 : 0 })
+    }
+    // Thin fibers only add clutter once the metal is see-through.
+    for (const [n, item] of this.trayCables) {
+      set(item, { visible: plan.seeThrough || n === plan.openTray ? 0 : 1 })
+    }
+    for (const [n, item] of this.trunks) {
+      const isOpen = plan.openSwitchTray !== null && (plan.openSwitchTray - 1) % this.trunks.size === n - 1
+      set(item, { visible: isOpen ? 0 : 1 })
+    }
+    for (const item of this.coolingRacks) set(item, { visible: plan.view === 'pod' ? 1 : 0 })
 
     const { trayInside, trayPlates, switchInside, switchPlates } = this.insides
     const setTray = (tray: Tray, isOpen: boolean, inside: Item, plates: Item) => {
@@ -348,10 +416,10 @@ export class RackScene {
         return this.switchTrays.get(n)?.shell
       case 'switchChips':
         return this.switchTrays.get(n)?.chips
-      case 'powerShelf':
+      case 'shelf':
         return this.shelves.get(n)
       case 'rear':
-        return this.rear
+        return this.rears[Math.max(0, n - 1)]
     }
   }
 
@@ -447,11 +515,13 @@ export class RackScene {
       shadowRadius: pose.shadowRadius,
       time: this.hasMovingLight ? (performance.now() / 1000) % 1000 : 0.3,
       theme: this.theme,
+      footprint: FOOTPRINT[plan.view === 'pod' ? 'pod' : this.isPair ? 'two' : 'one'],
     })
     const { width, height } = this
-    const oneSide = plan.view === 'rack' && Math.abs(orbit.yaw) < 0.5
+    const isFront = plan.view === 'rack' && Math.abs(orbit.yaw) < 0.5
+    const side = plan.shot.labelsAbove ? 'above' : isFront ? 'left' : 'beside'
     const project = (at: Vec3) => this.renderer.project(at, width, height)
-    this.labels.place(project, width, height, width < NARROW, oneSide)
+    this.labels.place(project, width, height, width < NARROW, side)
   }
 
   // ---- Size, theme and visibility ----
@@ -623,7 +693,7 @@ export class RackScene {
     const open = plan.openTray
       ? this.trays.get(plan.openTray)
       : this.switchTrays.get(plan.openSwitchTray ?? 0)
-    if (!open) return !/bezel|bracing/.test(name)
+    if (!open) return !/bezel|bracing|braces|^Fibers|^Copper cables/.test(name)
     if (Object.values(this.insides).includes(item)) {
       return plan.view === 'tray' || !/^(Superchip|Switch) board/.test(name)
     }
@@ -632,7 +702,7 @@ export class RackScene {
 
   /** The machine a click means, when the view shows whole machines. */
   private machineAt(plan: Plan, { item }: Hit) {
-    const showsMachines = plan.seeThrough || plan.view === 'rack' || plan.view === 'rear'
+    const showsMachines = plan.seeThrough || ['rack', 'rear', 'pod'].includes(plan.view)
     return showsMachines ? this.machineOf.get(item) : undefined
   }
 
@@ -656,7 +726,7 @@ export class RackScene {
     const gpu = name.match(/GPU (\d)$/)?.[1]
     const cpu = name.match(/^(?:Grace|Cold plate,) CPU (\d)$/)?.[1]
     if (plan.view === 'tray' && gpu) {
-      this.onAction({ type: 'open superchip', chip: superchipOf(Number(gpu)) })
+      this.onAction({ type: 'open superchip', chip: superchipOf(this.layout, Number(gpu)) })
     } else if (plan.view === 'tray' && cpu) {
       this.onAction({ type: 'open superchip', chip: Number(cpu) })
     } else if (plan.view === 'chip' && gpu) {
@@ -681,14 +751,8 @@ export class RackScene {
       .replace(/, card \d$/, '')
     const machine = this.machineAt(plan, hit)
     if (machine) {
-      const names = {
-        compute: 'Compute tray',
-        switch: 'Switch tray',
-        shelf: 'Power shelf',
-        management: 'Management switch',
-      }
       const gpu = plan.seeThrough && text.startsWith('GPU') ? `, ${text}` : ''
-      text = `${names[machine.kind]} ${machine.n}${gpu}`
+      text = `${capital(nameOf(this.layout, machine.kind, machine.n))}${gpu}`
     }
     tip.textContent = text
     const { left, top, width } = canvas.getBoundingClientRect()

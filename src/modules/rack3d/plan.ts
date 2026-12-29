@@ -1,77 +1,51 @@
 // Turns the page state into a drawing plan: where the camera goes, which tray is open, which parts
 // change color, which labels show and where light moves. It only calculates. The scene does the drawing.
 import type { Shot } from './camera'
+import { catalinaPlanner } from './catalina/plan'
 import { STEPS } from './facts'
-import { faultReport, type Report } from './faults'
-import type { Part } from './geometry'
+import { faultReport } from './faults'
 import {
-  GPUS,
   GPU_X,
+  LAYOUTS,
   SLIDE,
-  SWITCH_TRAYS,
-  TRAYS,
   TRAY_Z,
   UNIT,
   gpuIndex,
-  gpuOf,
   laneChip,
   laneTray,
   linkPath,
-  shelfY,
+  slotOf,
   slotY,
-  switchY,
-  tracePath,
-  trayOf,
-  trayY,
+  superchipOf,
 } from './layout'
-import type { PartKind } from './parts'
-import { superchipOf, type Action, type Mode, type State, type View } from './state'
+import {
+  addTrace,
+  box,
+  label,
+  openSwitchTray,
+  openTray,
+  packageLabels,
+  paintGpus,
+  sameThing,
+  select,
+  showMath,
+  showMemory,
+  topOf,
+  type At,
+  type Label,
+  type Paint,
+  type PartBoxes,
+  type Plan,
+  type Planner,
+} from './planTools'
+import type { State, View } from './state'
 import type { Vec3 } from './vector'
 
-/** The named parts of every shape, with the box around each one. */
-export type PartBoxes = Record<PartKind, Part[]>
+export type { Flow, Label, Paint, PartBoxes, Plan, Tone } from './planTools'
 
-export type Label = { text: string; at: Vec3; action: Action | null; isAlert?: boolean }
-export type Tone = 'broken' | 'slower' | 'highlight' | 'faded'
-/** Colors parts of one machine. `n` picks the machine, and no `parts` means all of it. */
-export type Paint = {
-  shape: 'trayShell' | 'trayChips' | 'switchShell' | 'switchChips' | 'powerShelf' | 'rear'
-  n?: number
-  parts?: string[]
-  tone: Tone
-  amount: number
-}
-/** Paths that light moves along. `repeat` sets how close the pulses follow each other. */
-export type Flow = {
-  main: Vec3[][]
-  faint: Vec3[][]
-  broken: Vec3[][]
-  radius: number
-  faintRadius: number
-  repeat: number
-  bend: number
-}
-
-export type Plan = {
-  mode: Mode
-  view: View
-  shot: Shot
-  cameraResets: number
-  seeThrough: boolean
-  openTray: number | null
-  openSwitchTray: number | null
-  platesOn: boolean
-  /** How far everything except the open tray fades back, from 0 to 1. */
-  dimRest: number
-  labels: Label[]
-  paint: Paint[]
-  /** Parts to highlight wherever they are visible. */
-  selected: { parts: string[]; amount: number }[]
-  flow: Flow
-  report: Report | null
-}
-
-const box = (low: Vec3, high: Vec3) => ({ low, high })
+const LAYOUT = LAYOUTS.nvl72
+const trayY = (n: number) => slotOf(LAYOUT, 'compute', n).y
+const switchY = (n: number) => slotOf(LAYOUT, 'switch', n).y
 const FRONT_VIEW = box([-3.1, 0, -5.4], [3.1, 23.6, 5.3])
 const WHOLE_RACK = box([-3.1, 0, -5.6], [3.1, 23.6, 5])
 /** The compute and switch trays only, seen from the rear. */
@@ -79,57 +53,68 @@ const GPU_BLOCK = box([-2.5, slotY(37) - 0.5, -5], [2.5, slotY(11) + 1, -1])
 
 /** Halfway between two trays, for a label that covers a group. */
 const between = (y: (n: number) => number, a: number, b: number) => (y(a) + y(b)) / 2 + 0.2
-const sideOf = (gpu: number) => (gpu < 2 ? -1 : 1)
+const sideOf = (gpu: number) => (superchipOf(LAYOUT, gpu) ? 1 : -1)
 
 function viewOf(state: State): View {
   if (state.mode === 'explore') return state.view
-  return state.mode === 'token' ? STEPS[state.step].view : 'xray'
+  return state.mode === 'token' ? STEPS[state.system][state.step].view : 'xray'
 }
 
 /** `parts` is null until the 3D shapes exist, and without them there is nothing to label. */
 export function planFor(state: State, parts: PartBoxes | null): Plan {
   const view = viewOf(state)
+  const layout = LAYOUTS[state.system]
+  const planner = state.system === 'nvl72' ? nvl72Planner : catalinaPlanner
   const inTray = view === 'tray' || view === 'chip' || view === 'package'
-  const openTray = inTray ? state.tray : null
-  const openSwitchTray = view === 'switch' ? state.switchTray : null
-  const floor = openTray ? trayY(openTray) : openSwitchTray ? switchY(openSwitchTray) : 0
-  /** A point inside the open tray, measured from its front edge. */
-  const at = (x: number, y: number, z: number): Vec3 => [x, floor + y, TRAY_Z + SLIDE + z]
+  const isSwitch = view === 'switch'
+  const open = inTray
+    ? slotOf(layout, 'compute', state.tray)
+    : isSwitch
+      ? slotOf(layout, 'switch', state.switchTray)
+      : { x: 0, y: 0 }
+  const at: At = (x, y, z) => [open.x + x, open.y + y, TRAY_Z + SLIDE + z]
 
   const isClose = view === 'chip' || view === 'package'
-  const isShowingChips = state.mode === 'token' && view === 'switch'
+  const isShowingChips = state.mode === 'token' && isSwitch
   const plan: Plan = {
     mode: state.mode,
     view,
-    shot: shotFor(state, view, at),
+    shot: planner.shotFor(state, view, at),
     cameraResets: state.cameraResets,
     seeThrough: view === 'xray',
-    openTray,
-    openSwitchTray,
+    openTray: inTray ? state.tray : null,
+    openSwitchTray: isSwitch ? state.switchTray : null,
     platesOn: !isClose && !state.platesLifted && !isShowingChips,
-    dimRest: isClose ? 0.75 : view === 'tray' || view === 'switch' ? 0.35 : 0,
+    dimRest: isClose ? 0.75 : view === 'tray' || isSwitch ? 0.35 : 0,
     labels: [],
     paint: [],
     selected: [],
     flow: { main: [], faint: [], broken: [], radius: 0.035, faintRadius: 0.035, repeat: 0.16, bend: 0.4 },
     report: null,
+    cableEnds: [],
   }
   if (state.mode === 'explore') {
-    if (parts) plan.labels = exploreLabels(state, plan, parts, at)
+    if (parts) plan.labels = planner.labelsFor(state, plan, parts, at)
+    if (plan.seeThrough) planner.showCables?.(plan)
     if (state.part) plan.selected.push({ parts: sameThing(state.part), amount: 0.62 })
   }
-  if (state.mode === 'fault') addFault(plan, state)
-  if (state.mode === 'trace') addTrace(plan, state)
-  if (state.mode === 'token') addStep(plan, state, at)
+  if (state.mode === 'fault') {
+    const report = faultReport(state.system, state.fault, state.target, state.options)
+    plan.report = report
+    planner.markFault(plan, state)
+    const tones = { lost: 'broken', slower: 'slower', working: null } as const
+    paintGpus(plan, layout, (gpu) => tones[report.gpus[gpu]])
+  }
+  if (state.mode === 'trace') addTrace(plan, layout, state)
+  if (state.mode === 'token') planner.addStep(plan, state, at)
   return plan
 }
-
-type At = (x: number, y: number, z: number) => Vec3
 
 function shotFor(state: State, view: View, at: At): Shot {
   const side = sideOf(state.gpu)
   switch (view) {
     case 'rack':
+    case 'pod':
       return { ...FRONT_VIEW, yaw: 0.52, pitch: 0.1 }
     case 'rear':
       return { ...WHOLE_RACK, yaw: 2.86, pitch: 0.1 }
@@ -155,32 +140,14 @@ function shotFor(state: State, view: View, at: At): Shot {
   }
 }
 
-/** The names that light up together, such as a GPU with its dies, memory and cold plate. */
-function sameThing(part: string): string[] {
-  const gpu = part.match(/^(?:GPU|Cold plate, GPU) (\d)$/)?.[1]
-  if (gpu) return ['GPU ', 'Compute dies, GPU ', 'HBM3E, GPU ', 'Cold plate, GPU '].map((name) => name + gpu)
-  if (part.startsWith('NVLink switch chip')) return [part, part.replace('NVLink', 'Cold plate,')]
-  if (part.startsWith('NVLink cable')) return [1, 2, 3, 4].map((n) => `NVLink cable cartridge ${n}`)
-  return [part]
-}
-
-const select = (name: string): Action => ({ type: 'select part', name })
-const openTray = (tray: number): Action => ({ type: 'open tray', tray })
-const openSwitchTray = (tray: number): Action => ({ type: 'open switch tray', tray })
-
 function exploreLabels(state: State, plan: Plan, parts: PartBoxes, at: At): Label[] {
-  const label = (text: string, where: Vec3, action: Action | null): Label => ({ text, at: where, action })
-  /** The middle of a part's top. */
-  const top = (shape: PartKind, name: string) => {
-    const part = parts[shape].find((candidate) => candidate.name === name)
-    if (!part) throw new Error(`There is no part called ${name}`)
-    const { min, max } = part
-    return at((min[0] + max[0]) / 2, max[1], (min[2] + max[2]) / 2)
-  }
+  const top = (shape: 'trayInside' | 'trayPlates' | 'switchInside' | 'switchPlates', name: string) =>
+    topOf(parts, at, shape, name)
   const plates = plan.platesOn
 
   switch (plan.view) {
     case 'rack':
+    case 'pod':
       return [
         label('2 management switches', [-2, slotY(4) + UNIT, 4.5], select('Management switch')),
         label('4 power shelves', [-2.3, slotY(7), 4.5], select('Power shelf')),
@@ -225,7 +192,7 @@ function exploreLabels(state: State, plan: Plan, parts: PartBoxes, at: At): Labe
       ]
     }
     case 'chip': {
-      const chip = superchipOf(state.gpu)
+      const chip = superchipOf(LAYOUT, state.gpu)
       const [first, second] = [chip * 2, chip * 2 + 1]
       return [
         label(`GPU ${first}`, top('trayInside', `GPU ${first}`), { type: 'open GPU', gpu: first }),
@@ -243,16 +210,8 @@ function exploreLabels(state: State, plan: Plan, parts: PartBoxes, at: At): Labe
         ),
       ]
     }
-    case 'package': {
-      const { gpu } = state
-      const x = GPU_X[gpu]
-      return [
-        label('Die 1', at(x - 0.08, 0.112, -6.91), select(`Compute dies, GPU ${gpu}`)),
-        label('Die 2', at(x - 0.08, 0.112, -6.65), select(`Compute dies, GPU ${gpu}`)),
-        label('10 TB/s between dies', at(x + 0.1, 0.112, -6.78), null),
-        label('HBM3E stacks', at(x + 0.223, 0.112, -6.6), select(`HBM3E, GPU ${gpu}`)),
-      ]
-    }
+    case 'package':
+      return packageLabels(LAYOUT, state.gpu, at)
     case 'switch': {
       const chips = [1, 2].map((n) => {
         const where = plates
@@ -272,19 +231,7 @@ function exploreLabels(state: State, plan: Plan, parts: PartBoxes, at: At): Labe
   }
 }
 
-/** Colors single GPUs, given a tone for each of the 72. */
-function paintGpus(plan: Plan, toneOf: (gpu: number) => Tone | null) {
-  for (let gpu = 0; gpu < GPUS; gpu += 1) {
-    const tone = toneOf(gpu)
-    if (!tone) continue
-    plan.paint.push({ shape: 'trayChips', n: trayOf(gpu), parts: [`GPU ${gpuOf(gpu)}`], tone, amount: 1 })
-  }
-}
-
-function addFault(plan: Plan, state: State) {
-  const { fault, target } = state
-  const report = faultReport(fault, target, state.options)
-  plan.report = report
+function markFault(plan: Plan, { fault, target }: State) {
   const alert = (text: string, at: Vec3) => plan.labels.push({ text, at, action: null, isAlert: true })
   const breakPart = (shape: Paint['shape'], n?: number, parts?: string[]) =>
     plan.paint.push({ shape, n, parts, tone: 'broken', amount: 1 })
@@ -293,7 +240,7 @@ function addFault(plan: Plan, state: State) {
 
   switch (fault) {
     case 'link':
-      plan.flow.broken.push(linkPath(target.tray, target.gpu, 5, 1, 0))
+      plan.flow.broken.push(linkPath(LAYOUT, target.tray, target.gpu, 5, 1, 0))
       alert('Failed link', [x, (y + switchY(5)) / 2 + 0.2, -3.95])
       alert('GPU without NVLink', [x, y + 0.2, -3])
       break
@@ -315,54 +262,9 @@ function addFault(plan: Plan, state: State) {
       alert('Failed cartridge', [GPU_X[target.cartridge - 1], 15, -4.3])
       break
     case 'shelf':
-      breakPart('powerShelf', target.shelf)
-      alert('Failed power shelf', [1.9, shelfY(target.shelf) + 0.2, -2.2])
+      breakPart('shelf', target.shelf)
+      alert('Failed power shelf', [1.9, slotOf(LAYOUT, 'shelf', target.shelf).y + 0.2, -2.2])
       break
-  }
-  const tones = { lost: 'broken', slower: 'slower', working: null } as const
-  paintGpus(plan, (gpu) => tones[report.gpus[gpu]])
-}
-
-function addTrace(plan: Plan, state: State) {
-  const { a, b, lane } = state
-  const ends = [gpuIndex(a.tray, a.gpu), gpuIndex(b.tray, b.gpu)]
-  const switchTray = laneTray(lane)
-  const chip = laneChip(lane)
-
-  plan.flow.main = [tracePath(a, b, lane)]
-  for (let other = 0; other < 18; other += 1) {
-    if (other !== lane) plan.flow.faint.push(tracePath(a, b, other))
-  }
-  plan.flow.radius = 0.04725
-  plan.flow.faintRadius = 0.016
-  plan.flow.bend = 0.12
-
-  plan.labels = [
-    { text: 'GPU A', at: [GPU_X[a.gpu], trayY(a.tray) + 0.2, -3], action: null },
-    { text: 'GPU B', at: [GPU_X[b.gpu], trayY(b.tray) + 0.2, -3], action: null },
-    {
-      text: `Switch tray ${switchTray}, chip ${chip + 1}`,
-      at: [chip ? 0.5 : -0.5, switchY(switchTray) + 0.2, -2.6],
-      action: null,
-    },
-  ]
-
-  paintGpus(plan, (gpu) => (ends.includes(gpu) ? 'highlight' : 'faded'))
-  for (let n = 1; n <= TRAYS; n += 1) {
-    const parts = ['Grace CPU 0', 'Grace CPU 1']
-    plan.paint.push({ shape: 'trayChips', n, parts, tone: 'faded', amount: 0.9 })
-  }
-  for (let n = 1; n <= SWITCH_TRAYS; n += 1) {
-    for (const other of [0, 1]) {
-      const tone = n === switchTray && other === chip ? 'highlight' : 'faded'
-      plan.paint.push({
-        shape: 'switchChips',
-        n,
-        parts: [`NVLink switch chip ${other + 1}`],
-        tone,
-        amount: 1,
-      })
-    }
   }
 }
 
@@ -374,7 +276,7 @@ function addStep(plan: Plan, state: State, at: At) {
   const side = sideOf(gpu)
   const cpuX = side * 1.02
   const networkX = side * 1.4
-  const label = (text: string, where: Vec3) => plan.labels.push({ text, at: where, action: null })
+  const say = (text: string, where: Vec3) => plan.labels.push(label(text, where))
 
   switch (state.step) {
     case 0: // From the network, through BlueField-3, to the Grace CPU.
@@ -386,17 +288,17 @@ function addStep(plan: Plan, state: State, at: At) {
         at(cpuX, 0.52, -4.4),
         at(cpuX, 0.36, -5.66),
       ])
-      label('Prompt in', at(networkX, 0.3, 0.9))
-      label('BlueField-3', at(side * 1.5, 0.3, -1.4))
-      label('Grace CPU', at(cpuX, 0.32, -5.6))
-      plan.selected.push({ parts: [`BlueField-3, card ${superchipOf(gpu)}`], amount: 0.62 })
+      say('Prompt in', at(networkX, 0.3, 0.9))
+      say('BlueField-3', at(side * 1.5, 0.3, -1.4))
+      say('Grace CPU', at(cpuX, 0.32, -5.6))
+      plan.selected.push({ parts: [`BlueField-3, card ${superchipOf(LAYOUT, gpu)}`], amount: 0.62 })
       break
     case 1: // From the CPU to its two GPUs.
       flow.radius = 0.012
       flow.repeat = 0.5
       for (const i of [0, 1]) {
         const from = cpuX + (i - 0.5) * 0.12
-        const to = GPU_X[superchipOf(gpu) * 2 + i]
+        const to = GPU_X[superchipOf(LAYOUT, gpu) * 2 + i]
         flow.main.push([
           at(from, 0.125, -5.7),
           at(from, 0.16, -6.1),
@@ -404,49 +306,25 @@ function addStep(plan: Plan, state: State, at: At) {
           at(to, 0.13, -6.66),
         ])
       }
-      label('Grace CPU', at(cpuX, 0.11, -5.5))
-      label('NVLink-C2C, 900 GB/s', at(cpuX + 0.3, 0.16, -6.2))
-      label('Blackwell GPU', at(x, 0.11, -6.9))
+      say('Grace CPU', at(cpuX, 0.11, -5.5))
+      say('NVLink-C2C, 900 GB/s', at(cpuX + 0.3, 0.16, -6.2))
+      say('Blackwell GPU', at(x, 0.11, -6.9))
       break
     case 2:
-      label('One of eight HBM3E stacks', at(x + 0.223, 0.112, -6.6))
-      label('186 GB per GPU', at(x - 0.223, 0.112, -6.85))
-      plan.selected.push({ parts: [`HBM3E, GPU ${gpu}`], amount: 0.62 })
+      showMemory(plan, LAYOUT, gpu, at)
       break
-    case 3: // From eight memory stacks into the dies, and between the dies.
-      flow.radius = 0.0045
-      flow.faintRadius = 0.0045
-      flow.repeat = 1.6
-      for (const half of [-1, 1]) {
-        for (let stack = 0; stack < 4; stack += 1) {
-          const z = -6.983 + stack * 0.1353
-          flow.main.push([
-            at(x + half * 0.223, 0.116, z),
-            at(x + half * 0.2, 0.15, z),
-            at(x + half * 0.1, 0.15, z),
-            at(x + half * 0.07, 0.116, z),
-          ])
-        }
-      }
-      flow.faint.push([
-        at(x - 0.05, 0.118, -6.9),
-        at(x - 0.05, 0.14, -6.86),
-        at(x - 0.05, 0.14, -6.7),
-        at(x - 0.05, 0.118, -6.66),
-      ])
-      label('8 TB/s from memory', at(x + 0.15, 0.15, -6.58))
-      label('Compute dies', at(x - 0.08, 0.112, -6.95))
-      plan.selected.push({ parts: [`Compute dies, GPU ${gpu}`], amount: 0.3 })
+    case 3:
+      showMath(plan, LAYOUT, gpu, at)
       break
     case 4: // From one GPU to all 18 switch chips.
       flow.radius = 0.0175
       flow.bend = 0.12
       for (let lane = 0; lane < 18; lane += 1) {
-        flow.main.push(linkPath(tray, gpu, laneTray(lane), laneChip(lane), lane))
+        flow.main.push(linkPath(LAYOUT, tray, gpu, laneTray(lane), laneChip(lane), lane))
       }
-      paintGpus(plan, (index) => (index === gpuIndex(tray, gpu) ? 'highlight' : null))
-      label('One GPU, 18 links', [x, trayY(tray) + 0.2, -3])
-      label('9 switch trays', [0.9, between(switchY, 1, 9), -2.6])
+      paintGpus(plan, LAYOUT, (index) => (index === gpuIndex(LAYOUT, tray, gpu) ? 'highlight' : null))
+      say('One GPU, 18 links', [x, trayY(tray) + 0.2, -3])
+      say('9 switch trays', [0.9, between(switchY, 1, 9), -2.6])
       break
     case 5: // From one connector, over a switch chip, to another connector.
       for (const [from, to, chip] of [
@@ -467,8 +345,8 @@ function addStep(plan: Plan, state: State, at: At) {
           at(end, 0.3, -7.9),
         ])
       }
-      label('Two switch chips', at(0.5, 0.13, -6.3))
-      label('To all four cartridges', at(1.5, 0.36, -7.4))
+      say('Two switch chips', at(0.5, 0.13, -6.3))
+      say('To all four cartridges', at(1.5, 0.36, -7.4))
       break
     case 6: // From the CPU back out to the network.
       flow.main.push([
@@ -479,8 +357,10 @@ function addStep(plan: Plan, state: State, at: At) {
         at(networkX, 0.3, 0.1),
         at(networkX, 0.3, 1.4),
       ])
-      label('Grace CPU', at(cpuX, 0.32, -5.6))
-      label('Token out', at(networkX, 0.3, 1.1))
+      say('Grace CPU', at(cpuX, 0.32, -5.6))
+      say('Token out', at(networkX, 0.3, 1.1))
       break
   }
 }
+
+const nvl72Planner: Planner = { shotFor, labelsFor: exploreLabels, markFault, addStep }

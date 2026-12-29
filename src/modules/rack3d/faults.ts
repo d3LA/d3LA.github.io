@@ -1,21 +1,51 @@
 // What each fault reaches. `faultReport` takes a fault and returns the state of all 72 GPUs with
 // one line for every level from silicon to tokens. It has no other inputs, so it is easy to check.
+// The findings below are for one NVL72 rack. The ones for two racks are in catalina/faults.ts.
+import { CATALINA_FINDINGS } from './catalina/faults'
 import type { Evidence, SourceId } from './facts'
-import { GPUS, gpuIndex, gpuOf, trayOf, type GpuPosition } from './layout'
+import * as layout from './layout'
+import { GPUS, LAYOUTS, type GpuPosition, type System } from './layout'
 
-export type FaultKind = 'link' | 'gpu' | 'tray' | 'switch' | 'cartridge' | 'shelf' | 'leak'
-export const FAULTS: { id: FaultKind; name: string }[] = [
-  { id: 'link', name: 'One NVLink' },
-  { id: 'gpu', name: 'One GPU' },
-  { id: 'tray', name: 'One compute tray' },
-  { id: 'switch', name: 'One switch tray' },
-  { id: 'cartridge', name: 'One cable cartridge' },
-  { id: 'shelf', name: 'One power shelf' },
-  { id: 'leak', name: 'Coolant leak in a tray' },
-]
+export type FaultKind =
+  | 'link'
+  | 'gpu'
+  | 'tray'
+  | 'switch'
+  | 'cartridge'
+  | 'shelf'
+  | 'leak'
+  | 'trunk'
+  | 'miswire'
+export const FAULTS: Record<System, { id: FaultKind; name: string }[]> = {
+  nvl72: [
+    { id: 'link', name: 'One NVLink' },
+    { id: 'gpu', name: 'One GPU' },
+    { id: 'tray', name: 'One compute tray' },
+    { id: 'switch', name: 'One switch tray' },
+    { id: 'cartridge', name: 'One cable cartridge' },
+    { id: 'shelf', name: 'One power shelf' },
+    { id: 'leak', name: 'Coolant leak in a tray' },
+  ],
+  catalina: [
+    { id: 'trunk', name: 'One cable between racks' },
+    { id: 'miswire', name: 'A cable in the wrong cage' },
+    { id: 'switch', name: 'One switch tray' },
+    { id: 'link', name: 'One NVLink in a rack' },
+    { id: 'gpu', name: 'One GPU' },
+    { id: 'tray', name: 'One compute tray' },
+    { id: 'shelf', name: 'One power shelf' },
+    { id: 'leak', name: 'Coolant leak' },
+  ],
+}
 
 /** Which part is broken. */
-export type FaultTarget = GpuPosition & { switchTray: number; cartridge: number; shelf: number }
+export type FaultTarget = GpuPosition & {
+  switchTray: number
+  cartridge: number
+  shelf: number
+  /** The front cage of a cable between two racks, from 1 to 18. */
+  cage: number
+}
 export type FaultOptions = {
   /** The rack software. Version 2.0 can keep going with one switch tray missing. */
   software: 'before 2.0' | '2.0'
@@ -23,12 +53,22 @@ export type FaultOptions = {
   primaryController: boolean
   /** The response to a leak shuts off the whole rack. */
   isolateRack: boolean
+  /** Two racks: another cable between the racks is free. */
+  hasSpare: boolean
+  /** Two racks: what a partition does when it runs out of spare cables. */
+  resiliency: 'adaptive' | 'full' | 'user'
+  /** Two racks: a cable in the wrong switch tray, or in the wrong half of the right one. */
+  mistake: 'tray' | 'half'
+  /** Two racks: which sensor sees the leak. */
+  leak: 'plate' | 'tray' | 'rack'
 }
 
 export type Health = 'working' | 'slower' | 'lost'
 type Row = [level: string, text: string, evidence: Evidence]
-type Finding = {
+export type Finding = {
   health: (gpu: number) => Health
+  /** What amber means here, when it isn't "Slower". */
+  amber?: string
   headline: string
   summary: string
   evidence: Evidence
@@ -38,16 +78,30 @@ type Finding = {
 }
 export type Report = Finding & { gpus: Health[]; lost: number; slower: number }
 
-const lostIf = (test: (gpu: number) => boolean) => (gpu: number): Health => test(gpu) ? 'lost' : 'working'
+export const lostIf = (test: (gpu: number) => boolean) => (gpu: number): Health => test(gpu) ? 'lost' : 'working'
 
-export function faultReport(fault: FaultKind, target: FaultTarget, options: FaultOptions): Report {
-  const finding = FINDINGS[fault](target, options)
+export type Findings = Partial<Record<FaultKind, (target: FaultTarget, options: FaultOptions) => Finding>>
+
+export function faultReport(
+  system: System,
+  fault: FaultKind,
+  target: FaultTarget,
+  options: FaultOptions,
+): Report {
+  const findings = system === 'nvl72' ? NVL72_FINDINGS : CATALINA_FINDINGS
+  const finding = findings[fault]?.(target, options)
+  if (!finding) throw new Error(`${system} has no fault called ${fault}`)
   const gpus = Array.from({ length: GPUS }, (_, gpu) => finding.health(gpu))
   const count = (health: Health) => gpus.filter((gpu) => gpu === health).length
   return { ...finding, gpus, lost: count('lost'), slower: count('slower') }
 }
 
-const FINDINGS: Record<FaultKind, (target: FaultTarget, options: FaultOptions) => Finding> = {
+const RACK = LAYOUTS.nvl72
+const gpuIndex = (tray: number, gpu: number) => layout.gpuIndex(RACK, tray, gpu)
+const trayOf = (index: number) => layout.trayOf(RACK, index)
+const gpuOf = (index: number) => layout.gpuOf(RACK, index)
+
+const NVL72_FINDINGS: Findings = {
   link: ({ tray, gpu }) => ({
     health: lostIf((index) => index === gpuIndex(tray, gpu)),
     headline: '1 of 72 GPUs loses NVLink',

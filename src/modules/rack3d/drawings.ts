@@ -1,22 +1,24 @@
 // Draws every panel, circuit board and chip surface into two large pictures: one with the
 // colors and one with how each spot reflects light. The 3D model wraps pieces of them onto its
 // parts. The layouts follow NVIDIA's pictures and carry no logos.
-import type { Art } from './parts/helpers'
+import { drawCatalina } from './catalina/drawings'
 import type { Area } from './geometry'
+import type { System } from './layout'
+import type { Art } from './parts/helpers'
 
 /** Metal, roughness and height, each from 0 to 1. */
-type Finish = [number, number, number]
+export type Finish = [number, number, number]
 
 const SIZE = 2048
 const GOLD = '#b3a583'
 const BRASS: Finish = [1, 0.4, 0.5]
-const CAGE = '#b9bcbf'
-const STEEL: Finish = [1, 0.3, 0.62]
-const HOLE = '#0b0a08'
-const DEEP: Finish = [0, 0.9, 0.2]
-const GREEN = '#8ce26a'
+export const CAGE = '#b9bcbf'
+export const STEEL: Finish = [1, 0.3, 0.62]
+export const HOLE = '#0b0a08'
+export const DEEP: Finish = [0, 0.9, 0.2]
+export const GREEN = '#8ce26a'
 /** Roughness 0 marks a small light. */
-const LIT: Finish = [0, 0, 0.5]
+export const LIT: Finish = [0, 0, 0.5]
 
 /** The same "random" numbers on every visit, so the drawing never changes. */
 function seededRandom(seed: number) {
@@ -38,7 +40,8 @@ function blankSheet(fill: string) {
   return { canvas, ink }
 }
 
-export function drawSheets() {
+/** Ready to draw on both sheets at once. */
+function makePen() {
   const color = blankSheet('#888')
   const surface = blankSheet('rgb(0,150,128)')
   const inks = [color.ink, surface.ink]
@@ -138,6 +141,21 @@ export function drawSheets() {
     rect(x + 6, y + 5, w - 12, 2.5, '#5c5f63', [1, 0.4, 0.3])
   }
 
+  return { color: color.canvas, surface: surface.canvas, areas, area, rect, disc, grid, rj45, cage }
+}
+export type Pen = ReturnType<typeof makePen>
+
+export function drawSheets(system: System) {
+  const pen = makePen()
+  if (system === 'nvl72') drawNvl72(pen)
+  else drawCatalina(pen)
+  drawShared(pen)
+  const { color, surface, areas } = pen
+  return { color, surface, areas }
+}
+
+/** The panels that only an NVL72 rack has. */
+function drawNvl72({ area, rect, disc, grid, rj45, cage }: Pen) {
   // The front of a compute tray.
   area('trayFront', 0, 0, 2048, 188, 2048 / 1322, (W, H) => {
     rect(-4, -4, W + 8, H + 8, GOLD, BRASS)
@@ -308,6 +326,23 @@ export function drawSheets() {
     rect(229, 8, 6, 26, '#c08a4b', [1, 0.3, 0.3])
   })
 
+  // The rear of a cable cartridge.
+  area('cartridge', 1960, 1000, 80, 1000, 1, (W, H) => {
+    rect(0, 0, W, H, '#121214', [0, 0.5, 0.3])
+    for (let i = 0; i < 27; i += 1) {
+      const y = 4 + i * 36.9
+      rect(5, y, 33, 28, '#e8e3d3', [0, 0.4, 0.7], 2)
+      rect(43, y, 33, 28, '#e8e3d3', [0, 0.4, 0.7], 2)
+      for (let j = 0; j < 4; j += 1) {
+        rect(8, y + 4 + j * 6, 27, 1.5, '#b9b19b', [0, 0.5, 0.5])
+        rect(46, y + 4 + j * 6, 27, 1.5, '#b9b19b', [0, 0.5, 0.5])
+      }
+    }
+  })
+}
+
+/** Blank panels, circuit boards and chips, the same in every rack. */
+function drawShared({ area, rect, disc }: Pen) {
   // A blank panel.
   area('blankFront', 0, 1000, 1024, 90, 2, (W, H) => {
     rect(-2, -2, W + 4, H + 4, '#1a1a1b', [0, 0.55, 0.5])
@@ -411,20 +446,4 @@ export function drawSheets() {
       disc(x, 50, 15, '#2d2d31', [0, 0.35, 0.7])
     }
   })
-
-  // The rear of a cable cartridge.
-  area('cartridge', 1960, 1000, 80, 1000, 1, (W, H) => {
-    rect(0, 0, W, H, '#121214', [0, 0.5, 0.3])
-    for (let i = 0; i < 27; i += 1) {
-      const y = 4 + i * 36.9
-      rect(5, y, 33, 28, '#e8e3d3', [0, 0.4, 0.7], 2)
-      rect(43, y, 33, 28, '#e8e3d3', [0, 0.4, 0.7], 2)
-      for (let j = 0; j < 4; j += 1) {
-        rect(8, y + 4 + j * 6, 27, 1.5, '#b9b19b', [0, 0.5, 0.5])
-        rect(46, y + 4 + j * 6, 27, 1.5, '#b9b19b', [0, 0.5, 0.5])
-      }
-    }
-  })
-
-  return { color: color.canvas, surface: surface.canvas, areas }
 }
