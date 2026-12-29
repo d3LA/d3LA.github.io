@@ -260,6 +260,10 @@ export class HallScene extends Viewer<HallPlan> {
     return 420
   }
 
+  protected closestFor() {
+    return 0.8
+  }
+
   protected leavesLast(item: Item) {
     return this.hero.isInside(item)
   }

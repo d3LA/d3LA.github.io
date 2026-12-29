@@ -34,14 +34,15 @@ export async function removeFolder(folder) {
 
 const options = { configFile: false, logLevel: 'error' }
 
-/** What the drawings show: the healthy `nvidia-smi topo -m` matrix, the five layers and the data hall. */
+/** What the drawings show: the healthy `nvidia-smi topo -m` matrix, the five layers, the data hall and the site. */
 export async function loadDrawingData() {
-  const [{ module: faults }, { module: stack }, { module: hall }] = await Promise.all([
+  const [{ module: faults }, { module: stack }, { module: hall }, { module: center }] = await Promise.all([
     runnerImport('./src/data/faults.ts', options),
     runnerImport('./src/data/stack.ts', options),
     runnerImport('./src/modules/hall3d/layout.ts', options),
+    runnerImport('./src/modules/center3d/layout.ts', options),
   ])
-  return { topology: faults.HEALTHY.topology, layers: stack.STACK_LAYERS, hall }
+  return { topology: faults.HEALTHY.topology, layers: stack.STACK_LAYERS, hall, center }
 }
 
 /** The page list, the browser tab titles and the old-link rules, read from the site's own code. */

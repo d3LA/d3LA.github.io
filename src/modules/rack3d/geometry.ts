@@ -41,21 +41,52 @@ export class Geometry {
   }
 
   private vertex(point: Vec3, normal: Vec3, material: Material, texture: Point2 = [0, 0], edge = false) {
+    const [x, y, z] = point
+    const [nx, ny, nz] = normal
+    const [u, v] = texture
     const { rgb, metal, rough, glow } = material
+    const [red, green, blue] = rgb
     const id = (this.current?.id ?? 0) + (edge ? EDGE : 0)
-    this.vertices.push(...point, ...normal, this.shade(point), ...texture, ...rgb, metal, rough, glow, id)
-    if (this.current) {
-      for (const axis of AXES) {
-        this.current.min[axis] = Math.min(this.current.min[axis], point[axis])
-        this.current.max[axis] = Math.max(this.current.max[axis], point[axis])
-      }
-    }
+    // A site has hundreds of thousands of these. Single values are much faster to add than spread lists.
+    this.vertices.push(x, y, z, nx, ny, nz, this.shade(point), u, v, red, green, blue, metal, rough, glow, id)
+    this.reach(x, y, z)
     return this.vertices.length / VERTEX_SIZE - 1
   }
 
+  /** Makes the box around the current part large enough for this point. */
+  private reach(x: number, y: number, z: number) {
+    if (!this.current) return
+    const { min, max } = this.current
+    if (x < min[0]) min[0] = x
+    if (y < min[1]) min[1] = y
+    if (z < min[2]) min[2] = z
+    if (x > max[0]) max[0] = x
+    if (y > max[1]) max[1] = y
+    if (z > max[2]) max[2] = z
+  }
+
   quad(corners: Vec3[], normal: Vec3, material: Material, texture?: Point2[], edge = false) {
-    const [a, b, c, d] = corners.map((corner, i) => this.vertex(corner, normal, material, texture?.[i], edge))
-    this.triangles.push(a, b, c, a, c, d)
+    const a = this.vertex(corners[0], normal, material, texture?.[0], edge)
+    for (let i = 1; i < 4; i += 1) this.vertex(corners[i], normal, material, texture?.[i], edge)
+    this.triangles.push(a, a + 1, a + 2, a, a + 2, a + 3)
+  }
+
+  /** Adds a finished shape again: smaller or larger, turned by quarter turns to the right and moved. */
+  copy(shape: Geometry, at: Vec3, size = 1, quarters = 0) {
+    const first = this.vertices.length / VERTEX_SIZE
+    const [cos, sin] = [[1, 0], [0, 1], [-1, 0], [0, -1]][((quarters % 4) + 4) % 4]
+    const from = shape.vertices
+    const id = this.current?.id ?? 0
+    for (let v = 0; v < from.length; v += VERTEX_SIZE) {
+      const x = at[0] + (from[v] * cos + from[v + 2] * sin) * size
+      const y = at[1] + from[v + 1] * size
+      const z = at[2] + (from[v + 2] * cos - from[v] * sin) * size
+      this.vertices.push(x, y, z, from[v + 3] * cos + from[v + 5] * sin, from[v + 4], from[v + 5] * cos - from[v + 3] * sin)
+      for (let k = 6; k < 15; k += 1) this.vertices.push(from[v + k])
+      this.vertices.push(id + (from[v + 15] >= EDGE ? EDGE : 0))
+      this.reach(x, y, z)
+    }
+    for (const corner of shape.triangles) this.triangles.push(first + corner)
   }
 
   /** A box between two corners. */

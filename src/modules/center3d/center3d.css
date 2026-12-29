@@ -1,0 +1,257 @@
+/* The data center. It uses the styles of the rack and the hall and adds what only the site has. */
+.center3d {
+  --power: #e07a00;
+}
+
+[data-theme=dark] .center3d {
+  --power: var(--amber);
+}
+
+.center3d {
+  .app {
+    grid-template-columns: 206px minmax(0, 1fr) 328px;
+  }
+
+  .map {
+    overflow-y: auto;
+  }
+
+  /* The site map: cooling at both ends, the halls around the network in the middle. */
+  .plan {
+    display: grid;
+    grid-template-columns: 9px 12px minmax(0, 1fr) 18px minmax(0, 1fr) 12px 9px;
+    gap: 4px;
+    height: 190px;
+    flex: none;
+    border: 1px solid var(--line2);
+    border-radius: 6px;
+    padding: 6px;
+    background: var(--inset);
+  }
+
+  .plan .cell {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .plan .broken {
+    background: var(--red);
+  }
+
+  .plan .plant,
+  .plan .coolers {
+    align-self: center;
+    height: 60%;
+  }
+
+  .plan .plant:not(.broken, .slower),
+  .plan .coolers:not(.broken, .slower) {
+    background: var(--cooling);
+  }
+
+  .plan .coolers {
+    align-self: start;
+    height: 42%;
+  }
+
+  .plan .unit {
+    border-radius: 1px;
+  }
+
+  .plan .unit:not(.broken, .slower) {
+    background: var(--nv);
+  }
+
+  .plan .spine:not(.broken, .slower) {
+    background: var(--accent);
+  }
+
+  .wings,
+  .wing,
+  .middle {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    min-height: 0;
+    flex: 1;
+  }
+
+  .wings {
+    gap: 6px;
+  }
+
+  .wing-name {
+    font-size: 12px;
+    line-height: 24px;
+    color: var(--muted);
+    text-align: center;
+    border-radius: 4px;
+  }
+
+  .wing-name:hover,
+  .wing-name[aria-current] {
+    color: var(--text);
+    background: var(--chip, transparent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .units {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 3px 1.5px;
+  }
+
+  .map h3 {
+    margin: 14px 0 6px;
+  }
+
+  .places {
+    display: grid;
+    gap: 2px;
+  }
+
+  .places button {
+    min-height: 40px;
+    padding: 0 10px;
+    border-radius: 6px;
+    text-align: left;
+    font-size: 14px;
+  }
+
+  .places button:hover {
+    background: var(--inset);
+  }
+
+  .places [aria-pressed='true'] {
+    background: var(--inset);
+    font-weight: 600;
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+
+  .tabs button {
+    padding: 4px 4px;
+    font-size: 13.5px;
+    line-height: 1.2;
+  }
+
+  .faults {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* The example of a load that swings. */
+  .swing {
+    margin: 0 0 14px;
+  }
+
+  .swing svg {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    height: auto;
+  }
+
+  .swing line {
+    stroke: var(--line);
+  }
+
+  .swing text {
+    font: 400 11px 'IBM Plex Sans', sans-serif;
+    fill: var(--muted);
+  }
+
+  .swing path {
+    fill: none;
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+
+  .swing path.site {
+    stroke: var(--amber);
+  }
+
+  .swing path.grid {
+    stroke: var(--data);
+    stroke-dasharray: 5 3;
+  }
+
+  .swing-key {
+    display: flex;
+    gap: 16px;
+    margin: 0 0 4px;
+    font-size: 13px;
+  }
+
+  .swing-key i {
+    display: inline-block;
+    width: 18px;
+    height: 0;
+    margin-right: 5px;
+    vertical-align: middle;
+    border-top: 2px solid var(--amber);
+  }
+
+  .swing-key .grid {
+    border-top: 2px dashed var(--data);
+  }
+
+  @media (max-width: 1120px) {
+    .app {
+      grid-template-columns: 176px minmax(0, 1fr) 304px;
+    }
+  }
+
+  @media (max-width: 860px) {
+    /* On a phone the map comes first in Explore. The list of places waits below the text. */
+    .site-map {
+      display: contents;
+    }
+
+    .site-map > * {
+      order: 4;
+    }
+
+    .site-map.map > * {
+      margin-inline: 14px;
+    }
+
+    .site-map > h2 {
+      margin-top: 14px;
+    }
+
+    .site-map > .places {
+      margin-bottom: 20px;
+    }
+
+    &.mode-explore .site-map > :is(h2, .plan, .key) {
+      order: 2;
+    }
+
+    .panel {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .plan {
+      height: 176px;
+      grid-template-columns: 14px 16px minmax(0, 1fr) 24px minmax(0, 1fr) 16px 14px;
+    }
+
+    .places {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .places button {
+      min-height: 40px;
+      border: 1px solid var(--line2);
+    }
+
+    .places [aria-pressed='true'] {
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+  }
+}

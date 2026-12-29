@@ -67,6 +67,13 @@ export const pages: Page[] = [
       'Walk through a hall with 3,456 GPUs in 3D. Follow data from one chip to the whole hall, watch power and cooling run or break a part.',
   },
   {
+    path: '/systems/ai-data-center',
+    kicker: 'Interactive 3D model',
+    title: 'AI data center',
+    summary:
+      'Fly over a site with 110,592 GPUs in 3D. Follow a training step, a question, a watt or the heat across it, or take the grid away.',
+  },
+  {
     path: '/notes',
     kicker: 'Building in public',
     title: 'Notes',

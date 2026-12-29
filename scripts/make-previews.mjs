@@ -139,6 +139,24 @@ function hall({ hall: { PLACES, ROWS, GPU_RACKS, GPUS_PER_RACK } }) {
   )
 }
 
+// The building from above: four halls of 24 units around the network in the middle.
+function center({ center: { UNITS, GPUS, unitPlace, hallPlace, hallOf } }) {
+  // The drawing is higher than wide, so the halls are stretched from north to south.
+  const at = (x, z) => [211 + x * 0.86, 262 + z * 1.62]
+  const units = Array.from({ length: UNITS }, (_, i) => {
+    const { x, z } = unitPlace(i + 1)
+    const [px, py] = at(x, hallPlace(hallOf(i + 1)).z + (z - hallPlace(hallOf(i + 1)).z) * 2.6)
+    return `<rect x="${px - 3}" y="${py - 32}" width="6" height="64" rx="2" fill="#9dba6a"/>`
+  })
+  return (
+    `<rect x="40" y="70" width="342" height="384" rx="18" fill="${PANEL}" stroke="${LINE}" stroke-width="8"/>` +
+    `<rect x="186" y="92" width="50" height="340" rx="8" fill="${TEAL}"/>` +
+    units.join('') +
+    text(211, 530, 72, TEXT, GPUS.toLocaleString('en-US')) +
+    text(211, 580, 40, MUTED, 'GPUs')
+  )
+}
+
 // A page that is not listed gets larger text and no drawing.
 const DRAWINGS = {
   '/try': terminal,
@@ -148,6 +166,7 @@ const DRAWINGS = {
   '/stack': layers,
   '/systems/gb200-nvl72': rack,
   '/systems/gb200-data-hall': hall,
+  '/systems/ai-data-center': center,
   '/notes/reading-nvidia-smi-topo-m': matrix,
   '/notes/thermal-slowdown-vs-power-cap-vs-pwr-brk': clock,
 }
