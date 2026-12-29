@@ -70,6 +70,18 @@ export const profile = {
       issued: 'Mar 2026',
       href: 'https://verify.skilljar.com/c/yo2it5vcfohd',
     },
+    {
+      name: 'Claude 101',
+      issuer: 'Anthropic',
+      issued: 'Mar 2026',
+      href: 'https://verify.skilljar.com/c/4ypo38i466f3',
+    },
+    {
+      name: 'Google AI Essentials',
+      issuer: 'Google',
+      issued: 'Feb 2026',
+      href: 'https://www.coursera.org/account/accomplishments/specialization/PSJVX6E0IQS8',
+    },
   ] satisfies Certification[],
   focusAreas: [
     'AI Infra Ops / Supercompute Ops',
