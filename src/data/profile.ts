@@ -13,6 +13,32 @@ export const profile = {
   github: 'https://github.com/d3LA',
   x: 'https://x.com/w0rlanyo',
   linkedin: 'https://www.linkedin.com/in/vworlanyo',
+  resume: '/resume.pdf',
+  degree: {
+    name: 'M.S. Mechanical Engineering',
+    school: 'Arizona State University, 2019',
+  },
+  /** Newest first. Keep titles and dates the same as on LinkedIn and in the resume. */
+  jobs: [
+    {
+      label: 'Now',
+      company: 'Amazon Web Services',
+      title: 'Data Center Operations Tech IV',
+      dates: 'Jun 2026 to now',
+      short: 'NVIDIA H200, GB200 NVL72 and AWS Trainium',
+      detail:
+        'Investigate repeat failures that part replacements alone did not resolve, using event logs and repair history to isolate the underlying fault. Joined on contract, repairing and validating GB200 NVL72 and H200 servers, and moved to full-time as Tech IV in Nov 2026.',
+    },
+    {
+      label: 'Before',
+      company: 'Intel',
+      title: 'Quality and Reliability Engineer',
+      dates: 'Mar 2022 to Aug 2025',
+      short: 'Xeon server processors',
+      detail:
+        'Three years in assembly and test manufacturing, then package-level assembly with R&D. Led root cause investigations across design, manufacturing, test and customer teams, deployed real-time process monitoring and gave go or no-go recommendations during high-risk events.',
+    },
+  ],
   certifications: [
     {
       name: 'AI Infrastructure and Operations Fundamentals',

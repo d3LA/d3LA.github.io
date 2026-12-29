@@ -345,24 +345,35 @@ h2 {
 
 .hero-panel {
   display: grid;
-  grid-template-columns: 1.4fr 0.8fr;
+  grid-template-columns: 1.2fr 1fr;
   gap: 18px;
-  align-items: stretch;
+  align-items: start;
 }
 
-.telemetry {
+.glance {
   display: grid;
-  gap: 10px;
+  grid-template-columns: 5.6rem minmax(0, 1fr);
+  margin: 0;
 }
 
-.telemetry-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 8px;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: 0.8rem;
+.glance dt,
+.glance dd {
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.glance > :nth-child(-n + 2) {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.glance dt {
+  color: var(--muted);
+}
+
+.glance dd > * {
+  display: block;
 }
 
 .hero-meta,

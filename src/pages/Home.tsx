@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import { profile } from '../data/profile'
 
@@ -10,53 +11,49 @@ export function Home() {
             <p className="kicker">AI Infrastructure Engineering</p>
             <h1>{profile.name}</h1>
             <p className="lede">{profile.headline}</p>
-            <div className="hero-meta" style={{ marginTop: 16 }}>
-              {profile.focusAreas.map((area) => (
-                <span className="pill" key={area}>
-                  {area}
-                </span>
-              ))}
-            </div>
             <div className="actions" style={{ marginTop: 18 }}>
-              <Link className="btn primary" to="/learn">
-                Open the visualizers
+              <Link className="btn primary" to="/try">
+                Try the triage kit
               </Link>
-              <Link className="btn" to="/try">
-                Try the kit
-              </Link>
+              <a className="btn" href={profile.resume}>
+                Resume (PDF)
+              </a>
+              <a className="btn" href={profile.linkedin}>
+                LinkedIn
+              </a>
               <a className="btn" href={profile.github}>
                 GitHub
               </a>
               <a className="btn" href={profile.x}>
                 X
               </a>
-              <a className="btn" href={profile.linkedin}>
-                LinkedIn
-              </a>
             </div>
           </div>
-          <aside className="card telemetry">
-            <p className="kicker">Floor snapshot</p>
-            <div className="telemetry-row">
-              <span>Platforms</span>
-              <span>H100/H200 · GB200 NVL72</span>
-            </div>
-            <div className="telemetry-row">
-              <span>Also</span>
-              <span>AWS Trainium</span>
-            </div>
-            <div className="telemetry-row">
-              <span>Next</span>
-              <span>GB300 · VR200</span>
-            </div>
-            <div className="telemetry-row">
-              <span>Prior</span>
-              <span>Intel · 3+ years</span>
-            </div>
-            <div className="telemetry-row">
-              <span>Certs</span>
-              <span>NVIDIA AIIO · Networking</span>
-            </div>
+          <aside className="card" aria-label="At a glance">
+            <dl className="glance">
+              {profile.jobs.map((job) => (
+                <Fragment key={job.label}>
+                  <dt>{job.label}</dt>
+                  <dd>
+                    <strong>{job.company}</strong>
+                    <span>{job.title}</span>
+                    <span>{job.short}</span>
+                    <span className="muted">{job.dates}</span>
+                  </dd>
+                </Fragment>
+              ))}
+              <dt>Degree</dt>
+              <dd>
+                <strong>{profile.degree.name}</strong>
+                <span className="muted">{profile.degree.school}</span>
+              </dd>
+              <dt>Focus</dt>
+              <dd>
+                {profile.focusAreas.map((area) => (
+                  <span key={area}>{area}</span>
+                ))}
+              </dd>
+            </dl>
           </aside>
         </div>
       </section>
@@ -66,22 +63,15 @@ export function Home() {
           <h2>Experience</h2>
         </div>
         <div className="grid-2">
-          <article className="card">
-            <p className="module-tag">Intel · 3+ years</p>
-            <h3>Factory Quality & Reliability Systems Engineering</h3>
-            <p className="muted">
-              Package assembly and test, plus technical escalations for Xeon
-              server processors.
-            </p>
-          </article>
-          <article className="card">
-            <p className="module-tag">Data center technical operations</p>
-            <h3>Senior technician, AI accelerator infrastructure</h3>
-            <p className="muted">
-              Hands-on with NVIDIA H100/H200, GB200 NVL72 and AWS Trainium.
-              Preparing for GB300 and VR200 / Vera Rubin.
-            </p>
-          </article>
+          {profile.jobs.map((job) => (
+            <article className="card" key={job.label}>
+              <p className="module-tag">
+                {job.company} · {job.dates}
+              </p>
+              <h3>{job.title}</h3>
+              <p className="muted">{job.detail}</p>
+            </article>
+          ))}
         </div>
       </section>
 
@@ -98,10 +88,6 @@ export function Home() {
             <li>
               Interactive Learn visualizers for NVLink and PCIe topology, plus
               power and thermal throttling.
-            </li>
-            <li>
-              Hands-on with NVIDIA H100/H200, GB200 NVL72 and AWS Trainium
-              platforms.
             </li>
           </ul>
         </article>
