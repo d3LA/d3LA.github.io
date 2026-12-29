@@ -53,6 +53,13 @@ export const pages: Page[] = [
       'Trace a floor event from the package through the node, fabric and cluster until it shows up as step time or tokens.',
   },
   {
+    path: '/systems/gb200-nvl72',
+    kicker: 'Interactive 3D model',
+    title: 'GB200 NVL72 rack',
+    summary:
+      'Explore an NVIDIA GB200 NVL72 in 3D. Open a tray, follow one token or break a part and see which GPUs it reaches.',
+  },
+  {
     path: '/notes',
     kicker: 'Building in public',
     title: 'Notes',

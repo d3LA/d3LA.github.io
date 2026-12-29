@@ -8,6 +8,7 @@ import { Home } from './pages/Home'
 import { NotFound } from './pages/NotFound'
 import { NoteDetail, NotesIndex } from './pages/Notes'
 import { Projects } from './pages/Projects'
+import { Rack } from './pages/Rack'
 import { Stack } from './pages/Stack'
 import { TryKit } from './pages/TryKit'
 
@@ -31,6 +32,7 @@ function Site() {
         <Route path="/learn/:slug" element={<Learn />} />
         <Route path="/try" element={<TryKit />} />
         <Route path="/stack" element={<Stack />} />
+        <Route path="/systems/gb200-nvl72" element={<Rack />} />
         <Route path="/notes" element={<NotesIndex />} />
         <Route path="/notes/:slug" element={<NoteDetail />} />
         <Route path="*" element={<NotFound />} />

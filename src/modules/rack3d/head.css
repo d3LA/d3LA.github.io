@@ -1,0 +1,26 @@
+/* Title beside the summary, so the rack starts higher on a laptop. */
+.rack3d-head > :last-child {
+  margin-bottom: 0;
+}
+
+@media (min-width: 900px) {
+  .rack3d-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 48px;
+    align-items: end;
+  }
+
+  .rack3d-head .kicker {
+    grid-column: 1/-1;
+  }
+
+  .rack3d-head h1 {
+    margin: 0;
+  }
+
+  .rack3d-head .lede {
+    margin: 0 0 4px;
+    font-size: 1.05rem;
+  }
+}

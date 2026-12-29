@@ -103,6 +103,24 @@ function layers({ layers: list }) {
     .join('')
 }
 
+// Front of the rack: compute trays above and below the switch trays.
+function rack() {
+  const block = (y, rows, fill, words) => {
+    let shapes = ''
+    for (let row = 0; row < rows; row += 1) {
+      shapes += `<rect x="64" y="${y + row * 17}" width="294" height="13" rx="3" fill="${fill}"/>`
+    }
+    const middle = y + (rows * 17 - 4) / 2
+    return `${shapes}<rect x="84" y="${middle - 33}" width="254" height="66" rx="12" fill="#131311"/>${text(211, middle + 16, 46, fill, words)}`
+  }
+  return (
+    `<rect x="40" y="44" width="342" height="542" rx="18" fill="${PANEL}" stroke="${LINE}" stroke-width="8"/>` +
+    block(76, 10, '#9dba6a', '40 GPUs') +
+    block(250, 9, TEAL, 'NVLink') +
+    block(407, 8, '#9dba6a', '32 GPUs')
+  )
+}
+
 // A page that is not listed gets larger text and no drawing.
 const DRAWINGS = {
   '/try': terminal,
@@ -110,6 +128,7 @@ const DRAWINGS = {
   '/learn/throttle': clock,
   '/learn/scenarios': question,
   '/stack': layers,
+  '/systems/gb200-nvl72': rack,
   '/notes/reading-nvidia-smi-topo-m': matrix,
   '/notes/thermal-slowdown-vs-power-cap-vs-pwr-brk': clock,
 }

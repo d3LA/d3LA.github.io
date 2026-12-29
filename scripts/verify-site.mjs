@@ -268,7 +268,18 @@ async function checkMoves(browser, site, moves) {
 async function readFootnotes() {
   const problems = []
   let trips = 0
-  const pause = (time) => new Promise((done) => setTimeout(done, time))
+  // The site saves and restores the position when the browser draws, so wait for two pictures too.
+  // A fixed time alone would fail on a busy computer.
+  const drawn = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  const pause = async (time) => {
+    await new Promise((done) => setTimeout(done, time))
+    await drawn()
+  }
+  const goBack = async () => {
+    const back = new Promise((done) => addEventListener('popstate', done, { once: true }))
+    history.back()
+    await back
+  }
   const path = location.pathname.replace(/(.)\/$/, '$1')
   const links = () => [...document.querySelectorAll('main a[href^="#"]')]
   if (document.hidden) return { problems: ['the tab is hidden, so scrolling cannot be checked'], trips }
@@ -286,7 +297,7 @@ async function readFootnotes() {
       const reading = scrollY
       link.click()
       await pause(60)
-      history.back()
+      await goBack()
       await pause(100)
       if (Math.abs(scrollY - reading) > 2) {
         problems.push(
