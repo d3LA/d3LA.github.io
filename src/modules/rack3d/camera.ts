@@ -93,7 +93,7 @@ export function poseFor(shot: Shot, width: number, height: number): Pose {
   for (let round = 0; round < 6; round += 1) {
     let near = 0.1
     let far = 400
-    while (far < 6000 && !fits(far)) far *= 2
+    while (far < 200000 && !fits(far)) far *= 2
     for (let i = 0; i < 40; i += 1) {
       const middle = (near + far) / 2
       if (fits(middle)) far = middle

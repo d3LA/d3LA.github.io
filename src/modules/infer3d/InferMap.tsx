@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { moveFocus } from '../rack3d/moveFocus'
-import { ALL_SERVERS, GPUS, HERO, RACKS, isStop, numbersTo, rackOf, type Thing, type ThingKind } from './layout'
-import { PLACES, WAY_STOPS } from './places'
+import { ALL_SERVERS, GPUS, HERO, RACKS, isArea, isStop, numbersTo, rackOf, type Thing, type ThingKind } from './layout'
+import { BUILDING_PLACES, PLACES, WAY_STOPS } from './places'
 import type { InferPlan } from './plan'
 import type { Action, State } from './state'
 
@@ -38,8 +38,8 @@ export function InferMap({ state, plan, dispatch }: Props) {
       {ALL_SERVERS.slice(from, from + RACKS).map((n) => cell({ kind: 'server', n }, `${n}`, `Server ${n}`, serverTone(n)))}
     </div>
   )
-  /** The stop on the way that has a problem. */
-  const broken: ThingKind | undefined = mode === 'fault' ? ({ cut: 'fiber', door: 'edge', names: 'carrier' } as Partial<Record<string, ThingKind>>)[state.fault] : undefined
+  /** The place that has a problem. */
+  const broken: ThingKind | undefined = mode === 'fault' ? ({ cut: 'fiber', door: 'edge', names: 'carrier', grid: 'yard', line: 'power', fan: 'air' } as Partial<Record<string, ThingKind>>)[state.fault] : undefined
   const list = (places: typeof PLACES) => (
     <div className="places">
       {places.map(({ kind, name }) => (
@@ -47,7 +47,7 @@ export function InferMap({ state, plan, dispatch }: Props) {
           key={kind}
           type="button"
           className={kind === broken ? 'has-problem' : undefined}
-          aria-label={kind === broken ? `${name}, failed` : undefined}
+          aria-label={kind === broken ? `${name}, has a problem` : undefined}
           aria-pressed={mode === 'explore' && kind === (thing.kind === 'tray' ? 'server' : thing.kind)}
           onClick={() => dispatch({ type: 'thing', thing: { kind, n: kind === 'server' ? server : kind === 'rack' ? rackOf(server) : 1 } })}
         >
@@ -62,8 +62,12 @@ export function InferMap({ state, plan, dispatch }: Props) {
         <h2>On the way</h2>
         {list(WAY_STOPS)}
       </section>
-      <section className={isStop(thing.kind) ? undefined : 'near'}>
-        <h2>In the data center</h2>
+      <section className={isArea(thing.kind) ? 'near' : undefined}>
+        <h2>In the building</h2>
+        {list(BUILDING_PLACES)}
+      </section>
+      <section className={isStop(thing.kind) || isArea(thing.kind) ? undefined : 'near'}>
+        <h2>In our block</h2>
         {list(PLACES)}
         <h2>32 servers in two rows</h2>
         {row('The servers of the back row', 0)}

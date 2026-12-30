@@ -12,9 +12,9 @@ export function Inference() {
         <SystemLinks />
         <h1>AI inference</h1>
         <p className="lede">
-          Follow one question from a phone in a city to eight GPUs across the country and all the way back. Open every
-          stop, see where the time goes, send a rush of questions or cut a fiber. Every fact is marked documented,
-          calculated or inferred.
+          Follow one question from a phone in a city to eight GPUs across the country and all the way back. Walk through
+          the whole data center around them, see where the time goes, cut a fiber or stop the power. Every fact is
+          marked documented, calculated or inferred.
         </p>
       </header>
       <Suspense

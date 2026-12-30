@@ -1,9 +1,11 @@
 // The public documents behind the inference page.
+import { SOURCES as CENTER } from '../center3d/sources'
 import type { Source } from '../hall3d/sources'
 import { SOURCES as REGIONS } from '../region3d/sources'
 import { SOURCES as TRAINING } from '../train3d/sources'
 
 const superPod = 'https://docs.nvidia.com/dgx-superpod/reference-architecture/scalable-infrastructure-h200/latest'
+const facility = 'https://docs.nvidia.com/dgx-superpod/design-guides/dgx-superpod-data-center-design-h100/latest'
 export const SOURCES = {
   mobile: {
     title: 'Ilya Grigorik, High Performance Browser Networking: mobile networks',
@@ -90,6 +92,47 @@ export const SOURCES = {
   h100: {
     title: 'NVIDIA, H100 GPU',
     url: 'https://www.nvidia.com/en-us/data-center/h100/',
+  },
+  facility: {
+    title: 'NVIDIA, DGX SuperPOD data center design with DGX H100: planning',
+    url: `${facility}/planning.html`,
+  },
+  rooms: {
+    title: 'NVIDIA, DGX SuperPOD data center design with DGX H100: infrastructure',
+    url: `${facility}/infrastructure.html`,
+  },
+  cooling: {
+    title: 'NVIDIA, DGX SuperPOD data center design with DGX H100: cooling and airflow',
+    url: `${facility}/cooling.html`,
+  },
+  electrical: {
+    title: 'NVIDIA, DGX SuperPOD data center design with DGX H100: electrical design',
+    url: `${facility}/electrical.html`,
+  },
+  vertiv: {
+    title: 'Vertiv, 360AI reference design 003 for a 360 kW cluster with DGX H100, cooled by air',
+    url: 'https://www.vertiv.com/493acc/globalassets/documents/ai-hub-reference-design/vertiv-360ai-reference-design-003.pdf',
+  },
+  rearDoor: {
+    title: 'Vertiv, 360AI reference design 004 for DGX H100 with rear-door coolers',
+    url: 'https://www.vertiv.com/49d076/globalassets/documents/ai-hub-reference-design/vertiv-360ai-reference-design-004.pdf',
+  },
+  airUnit: {
+    title: 'Vertiv, Liebert DSE 50 to 165 kW system design catalog',
+    url: 'https://vertiv.com/4922fe/globalassets/products/thermal-management/room-cooling/liebert-dse-80-165kw-23-43-tons-downflow-system-design-manual.pdf',
+  },
+  airUnitSize: {
+    title: 'California OSHPD, OSP-0366, certified sizes and weights of the Liebert DSE',
+    url: 'https://oshpd.ca.gov/wp-content/uploads/2020/10/OSP-0366.pdf',
+  },
+  ups: {
+    title: 'Vertiv, Liebert EXM 50 to 250 kVA site planning data',
+    url: 'https://www.vertiv.com/4a9948/globalassets/products/critical-power/uninterruptible-power-supplies-ups/liebert-exm-50-250kva-3-phase-ups-site-planning-data-sl-26105.pdf',
+  },
+  backup: CENTER.schneider,
+  engines: {
+    title: 'Cummins, NFPA 110 and the time until a generator is ready',
+    url: 'https://www.cummins.com/sites/default/files/2019-04/FAQ_NFPA%20110%20Time%20to%20Readiness.pdf',
   },
   hopper: TRAINING.hopper,
   hgx: TRAINING.hgx,

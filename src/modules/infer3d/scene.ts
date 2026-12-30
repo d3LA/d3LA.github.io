@@ -1,26 +1,39 @@
-// The room in the live 3D view.
+// The city, the land, the data center and its servers in the live 3D view.
 import { Geometry, type Part } from '../rack3d/geometry'
 import type { Tone } from '../rack3d/plan'
 import type { Hit, Item, Mesh } from '../rack3d/renderer'
 import { hexToRgb, type Vec3 } from '../rack3d/vector'
+import { surfaceOf } from '../rack3d/surface'
 import { Viewer, pass, type Looks, type SceneElements } from '../rack3d/viewer'
 import { CHANNELS, type Channel } from '../center3d/flows'
 import type { Shade } from '../center3d/shapes/materials'
 import { drawInferSheets } from './drawings'
-import { ALL_RACKS, ALL_SERVERS, HERO, OUT, PIECES, TILES, inServer, isTurned, levelOf, numbersTo, rackOf, rackPlace, travelOf, type Opening, type Piece, type Thing } from './layout'
+import { ALL_RACKS, ALL_SERVERS, HERO, OUT, PIECES, TILES, inServer, isTurned, levelOf, numbersTo, rackOf, rackPlace, travelOf, type Area, type Opening, type Piece, type Thing } from './layout'
 import type { InferPlan, Tile } from './plan'
-import { networkRacks, phoneScreen, rack, room, serverCables, table, trays, type Screen } from './racks'
+import { networkRacks, phoneScreen, rack, serverCables, table, trays, type Screen } from './racks'
 import { city, terrace, tower } from './outside/city'
 import { huts, land, roads, trees } from './outside/land'
 import { LAND, SITE_NAMES, type SiteName } from './outside/layout'
-import { cover, gate, shell, site, yard } from './outside/sites'
+import { cover, gate, grounds, inside } from './outside/sites'
+import { aisleFrame, aisleGlass, airUnits, busways, feeders, hallWalls, raisedFloor, simpleBlock, simpleNetwork, spineTray, storage, underFloor } from './site/hall'
+import { BLOCKS, GROUND, HALLS, METER, blockZ, hallX } from './site/layout'
+import { frontRooms, partitions, powerRooms } from './site/rooms'
+import { backup, grid, ground, shell } from './site/yard'
 import { bezel, boardTray, chassis, closedServer, front, gpuCoolers, gpuTray, powerSupplies, tiles } from './server'
 import type { Action } from './state'
 
 const COLORS: Record<Channel, string> = { data: '--data', power: '--power', cold: '--cold', hot: '--warm', broken: '--red' }
 type Role = Piece | 'coolers' | 'bezel' | 'case' | 'cables' | 'closed'
-/** What stands outside the room. The rest belongs to the room. */
-const OUTSIDE = new Set(['land', 'roads', 'huts', 'trees', 'city', 'tower', 'site', 'cover', 'shell', 'yard'])
+/** What stands on the land. */
+const OUTSIDE = new Set(['land', 'roads', 'huts', 'trees', 'city', 'tower', 'grounds', 'cover', 'inside'])
+/** The ground and the walls keep their colors when other things fade back. */
+const GROUNDS = new Set([...OUTSIDE, 'shell', 'yard', 'hall', 'floor', 'under', 'far', 'back', 'front'])
+/** What a click on a part of the building opens. */
+const ROOM_AREAS: Partial<Record<string, Area>> = { Trucks: 'dock', 'Guard house': 'people', 'Staging room': 'dock', Receiving: 'dock', Entrance: 'people', Operations: 'people', 'Fiber room west': 'gate', 'Fiber room east': 'gate' }
+/** Floors, walls and what holds other things have no page of their own. */
+const PASSED = new Set(['Yard', 'Fence', 'Streets', 'Hall', 'Raised floor', 'Floor tiles with holes', 'Hangers', 'Cable ladder', 'Cable tray', 'Cable trays', 'Cable duct', 'Power rooms', 'Corridor'])
+const isNamed = (name: string) => !!name && !PASSED.has(name)
+const AREA_OF: Partial<Record<string, Area>> = { shell: 'building', front: 'building', yard: 'yard', backup: 'yard', grid: 'yard', gate: 'gate', air: 'air', power: 'power', bus: 'power', feed: 'power', far: 'building', floor: 'hall', other: 'hall', storage: 'hall' }
 
 export class InferScene extends Viewer<InferPlan> {
   private readonly onAction: (action: Action) => void
@@ -32,11 +45,13 @@ export class InferScene extends Viewer<InferPlan> {
   private readonly shades = new Map<Item, Shade>()
   private readonly screens = new Map<Item, Screen>()
   private readonly tiles = new Map<Item, number>()
+  /** The clear panels around the cold aisle. */
+  private readonly panes = new Set<Item>()
   /** How solid each tile was before the move, and how solid it becomes. */
   private readonly melting = new Map<Item, { from: number; to: number; arrives: number }>()
   /** What appears or leaves at its own time in a flight, as shares of the flight. */
   private readonly timed = new Map<Item, { from: number; to: number; start: number; end: number }>()
-  private world: InferPlan['world'] = 'room'
+  private world: InferPlan['world'] = 'land'
   private readonly built = new Set<Shade>()
   private readonly art: ReturnType<typeof drawInferSheets>['areas']
   /** When the light reaches each item, for the colors that wait for it. */
@@ -50,10 +65,9 @@ export class InferScene extends Viewer<InferPlan> {
     const art = sheets.areas
     this.onAction = onAction
     this.art = art
-    const mesh = (draw: (g: Geometry) => void) => this.meshOf(draw)
+    const mesh = (draw: (g: Geometry) => void) => this.meshOf(draw, false)
     const put = (key: string, shape: Mesh, at?: Vec3, turned?: boolean) => this.put(key, shape, at, turned)
     for (const shade of ['light', 'dark'] as const) {
-      this.shades.set(put('room 1', mesh((g) => room(g, shade))), shade)
       for (const name of ['asks', 'reads'] as const) {
         const item = put('phone 1', mesh((g) => phoneScreen(g, art, name, shade)))
         this.shades.set(item, shade)
@@ -63,6 +77,7 @@ export class InferScene extends Viewer<InferPlan> {
     put('phone 1', mesh(table))
     put('network 1', mesh((g) => networkRacks(g, art)))
     put('trays 1', mesh(trays))
+    this.buildHalls()
 
     const shape = mesh((g) => rack(g, art))
     for (const n of ALL_RACKS) {
@@ -94,10 +109,48 @@ export class InferScene extends Viewer<InferPlan> {
     this.begin()
   }
 
-  private meshOf(draw: (g: Geometry) => void) {
+  /** `isExact` is for things that fill little of the box around them, such as roads, cables and halls. */
+  private meshOf(draw: (g: Geometry) => void, isExact = true) {
     const g = new Geometry()
     draw(g)
-    return this.renderer.mesh(g)
+    const mesh = this.renderer.mesh(g)
+    if (isExact) mesh.surface = surfaceOf(g, isNamed)
+    return mesh
+  }
+
+  /** The four halls with their power rooms. Only the first one has every part. */
+  private buildHalls() {
+    const { art } = this
+    const mesh = (draw: (g: Geometry) => void) => this.meshOf(draw)
+    const put = (key: string, shape: Mesh, at?: Vec3) => this.put(key, shape, at)
+    const air = mesh((g) => airUnits(g, art))
+    const [block, last] = [false, true].map((isLast) => mesh((g) => simpleBlock(g, art, isLast)))
+    const [feed, spine] = [mesh(feeders), mesh(spineTray)]
+    const [rooms, yard, plain] = [mesh((g) => powerRooms(g, art)), mesh((g) => backup(g, art)), mesh((g) => simpleNetwork(g, art))]
+    for (const hall of numbersTo(HALLS)) {
+      const isOurs = hall === 1
+      const at: Vec3 = [hallX(hall), 0, 0]
+      put(isOurs ? 'air 1' : `far ${hall}`, air, at)
+      put(isOurs ? 'feed 1' : `far ${hall}`, feed, at)
+      put(isOurs ? 'other spine' : `far ${hall}`, spine, at)
+      put(`power ${hall}`, rooms, at)
+      put(`backup ${hall}`, yard, at)
+      if (!isOurs) put(`far ${hall}`, plain, at)
+      for (const n of numbersTo(BLOCKS)) if (n > 1 || !isOurs) put(isOurs ? `other ${n}` : `far ${hall}`, n === BLOCKS ? last : block, [hallX(hall), 0, blockZ(n)])
+    }
+    for (const shade of ['light', 'dark'] as const) {
+      const floor = mesh((g) => raisedFloor(g, art, shade))
+      const walls = mesh((g) => hallWalls(g, shade))
+      const under = mesh((g) => underFloor(g, shade))
+      for (const hall of numbersTo(HALLS)) {
+        for (const [layer, shape] of [['floor', floor], ['hall', walls], ['under', under]] as const) this.shades.set(put(`${layer} ${hall}`, shape, [hallX(hall), 0, 0]), shade)
+      }
+    }
+    put('storage 1', mesh((g) => storage(g, art)))
+    put('bus 1', mesh((g) => busways(g, true)))
+    put('aisle 1', mesh(aisleFrame))
+    this.panes.add(put('aisle 1', mesh(aisleGlass)))
+    put('gate 1', mesh((g) => gate(g, art)))
   }
 
   private put(key: string, shape: Mesh, at: Vec3 = [0, 0, 0], turned = false) {
@@ -112,31 +165,44 @@ export class InferScene extends Viewer<InferPlan> {
     this.built.add(shade)
     const { art } = this
     const add = (key: string, draw: (g: Geometry) => void) => this.shades.set(this.put(key, this.meshOf(draw)), shade)
-    add('land 1', (g) => land(g, shade))
-    add('roads 1', (g) => roads(g, shade))
-    add('huts 1', (g) => huts(g, shade))
-    add('trees 1', (g) => trees(g, shade))
-    add('city 1', (g) => city(g, art, shade))
-    add('tower 1', (g) => tower(g, art, shade))
+    /** These are drawn in meters. */
+    const inMeters = (key: string, draw: (g: Geometry) => void) =>
+      add(key, (g) => {
+        draw(g)
+        g.grow(METER, GROUND)
+      })
+    inMeters('land 1', (g) => land(g, shade))
+    inMeters('roads 1', (g) => roads(g, shade))
+    inMeters('huts 1', (g) => huts(g, shade))
+    inMeters('trees 1', (g) => trees(g, shade))
+    inMeters('city 1', (g) => city(g, art, shade))
+    inMeters('tower 1', (g) => tower(g, art, shade))
     add('phone 1', (g) => terrace(g, shade))
     for (const name of SITE_NAMES) {
-      add(`site ${name}`, (g) => site(g, art, shade, name))
-      add(`cover ${name}`, (g) => cover(g, art, shade, name))
+      inMeters(`grounds ${name}`, (g) => grounds(g, shade, name))
+      inMeters(`cover ${name}`, (g) => cover(g, art, shade, name))
+      add(`inside ${name}`, (g) => inside(g, art, shade, name))
     }
-    add('yard 1', (g) => yard(g, shade))
+    add('yard 1', (g) => ground(g, shade))
+    add('grid 1', (g) => grid(g, art, shade))
     add('shell 1', (g) => shell(g, art, shade))
-    add('gate 1', (g) => gate(g, art, shade))
+    add('back 1', (g) => partitions(g, shade))
+    add('front 1', (g) => frontRooms(g, art, shade))
   }
 
   /** Whether this part of the world belongs to the picture. */
   private isHere({ world, site, hidden }: InferPlan, key: string) {
     const [layer, name] = key.split(' ')
     if (hidden.has(key)) return false
+    const isOut = world === 'roof' || world === 'land'
     if (layer === 'phone') return world === 'roof'
-    if (layer === 'gate') return world === 'gate'
-    if (layer === 'shell') return world === 'roof' || world === 'land'
-    if (layer === 'cover') return world !== 'room' && name !== site
-    return OUTSIDE.has(layer) ? world !== 'room' : world === 'room' || world === 'gate'
+    if (layer === 'shell') return isOut
+    if (layer === 'yard' || layer === 'grid' || layer === 'backup') return true
+    if (layer === 'inside') return name === site
+    if (layer === 'cover') return world !== 'hall' && name !== site
+    // The rooms in front would stand between the camera and the hall.
+    if (layer === 'front' || layer === 'gate') return world === 'building'
+    return OUTSIDE.has(layer) ? world !== 'hall' : !isOut
   }
 
   /** The server that has slid out. Only there a click can mean one GPU. */
@@ -148,7 +214,7 @@ export class InferScene extends Viewer<InferPlan> {
     this.timed.clear()
     const looks: Looks = new Map()
     const shade = this.theme.dark ? 'dark' : 'light'
-    if (plan.world !== 'room') this.buildOutside(shade)
+    this.buildOutside(shade)
     for (const [item, key] of this.keys) {
       const tile = this.tiles.get(item)
       if (tile) {
@@ -159,7 +225,7 @@ export class InferScene extends Viewer<InferPlan> {
         continue
       }
       const [layer, n] = key.split(' ')
-      const isLit = !plan.lit || layer === 'room' || OUTSIDE.has(layer) || plan.lit.has(key)
+      const isLit = !plan.lit || GROUNDS.has(layer) || plan.lit.has(key)
       const role = this.roles.get(item)
       const { isShown, move } = role ? this.placeOf(role, plan.open.get(Number(n))) : { isShown: true, move: [0, 0, 0] }
       const side = item.turned ? -1 : 1
@@ -169,14 +235,14 @@ export class InferScene extends Viewer<InferPlan> {
         offset: [x + side * move[0], y + move[1], z + side * move[2]],
         visible: isShown && !isOther && this.isHere(plan, key) ? 1 : 0,
         dim: isLit ? 0 : plan.dimRest,
-        ghost: false,
+        ghost: this.panes.has(item) || (layer === 'floor' && n === '1' && plan.isFloorClear),
         arrives: plan.arrivals.get(key),
       })
       const [from, to] = [item.visible, looks.get(item)?.visible ?? 0]
       // From far away the table would look as large as the house.
       if (layer === 'phone') this.timed.set(item, to ? { from, to, start: 0.48, end: 0.64 } : { from, to, start: 0.1, end: 0.26 })
       // The roof closes when the camera is above it.
-      if (layer === 'shell' && to && (this.world === 'room' || this.world === 'gate')) this.timed.set(item, { from, to, start: 0.36, end: 0.58 })
+      if (layer === 'shell' && to && (this.world === 'hall' || this.world === 'building')) this.timed.set(item, { from, to, start: 0.36, end: 0.58 })
     }
     return looks
   }
@@ -262,8 +328,10 @@ export class InferScene extends Viewer<InferPlan> {
   private thingAt({ item, part }: Hit): Thing | null {
     const [layer, text] = (this.keys.get(item) ?? '').split(' ')
     if (layer === 'phone' || layer === 'network' || layer === 'tower') return { kind: layer, n: 1 }
-    if (layer === 'site' || layer === 'cover') return { kind: text as SiteName, n: 1 }
-    if (layer === 'shell' || layer === 'gate' || layer === 'yard') return { kind: 'center', n: 1 }
+    if (layer === 'grounds' || layer === 'cover' || layer === 'inside') return { kind: text as SiteName, n: 1 }
+    if (layer === 'aisle') return { kind: 'block', n: 1 }
+    const area = ROOM_AREAS[part.name] ?? AREA_OF[layer]
+    if (area) return { kind: area, n: 1 }
     if (layer === 'roads' || layer === 'huts') return { kind: 'fiber', n: 1 }
     if (layer === 'city') return { kind: 'phone', n: 1 }
     if (layer === 'rack') return { kind: 'rack', n: Number(text) }
@@ -276,10 +344,11 @@ export class InferScene extends Viewer<InferPlan> {
   }
 
   /** These stand around other things, so they let clicks through: cases, cable trays and the walls of the open tray. */
-  protected canSelect({ open }: InferPlan, item: Item, { name }: Part) {
+  protected canSelect({ open, world }: InferPlan, item: Item, { name }: Part) {
     const opening = open.get(this.open)
     if ((name === 'GPU tray' && opening !== 'all') || (name === 'Motherboard tray' && opening === 'board')) return false
-    return !!name && name !== 'Yard' && name !== 'Floor' && name !== 'Streets' && this.roles.get(item) !== 'case' && this.keys.get(item) !== 'trays 1' && !this.tiles.has(item)
+    if (this.keys.get(item) === 'floor 1' && world === 'building') return true
+    return isNamed(name) && !this.panes.has(item) && this.roles.get(item) !== 'case' && this.keys.get(item) !== 'trays 1' && !this.tiles.has(item)
   }
 
   protected select(_: InferPlan, hit: Hit | null) {
@@ -289,7 +358,7 @@ export class InferScene extends Viewer<InferPlan> {
 
   protected tipFor(_: InferPlan, hit: Hit) {
     const key = this.keys.get(hit.item) ?? ''
-    return hit.part.name === 'Server' || hit.part.name === 'Rack' ? key[0].toUpperCase() + key.slice(1).replace('Network 1', 'Rack') : hit.part.name
+    return (hit.part.name === 'Server' || hit.part.name === 'Rack') && /^(server|rack) /.test(key) ? key[0].toUpperCase() + key.slice(1) : hit.part.name
   }
 
   protected footprintFor() {
@@ -297,7 +366,7 @@ export class InferScene extends Viewer<InferPlan> {
   }
 
   protected reachFor() {
-    return 1.4 * (LAND.x[1] - LAND.x[0] + LAND.z[1] - LAND.z[0])
+    return 1.4 * METER * (LAND.x[1] - LAND.x[0] + LAND.z[1] - LAND.z[0])
   }
 
   protected sideFor() {

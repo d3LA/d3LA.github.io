@@ -26,11 +26,11 @@ const MODES: { mode: Mode; text: string }[] = [
   { mode: 'run', text: 'Run it' },
   { mode: 'fault', text: 'Break something' },
 ]
-/** The buttons on the drawing: the way of a question from the outside to the inside. */
+/** The buttons on the drawing: from the city to one chip. */
 const VIEWS: { thing: Thing; name: string }[] = [
   { thing: { kind: 'trip', n: 1 }, name: 'Trip' },
   { thing: { kind: 'phone', n: 1 }, name: 'Phone' },
-  { thing: { kind: 'room', n: 1 }, name: 'Room' },
+  { thing: { kind: 'building', n: 1 }, name: 'Building' },
   { thing: { kind: 'server', n: HERO }, name: 'Server' },
   { thing: { kind: 'gpu', n: 8 }, name: 'GPU' },
 ]
@@ -82,7 +82,7 @@ export function InferModel() {
           onNarrow={setIsNarrow}
           isNarrow={isNarrow}
           dispatch={dispatch}
-          about="3D model of the way of a question: a phone in a city, the networks in between and a room with 32 servers that answer. Drag or use the arrow keys to turn it. Plus and minus zoom."
+          about="3D model of the way of a question: a phone in a city, the networks in between and a whole data center with the 32 servers that answer. Drag or use the arrow keys to turn it. Plus and minus zoom."
           fallback="The 3D model needs WebGL2, which this browser has turned off. The small maps and every page of text still work."
         >
           {state.mode === 'explore' && <ViewButtons thing={state.thing} dispatch={dispatch} />}

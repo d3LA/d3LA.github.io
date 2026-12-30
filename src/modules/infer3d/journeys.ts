@@ -1,8 +1,9 @@
-// Three stories: one question from a phone to the GPUs and back, what fills the memory and many people at once.
+// Five stories: one question from a phone to the GPUs and back, what fills the memory, many people at once,
+// the power of the building and the air that cools it.
 import type { Source } from '../hall3d/sources'
 import type { Evidence } from '../rack3d/facts'
 import { GPUS, SERVERS } from './layout'
-import { AIR_MS, CHAT, LAYERS, LINES, WAYS, glassMs, MLPERF, PARAMETERS, TOGETHER, conversations, freeGb, modelGb, notesGb, serverGb, tenth, whole } from './numbers'
+import { AIR_MS, AIR_PER_KW, BUILDING_MW, CHAT, HALL_KW, SERVER_AIR, SERVER_KW, UNIT_KW, UPS_KVA, LAYERS, LINES, WAYS, glassMs, MLPERF, PARAMETERS, TOGETHER, conversations, freeGb, modelGb, notesGb, serverGb, tenth, whole } from './numbers'
 import { SOURCES } from './sources'
 import type { Journey } from './state'
 
@@ -12,6 +13,8 @@ export type SceneName =
   | 'ask' | 'tower' | 'carrier' | 'exchange' | 'edge' | 'fiber' | 'gate' | 'door' | 'inside' | 'read' | 'first' | 'write' | 'home' | 'answer'
   | 'load' | 'notes' | 'grow' | 'full' | 'blocks' | 'reuse'
   | 'one' | 'batch' | 'join' | 'stall' | 'split'
+  | 'grid' | 'gear' | 'battery' | 'outage' | 'bus' | 'strips'
+  | 'blow' | 'under' | 'aisle' | 'through' | 'warm' | 'roof'
 export type Step = {
   scene: SceneName
   title: string
@@ -21,7 +24,7 @@ export type Step = {
   source?: Source
   count?: Count
 }
-const { llama, speed, mlperf, splitwise, vllm, orca, sarathi, mooncake, dynamo } = SOURCES
+const { llama, speed, mlperf, splitwise, vllm, orca, sarathi, mooncake, dynamo, vertiv, electrical, airUnit } = SOURCES
 /** Kilometers from the front door to the data center, and the milliseconds on the way. */
 const KM = WAYS[1].km
 const NEAR = LINES['4g'].ms
@@ -93,15 +96,15 @@ export const JOURNEYS: Record<Journey, { name: string; intro: string; steps: Ste
       {
         scene: 'gate',
         title: 'Into the data center',
-        text: 'The fiber ends at a panel behind the wall. A router takes the question in, and a load balancer spreads the questions of all people over many machines.',
+        text: 'The fiber comes out of the ground in a room of its own and ends at a panel. A router takes the question in, and a load balancer spreads the questions of all people over many machines.',
         note: 'Google describes load balancers like this one. The rest of this entrance is our own drawing, and other services build theirs differently.',
         evidence: 'inferred',
         source: SOURCES.balancer,
       },
       {
         scene: 'door',
-        title: 'The room picks a server',
-        text: `Every one of the ${SERVERS} servers holds the whole model, so each of them could answer. A program called the router picks one. NVIDIA does not say where it runs, so we put it on a management server of the room.`,
+        title: 'One of 32 servers gets it',
+        text: `Over the corridor the question reaches our hall. In the first block every one of the ${SERVERS} servers holds the whole model, so each of them could answer. A program called the router picks one. NVIDIA does not say where it runs, so we put it on a management server.`,
         note: 'NVIDIA’s router turns the text into tokens first and prefers a server that still has notes from the same conversation.',
         evidence: 'documented',
         source: dynamo,
@@ -262,6 +265,124 @@ export const JOURNEYS: Record<Journey, { name: string; intro: string; steps: Ste
         note: 'After the reading, the notes move over the InfiniBand network to the server that writes.',
         evidence: 'documented',
         source: splitwise,
+      },
+    ],
+  },
+  power: {
+    name: 'The power',
+    intro: 'From the cable of the power company to the six plugs of one server, and what happens when that cable goes dead.',
+    steps: [
+      {
+        scene: 'grid',
+        title: 'It arrives at thousands of volts',
+        text: `A higher voltage keeps the cables thin. Behind the building, transformers bring it down to a voltage that the machines inside can use. Our four halls need up to ${tenth(BUILDING_MW)} megawatts for them, and the cooling comes on top.`,
+        note: `NVIDIA’s table adds up to ${whole(HALL_KW)} kW for a hall with 127 servers, their switches and an example of storage. We took it four times.`,
+        evidence: 'calculated',
+        source: SOURCES.facility,
+        count: { from: 0, to: BUILDING_MW * 1000, what: 'Kilowatts for machines' },
+      },
+      {
+        scene: 'gear',
+        title: 'Three separate ways to the hall',
+        text: 'Each hall has three power lines, A, B and C, with a room for each of them. In the switchgear a breaker cuts off its own branch when something goes wrong there, so the rest keeps running.',
+        note: 'Vertiv’s plan shows one main switchboard before the three lines split. We drew one for each line, which costs more.',
+        evidence: 'inferred',
+        source: vertiv,
+      },
+      {
+        scene: 'battery',
+        title: 'Batteries stand in between',
+        text: `The power passes a UPS on its way to the servers. When the voltage outside drops, its batteries carry on at once. Each block has three of them, one on every line, with ${UPS_KVA} kVA each.`,
+        note: 'Batteries only bridge the time until the generators run. In a design by Schneider Electric for newer racks with liquid cooling they last five minutes at full load.',
+        evidence: 'documented',
+        source: SOURCES.backup,
+        count: { from: 0, to: 5, what: 'Minutes from batteries' },
+      },
+      {
+        scene: 'outage',
+        title: 'Engines for the long outage',
+        text: 'If the cable stays dead, diesel engines in the yard start and take over. NVIDIA wants a UPS and a generator behind every line. How many engines there are and how large they are is our own choice.',
+        note: 'One US standard for emergency systems asks for power within ten seconds. It does not apply to every data center.',
+        evidence: 'documented',
+        source: SOURCES.engines,
+        count: { from: 0, to: 10, what: 'Seconds in that standard' },
+      },
+      {
+        scene: 'bus',
+        title: 'Rails above the racks',
+        text: 'In the hall the power runs in busways, which are long metal rails in a case. Over every rack a box taps each of the three rails, and a cable leads down into the rack.',
+        note: 'Three rails for each block, three boxes for each rack and 180 kVA for each rail come from Vertiv’s design.',
+        evidence: 'documented',
+        source: vertiv,
+        count: { from: 0, to: SERVERS * SERVER_KW, what: 'Kilowatts for 32 servers' },
+      },
+      {
+        scene: 'strips',
+        title: 'Six plugs for one server',
+        text: `Each rail feeds one of the three power strips in the rack, and each strip feeds two of the six power supplies. A server needs four of them, so one whole line can fail. At full speed it takes up to ${SERVER_KW} kW.`,
+        note: 'With only two lines one failure would leave three supplies, and the server would shut down. This is why NVIDIA asks for three.',
+        evidence: 'documented',
+        source: electrical,
+        count: { from: 0, to: SERVER_KW * 1000, what: 'Watts for one server' },
+      },
+    ],
+  },
+  air: {
+    name: 'The air',
+    intro: 'Almost all the power of a server turns into heat. This is how air carries it away and where it ends up.',
+    steps: [
+      {
+        scene: 'blow',
+        title: 'Cold air starts at the wall',
+        text: 'Along both walls of the hall stand twelve air units, three for each block of servers. They take in warm air at the top, clean it, cool it and press it under the floor with fans.',
+        note: `One unit takes away ${UNIT_KW} kW when the air comes back at 35 °C and it is 35 °C outside.`,
+        evidence: 'documented',
+        source: airUnit,
+        count: { from: 0, to: UNIT_KW, what: 'Kilowatts for one unit' },
+      },
+      {
+        scene: 'under',
+        title: 'Under the floor to the racks',
+        text: 'The floor stands on posts, and the space below it is one large channel for cold air. It can leave only through tiles with holes, and those lie in front of the racks.',
+        note: 'We drew 80 centimeters of space. The maker of the air units asks for at least 61.',
+        evidence: 'documented',
+        source: airUnit,
+      },
+      {
+        scene: 'aisle',
+        title: 'A closed aisle',
+        text: 'Both rows turn their fronts to the same aisle. Clear panels close it at the top and doors close it at the ends, so the cold air stays in front of the servers.',
+        note: 'NVIDIA recommends 18 to 27 °C for the air that the servers take in and allows up to 30 °C.',
+        evidence: 'documented',
+        source: SOURCES.facility,
+        count: { from: 0, to: 27, what: '°C recommended at most' },
+      },
+      {
+        scene: 'through',
+        title: 'Through the server',
+        text: `Fans pull the air out of the aisle and push it over the GPUs. At 80 percent of their speed they move about ${whole(SERVER_AIR)} cubic meters every minute. We took the golden cover off here to show them.`,
+        note: `The hall has to supply more than the fans take: NVIDIA asks for ${tenth(AIR_PER_KW)} cubic meters per minute for each kilowatt, about ${whole(SERVER_KW * AIR_PER_KW)} for this server.`,
+        evidence: 'calculated',
+        source: SOURCES.facility,
+        count: { from: 0, to: SERVER_AIR, what: 'Cubic meters a minute' },
+      },
+      {
+        scene: 'warm',
+        title: 'Warm air comes out at the back',
+        text: 'The air leaves the servers about 14 to 17 degrees warmer. It rises, flows over the racks and reaches the top of the air units again.',
+        note: 'NVIDIA gives 25 to 30 °F for this step. The way of the warm air through the hall is our own drawing.',
+        evidence: 'documented',
+        source: SOURCES.rooms,
+        count: { from: 0, to: 17, what: 'Degrees warmer, at most' },
+      },
+      {
+        scene: 'roof',
+        title: 'The heat goes out over the roof',
+        text: `Inside the air unit a refrigerant takes the heat. Four pipes join each unit with two condensers outside, where fans blow the heat into the open air. For our hall that is about ${whole(HALL_KW)} kW from the machines, and the power of the compressors on top.`,
+        note: 'When it is cold outside, a pump can move the refrigerant and the compressors rest. Condensers on the roof are our own choice.',
+        evidence: 'documented',
+        source: airUnit,
+        count: { from: 0, to: HALL_KW, what: 'Kilowatts from machines' },
       },
     ],
   },

@@ -4,7 +4,7 @@ import type { Source } from '../hall3d/sources'
 import type { Evidence } from '../rack3d/facts'
 import { SERVERS } from './layout'
 import {
-  CHAT, HELLOS, LINES, MEASURED, MLPERF, ROOM_RATE, budget, glassMs, restMs, SERVER_RATE, TOGETHER, conversations, freeGb, milliseconds, modelGb, notesGb, readSeconds, seconds, serverGb, tenth, waitAfter, whole, writeSeconds,
+  CHAT, HELLOS, LINES, MEASURED, MLPERF, BLOCK_RATE, budget, glassMs, restMs, SERVER_RATE, TOGETHER, conversations, freeGb, milliseconds, modelGb, notesGb, readSeconds, seconds, serverGb, tenth, waitAfter, whole, writeSeconds,
 } from './numbers'
 import { SOURCES } from './sources'
 import type { State, System } from './state'
@@ -85,15 +85,15 @@ export const SYSTEMS: Record<System, SystemPage> = {
   rush: {
     name: 'Rush',
     title: 'What if everybody asks at once?',
-    text: `This room can answer about ${whole(ROOM_RATE)} short questions per second. Below that a new question starts right away. Above it a line forms, and it grows for as long as the rush lasts.`,
+    text: `Our block of servers can answer about ${whole(BLOCK_RATE)} short questions per second. Below that a new question starts right away. Above it a line forms, and it grows for as long as the rush lasts.`,
     now: ({ rate }) => {
       const busy = Math.min(SERVERS, Math.ceil(rate / SERVER_RATE))
       const wait = waitAfter(60, rate)
       return [
         ['Busy servers', `${busy} of ${SERVERS}`, 'calculated', lengths],
-        ['In line after one minute', wait ? `${whole((rate - ROOM_RATE) * 60)} questions` : 'Nobody', 'calculated'],
+        ['In line after one minute', wait ? `${whole((rate - BLOCK_RATE) * 60)} questions` : 'Nobody', 'calculated'],
         ['A new question then waits', wait ? seconds(wait) : 'Hardly at all', 'calculated'],
-        ['The wait passes 6 seconds', wait ? `After ${seconds((MLPERF.first * ROOM_RATE) / (rate - ROOM_RATE))} of the rush` : 'Never', 'calculated', SOURCES.mlperf],
+        ['The wait passes 6 seconds', wait ? `After ${seconds((MLPERF.first * BLOCK_RATE) / (rate - BLOCK_RATE))} of the rush` : 'Never', 'calculated', SOURCES.mlperf],
       ]
     },
     small: `The calculation uses NVIDIA’s measurement on one DGX H200 from July 2024, ${MEASURED[0].many} tokens per second, with ${whole(MEASURED[0].question)} tokens in each question and ${MEASURED[0].answer} in each answer. Newer software reached ${TOGETHER.many} a few months later with the same way of splitting the model, and 764 with another one. The calculation treats the questions as evenly spread.`,

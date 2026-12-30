@@ -1,12 +1,12 @@
 // Where the cameras stand and where light runs, for all parts of the page.
 import { around, type Shot } from '../rack3d/camera'
 import type { Vec3 } from '../rack3d/vector'
-import { ALL_RACKS, FRONT, GPUS, HERO, NETWORK, NETWORK_HEIGHT, OUT, PLUGS, PORT, PROCESSOR, RACK, ROOM, SERVER, SERVER_BACK, SERVER_Y, deep, gpuAt, inRoom, inServer, isTurned, levelOf, networkX, numbersTo, nvSwitchAt, rackOf, rackPlace, travelOf, type Piece } from './layout'
+import { ALL_RACKS, FRONT, GPUS, HERO, NETWORK, NETWORK_HEIGHT, OUT, PLUGS, PORT, PROCESSOR, RACK, SERVER, SERVER_BACK, SERVER_Y, deep, gpuAt, inRoom, inServer, isTurned, levelOf, networkX, numbersTo, nvSwitchAt, rackOf, rackPlace, travelOf, type Piece } from './layout'
 import { CROSS_X, NETWORK_FRONT, TRAY_Y, TRAY_Z, networkY } from './racks'
 
 const HALF_D = SERVER.depth / 2
-const { low, high } = ROOM
-export const ROOM_SHOT: Shot = { low: [low[0] + 4, 0, low[1] + 8], high: [high[0] - 4, TRAY_Y, high[1] - 2], yaw: 0.4, pitch: 0.66, labelsAbove: true }
+/** Our block with its switches. */
+export const BLOCK_SHOT: Shot = { low: [-27, 0, -22], high: [25, TRAY_Y, 55], yaw: 0.4, pitch: 0.66, labelsAbove: true }
 export const NETWORK_SHOT: Shot = { ...around([NETWORK.x, NETWORK_HEIGHT / 2, NETWORK.z + 4], [15.5, NETWORK_HEIGHT / 2, 2]), yaw: 0.3, pitch: 0.14, labelsAbove: true }
 /** The rack with the entry switch. */
 const ENTRY_RACK = 4
@@ -80,7 +80,7 @@ export const loadPaths: Vec3[][][] = [
   }),
 ]
 
-// ---- Light in the room ----
+// ---- Light in the hall ----
 
 const DOOR_Z = NETWORK_FRONT + 0.7
 const doorX = networkX(ENTRY_RACK) + 1
@@ -89,7 +89,7 @@ export const ROUTER: Vec3 = [doorX, networkY(33, 2), DOOR_Z]
 const LEAF: Vec3 = [doorX + 1, networkY(26, 2), DOOR_Z]
 const LIGHT_Y = TRAY_Y + 0.5
 /** From the entrance of the data center to the entry switch. */
-export const arrive: Vec3[] = [[-34, LIGHT_Y, DOOR_Z + 1], [doorX, LIGHT_Y, DOOR_Z + 1], ENTRY]
+export const arrive: Vec3[] = [[NETWORK.x + 9, LIGHT_Y, 94], [NETWORK.x + 9, LIGHT_Y, DOOR_Z + 1], [doorX, LIGHT_Y, DOOR_Z], ENTRY]
 /** The entry switch, the router and the switch that leads to the servers. */
 const choose: Vec3[] = [ENTRY, ROUTER, [LEAF[0], ROUTER[1], DOOR_Z], LEAF]
 const EDGE = networkX(ENTRY_RACK) + 2.7
@@ -112,7 +112,6 @@ export const toServers = (servers: number[]): Vec3[][][] => {
   const sides = [...new Set(racks.map((rack) => (isTurned(rack) ? -1 : 1)))]
   return [[choose], [leave], sides.map(cross), racks.map(alongRow), servers.map((server) => dropTo(server))]
 }
-export const reversed = (stages: Vec3[][][]) => [...stages].reverse().map((stage) => stage.map(back))
 /** The ports of the GPU network and the way to one of its switches. */
 const FAST_PORT = [-0.38, -0.79]
 const [fastX, fastY] = [networkX(1) + 1, networkY(16)]

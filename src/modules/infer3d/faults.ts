@@ -1,10 +1,12 @@
 // What the people who ask feel when something breaks. Only effects: no repair steps.
 import type { Fact } from '../hall3d/utilities'
+import { SOURCES as CENTER } from '../center3d/sources'
 import type { Source } from '../hall3d/sources'
 import type { Evidence } from '../rack3d/facts'
 import { GPUS, SERVERS } from './layout'
-import { HELLOS, MLPERF, glassMs, ROOM_RATE, SERVER_RATE, conversations, modelGb, notesGb, readSeconds, seconds, tenth, whole } from './numbers'
+import { BLOCK_AIR, BLOCK_KW, HELLOS, MLPERF, UNIT_AIR, UNIT_KW, air, glassMs, BLOCK_RATE, SERVER_RATE, conversations, modelGb, notesGb, readSeconds, seconds, tenth, whole } from './numbers'
 import { TALKS, TALK_TOKENS } from './journeys'
+import { AIR_UNITS, BLOCKS } from './site/layout'
 import { SOURCES } from './sources'
 import type { FaultKind } from './state'
 
@@ -20,8 +22,8 @@ type Fault = {
   noteEvidence: Evidence
   noteSource?: Source
 }
-export const GROUPS = ['On the way', 'In one server', 'In the whole room'] as const
-const { vllm, sarathi, mooncake, splitwise, mlperf, lengths } = SOURCES
+export const GROUPS = ['On the way', 'In the building', 'In one server', 'In the whole block'] as const
+const { vllm, sarathi, mooncake, splitwise, mlperf, lengths, electrical } = SOURCES
 const LONG = 120000
 /** An example for a longer way, in kilometers. */
 const MORE = 1000
@@ -76,6 +78,58 @@ export const FAULTS: Fault[] = [
     noteSource: SOURCES.dns,
   },
   {
+    id: 'grid',
+    name: 'No power from outside',
+    group: 'In the building',
+    headline: 'Nobody notices',
+    summary: 'The cable of the power company goes dead. Batteries carry the servers without a gap until the generators in the yard run and take over.',
+    evidence: 'inferred',
+    facts: [
+      ['What the person sees', 'Nothing, if the batteries and the generators work', 'inferred'],
+      ['Both are required', 'NVIDIA wants a UPS and generators behind every power line', 'documented', electrical],
+      ['Batteries', 'Five minutes at full load in a design by Schneider Electric for newer racks with liquid cooling', 'documented', SOURCES.backup],
+      ['Generators', 'Ten seconds is the limit for emergency systems in one US standard. A data center can choose its own.', 'documented', SOURCES.engines],
+      ['Cooling', 'Vertiv’s plan shows only the servers behind the batteries. The air units would then wait for the generators.', 'inferred', SOURCES.vertiv],
+      ['A better way', 'The maker of the air units advises a UPS for them and for the condensers, so the cooling goes on', 'documented', SOURCES.airUnit],
+    ],
+    note: 'One NVIDIA design for large sites leaves out the UPS for the GPU racks. The data center page shows it.',
+    noteEvidence: 'documented',
+    noteSource: CENTER.dsx,
+  },
+  {
+    id: 'line',
+    name: 'A dead power line',
+    group: 'In the building',
+    headline: 'All servers go on',
+    summary: 'The battery backup on line B fails, and the way around it fails too. The busway and the strips behind it go dark. Every server loses two of its six power supplies. It needs four.',
+    evidence: 'documented',
+    facts: [
+      ['Power supplies left', 'Four of six in every server of the block', 'documented', electrical],
+      ['Lines A and C', 'Each now carries half of the load instead of a third', 'calculated', electrical],
+      ['One more failure', 'Two supplies are left, and the servers shut down', 'documented', electrical],
+    ],
+    note: 'With only two lines, three of the six supplies would hang on each. One dead line would then stop every server. That is why this design has three.',
+    noteEvidence: 'documented',
+    noteSource: electrical,
+  },
+  {
+    id: 'fan',
+    name: 'A broken air unit',
+    group: 'In the building',
+    headline: 'The others blow harder',
+    summary: 'One air unit stops. The others press more air into the same space under the floor, so the cold aisles still get enough.',
+    evidence: 'inferred',
+    facts: [
+      ['For each block', 'Three units, one of them spare', 'documented', SOURCES.vertiv],
+      ['Two units take away', `${2 * UNIT_KW} kW. The share of one block is about ${whole(BLOCK_KW)} kW of heat.`, 'calculated', SOURCES.airUnit],
+      ['The other eleven move', `${air((AIR_UNITS - 1) * UNIT_AIR.large)} with the larger fans`, 'calculated', SOURCES.airUnit],
+      ['The hall needs', `${air(BLOCKS * BLOCK_AIR)} at full power`, 'calculated', SOURCES.facility],
+    ],
+    note: `A unit takes away ${UNIT_KW} kW when the air comes back at 35 °C and it is 35 °C outside. With cooler air coming back it takes less.`,
+    noteEvidence: 'documented',
+    noteSource: SOURCES.airUnit,
+  },
+  {
     id: 'full',
     name: 'A full memory',
     group: 'In one server',
@@ -114,7 +168,7 @@ export const FAULTS: Fault[] = [
     evidence: 'inferred',
     facts: [
       ['Lost', 'The notes of all conversations on this server', 'inferred'],
-      ['Left in the room', `${SERVERS - 1} of ${SERVERS} servers, about ${whole((SERVERS - 1) * SERVER_RATE)} short questions per second instead of ${whole(ROOM_RATE)}`, 'calculated', lengths],
+      ['Left in the block', `${SERVERS - 1} of ${SERVERS} servers, about ${whole((SERVERS - 1) * SERVER_RATE)} short questions per second instead of ${whole(BLOCK_RATE)}`, 'calculated', lengths],
       ['Before it can serve again', `The model has to move in again, ${whole(modelGb(8))} GB`, 'calculated'],
     ],
     note: 'People who ask later notice little. The ones who were in the middle of an answer wait until another server has caught up.',
@@ -123,12 +177,12 @@ export const FAULTS: Fault[] = [
   {
     id: 'rush',
     name: 'A sudden rush',
-    group: 'In the whole room',
+    group: 'In the whole block',
     headline: 'The wait before the first word grows',
-    summary: 'Something is in the news and twice as many people ask as the room can serve. Every server is full. New questions stand in line, and the line grows every second.',
+    summary: 'Something is in the news and twice as many people ask as the block can serve. Every server is full. New questions stand in line, and the line grows every second.',
     evidence: 'inferred',
     facts: [
-      ['The room answers', `About ${whole(ROOM_RATE)} short questions per second`, 'calculated', lengths],
+      ['The block answers', `About ${whole(BLOCK_RATE)} short questions per second`, 'calculated', lengths],
       ['With twice as many', `A new question waits longer than ${MLPERF.first} seconds after ${MLPERF.first} seconds of the rush`, 'calculated', mlperf],
       ['Answers that have begun', 'Go on at almost the same speed', 'inferred'],
     ],
@@ -155,13 +209,13 @@ export const FAULTS: Fault[] = [
   {
     id: 'router',
     name: 'A router that plays favorites',
-    group: 'In the whole room',
+    group: 'In the whole block',
     headline: 'One server is full and 31 have time',
     summary: 'The router sends every question with the same beginning to the server that already has the notes for it. When that text gets popular, this server drowns in work.',
     evidence: 'inferred',
     facts: [
       ['What one server answers', `About ${tenth(SERVER_RATE)} short questions per second`, 'calculated', lengths],
-      ['What the room could answer', whole(ROOM_RATE), 'calculated', lengths],
+      ['What the block could answer', whole(BLOCK_RATE), 'calculated', lengths],
       ['Every machine', 'Healthy. No alarm goes off.', 'inferred'],
     ],
     note: 'Mooncake copies popular notes to more servers, so the router has a choice again.',

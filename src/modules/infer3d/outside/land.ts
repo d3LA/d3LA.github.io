@@ -2,11 +2,11 @@
 import { seededRandom } from '../../rack3d/drawings'
 import { Geometry, type Material } from '../../rack3d/geometry'
 import { normalize, type Vec3 } from '../../rack3d/vector'
-import { CARS, GEAR, LOOKS, type Shade } from '../../center3d/shapes/materials'
+import { CARS, LOOKS, type Shade } from '../../center3d/shapes/materials'
 import { noise } from '../../region3d/land'
 import { LAND_LOOKS } from '../../region3d/shapes/land'
 import { hut } from '../../region3d/shapes/places'
-import { CENTER, CITY, EAST, HUTS, LAKE, LAND, SHORTCUT, SITES, SITE_NAMES, TO_CARRIER, TO_EDGE, TO_EXCHANGE, WEST, along, heightAt, inLake, mountainAt, onLand, spots } from './layout'
+import { CENTER, CITY, EAST, EAST_ROAD, HUTS, LAKE, LAND, SHORTCUT, SITES, SITE_NAMES, TO_CARRIER, TO_EDGE, TO_EXCHANGE, WEST, WEST_ROAD, along, heightAt, hidesHut, inLake, mountainAt, onLand, spots } from './layout'
 
 const STEP = 7
 const BOTTOM = -20
@@ -72,10 +72,10 @@ function road(g: Geometry, route: [number, number][], half: number, look: Materi
 export function roads(g: Geometry, shade: Shade) {
   const look = LOOKS[shade]
   g.part('Road', () => {
-    for (const route of [EAST, WEST, TO_CARRIER, TO_EXCHANGE, TO_EDGE, SHORTCUT]) road(g, route, 5, look.road)
+    for (const route of [EAST_ROAD, WEST_ROAD, TO_CARRIER, TO_EXCHANGE, TO_EDGE, SHORTCUT]) road(g, route, 5, look.road)
     // Trucks and cars give a sense of size.
     const random = seededRandom(5)
-    for (const [route, count] of [[EAST, 11], [WEST, 8]] as const) {
+    for (const [route, count] of [[EAST_ROAD, 11], [WEST_ROAD, 8]] as const) {
       for (const { x, z, dx, dz } of spots(route, count)) {
         const isAcross = Math.abs(dx) > Math.abs(dz)
         const side = random() < 0.5 ? -2.2 : 2.2
@@ -106,7 +106,7 @@ export function trees(g: Geometry, shade: Shade) {
   const random = seededRandom(31)
   const isBuilt = (x: number, z: number) =>
     (x > CITY.x[0] - 6 && x < CITY.x[1] + 6 && z > CITY.z[0] - 6 && z < CITY.z[1] + 6) ||
-    (x > CENTER.x[0] - 34 && x < CENTER.x[1] + 34 && z > CENTER.z[0] - 34 && z < CENTER.z[1] + 30) ||
+    (x > CENTER.x[0] - 6 && x < CENTER.x[1] + 6 && z > CENTER.z[0] - 6 && z < CENTER.z[1] + 6) ||
     SITE_NAMES.some((name) => Math.abs(x - SITES[name].x) < SITES[name].halfX + 12 && Math.abs(z - SITES[name].z) < SITES[name].halfZ + 12)
   const clear = [EAST, WEST, TO_CARRIER, TO_EXCHANGE, TO_EDGE, SHORTCUT].flatMap((route) => along(route, 0, 8))
   const yards = [EAST, WEST].flatMap((route) => spots(route, HUTS)).map(({ x, z, dx, dz }) => [x - dz * 17, z + dx * 17])
@@ -115,8 +115,10 @@ export function trees(g: Geometry, shade: Shade) {
       const x = LAND.x[0] + 6 + random() * (LAND.x[1] - LAND.x[0] - 12)
       const z = LAND.z[0] + 6 + random() * (LAND.z[1] - LAND.z[0] - 12)
       const patch = noise(x / 60 + 20, z / 60) * 0.65 + noise(x / 19, z / 19 + 11) * 0.35
+      // The height takes the longest to work out, so it comes last.
+      if (patch < 0.5 || isBuilt(x, z) || hidesHut(x, z) || inLake(x, z) > -0.4 || clear.some(([cx, , cz]) => Math.hypot(cx - x, cz - z) < 11) || yards.some(([cx, cz]) => Math.hypot(cx - x, cz - z) < 17)) continue
       const y = heightAt(x, z)
-      if (patch < 0.5 || y > 62 || y < 0 || inLake(x, z) > -0.4 || isBuilt(x, z) || clear.some(([cx, , cz]) => Math.hypot(cx - x, cz - z) < 11) || yards.some(([cx, cz]) => Math.hypot(cx - x, cz - z) < 17)) continue
+      if (y > 62 || y < 0) continue
       const size = 2 + random() * 2.4
       const leaf = random() < 0.5 ? look.leaf : look.leaf2
       const ring = (wide: number, up: number): Vec3[] => Array.from({ length: 6 }, (_, k) => [x + Math.cos(k * 1.0472) * wide, y + up, z + Math.sin(-k * 1.0472) * wide])
@@ -125,4 +127,3 @@ export function trees(g: Geometry, shade: Shade) {
     }
   })
 }
-export const LAMP = GEAR.lamp
