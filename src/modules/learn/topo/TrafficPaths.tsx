@@ -60,8 +60,8 @@ export function TrafficPaths() {
       <p className="muted">
         GPU 3 in Server 1 sends data to GPU 3 in Server 2 through its own network card, NIC 3. Pick a
         problem and see where the data goes, what the tools show and which jobs stop. A leaf switch is the first network
-        switch after the server. Spine switches connect the leaf switches. Two servers are only an example. A real job can use
-        many more, as the last drawing shows.
+        switch after the server. Spine switches connect the leaf switches. Two servers are only an example. The last
+        drawing shows four servers at once, and a real job can use many more.
       </p>
       <div className="preset-row" role="group" aria-label="What is wrong with NIC 3">
         {(Object.keys(FAULTS) as Fault[]).map((id) => (

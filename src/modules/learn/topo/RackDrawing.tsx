@@ -25,7 +25,9 @@ const cpuLinks = (row: Row, cpu: number) =>
 const changesRails = (rail: number, fault: Fault) => (fault === 'cable' || fault === 'dead') && (rail === 2 || rail === 3)
 
 /** Every line, below the dots. */
-const Wires = memo(function Wires({ layout, fault }: { layout: Layout; fault: Fault }) {
+const Wires = memo(function Wires({ layout, fault, colorTheWay }: { layout: Layout; fault: Fault; colorTheWay: boolean }) {
+  // The color of a sender lies on top, so the red below has to be wider to stay visible.
+  const red = colorTheWay ? { ...DETOUR, strokeWidth: 7 } : DETOUR
   const { full, rows, spine, leaf } = layout
   return (
     <>
@@ -37,15 +39,15 @@ const Wires = memo(function Wires({ layout, fault }: { layout: Layout; fault: Fa
         )}
         {RAILS.map((rail) =>
           full ? (
-            SPINES.map((x, index) => <path key={`${rail}-${x}`} d={`M ${leafX(rail)} ${leaf} L ${x} ${spine}`} strokeWidth="1" {...(changesRails(rail, fault) && index === 1 ? DETOUR : {})} />)
+            SPINES.map((x, index) => <path key={`${rail}-${x}`} d={`M ${leafX(rail)} ${leaf} L ${x} ${spine}`} strokeWidth="1" {...(changesRails(rail, fault) && index === 1 ? red : {})} />)
           ) : (
-            <path key={rail} d={`M ${leafX(rail)} ${spine} V ${leaf}`} {...(changesRails(rail, fault) ? DETOUR : {})} />
+            <path key={rail} d={`M ${leafX(rail)} ${spine} V ${leaf}`} {...(changesRails(rail, fault) ? red : {})} />
           ),
         )}
         {SERVERS.flatMap((server) =>
           RAILS.map((nic) =>
             fault === 'dead' && server === 0 && nic === 3 && !full ? null : (
-              <path key={`${server}-${nic}`} d={`M ${line(cable(layout, server, nic, fault))}`} {...(server === 0 && fault === 'cable' && changesRails(nic, fault) ? DETOUR : {})} />
+              <path key={`${server}-${nic}`} d={`M ${line(cable(layout, server, nic, fault))}`} {...(server === 0 && fault === 'cable' && changesRails(nic, fault) ? red : {})} />
             ),
           ),
         )}
@@ -187,7 +189,7 @@ export function RackDrawing({ layout, fault, title, followed, colorTheWay, now, 
 
   return (
     <svg ref={watch} viewBox={`0 0 ${WIDTH} ${layout.height}`} role="img" aria-label={`Four servers in one rack, each with eight GPUs, connected to eight leaf switches. ${title}.`}>
-      <Wires layout={layout} fault={fault} />
+      <Wires layout={layout} fault={fault} colorTheWay={colorTheWay} />
 
       {colorTheWay ? (
         <g fill="none" stroke={`var(--sender-${followed[0].from + 1})`} strokeWidth="2.4">

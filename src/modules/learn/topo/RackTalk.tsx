@@ -147,6 +147,9 @@ export function RackTalk({ fault, names, onPick }: { fault: Fault; names: Record
             <li>The number and the color of a dot show which server sent it. A GPU takes that color when the data has arrived.</li>
             <li>{full ? 'Green is NVLink. It connects every GPU to all four NVSwitch chips.' : 'The green line in each server is NVLink with the NVSwitch chips.'}</li>
             {full ? <li>The dashed lines are the PCIe links to the CPUs. {fault === 'dead' ? 'Only the data that arrives for GPU 3 of Server 1 uses them.' : 'The data of this step does not use them.'}</li> : null}
+            {full ? <li>The short line between CPU 1 and CPU 0 is the link between the two processors.</li> : null}
+            {full && (fault === 'dead' || fault === 'cable') ? <li>Spine switch 2 is an example. The data can take any of the four spine switches.</li> : null}
+            {full && fault === 'dead' ? <li>NVLink spreads the data over all four NVSwitch chips. We draw only one of them on the way.</li> : null}
             {fault === 'dead' && !full ? <li>The dashed lines are the PCIe links of CPU 0 in Server 1. Data that arrives for GPU 3 goes through this CPU. The other CPUs are not drawn in this view.</li> : null}
             {fault === 'healthy' ? null : <li>A dot with a red ring around it arrives late. {STORY[fault].mark}</li>}
           </ul>
