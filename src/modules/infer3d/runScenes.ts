@@ -1,12 +1,13 @@
 // What Run it and Break something show.
 import { route } from '../rack3d/tracks'
 import type { Vec3 } from '../rack3d/vector'
-import { ALL_SERVERS, GPUS, HERO, OUT, SERVERS, TILES, TILE_GB, gpuAt, inServer, rackOf } from './layout'
-import { CHIPS, ROOM_RATE, budget, glassMs, SERVER_RATE, conversations, freeGb, modelGb, notesGb, readSeconds, seconds, waitAfter, whole, writeSeconds } from './numbers'
-import { MEMORY_SHOT, OVER_NETWORK, ROOM_SHOT, TO_NETWORK, back, gpuPathsOf, gpusShot, overRack, toServers } from './paths'
-import { SITES, TO_EXCHANGE, along, onLand } from './outside/layout'
-import { LONG_EAST, LONG_WEST, OUT as WAY, OUTWARD, OVER, TRIP_SHOT, atRack, siteShot } from './outside/paths'
-import { fill, heroKey, type InferPlan } from './plan'
+import { ALL_RACKS, ALL_SERVERS, GPUS, HERO, OUT, SERVERS, TILES, TILE_GB, gpuAt, inServer, isTurned, rackOf } from './layout'
+import { CHIPS, BLOCK_RATE, budget, glassMs, SERVER_RATE, conversations, freeGb, modelGb, notesGb, readSeconds, seconds, waitAfter, whole, writeSeconds } from './numbers'
+import { BLOCK_SHOT, MEMORY_SHOT, OVER_NETWORK, TO_NETWORK, back, gpuPathsOf, gpusShot, overRack, toServers } from './paths'
+import { AT_NEXT_DOOR, CUT_SHOT, DOOR_SHOT, EXCHANGE_IN, INSIDE, LONG_EAST, LONG_WEST, OUT as WAY, OUTWARD, OVER, OVER_WEST, TO_NEXT_DOOR, TRIP_SHOT, atRack, siteShot } from './outside/paths'
+import { AIR_UNITS } from './site/layout'
+import { AIR_SHOT, ALL_LINES, BUS_SHOT, COLD, OVER_UNIT, YARD_SHOT, busTo, feedTo, generatorAt, generatorTo, transformerAt } from './site/paths'
+import { clearFloor, fill, heroKey, type InferPlan } from './plan'
 import type { State } from './state'
 import { ANSWER } from './systems'
 
@@ -28,9 +29,9 @@ function openHero(plan: InferPlan) {
   plan.shot = gpusShot(HERO)
   plan.lit = new Set([heroKey, `rack ${rackOf(HERO)}`])
 }
-/** The whole room with light on its way to these servers. */
+/** The whole block with light on its way to these servers. */
 function rush(plan: InferPlan, servers: number[], repeat: number) {
-  plan.shot = ROOM_SHOT
+  plan.shot = BLOCK_SHOT
   Object.assign(plan.flows.data, { cables: route([...TO_NETWORK, ...toServers(servers)]), radius: 0.05, repeat })
   plan.ride = { via: [], light: [0, 0.4], tail: 2, speed: 0.8 }
 }
@@ -38,7 +39,7 @@ function rush(plan: InferPlan, servers: number[], repeat: number) {
 /** The land with light on its way. */
 function overLand(plan: InferPlan, stages: Vec3[][][]) {
   plan.world = 'land'
-  Object.assign(plan.flows.data, { cables: route(stages), radius: 0.09, repeat: 0.012, swell: 0.0028, bend: 3 })
+  Object.assign(plan.flows.data, { cables: route(stages), radius: 0.9, repeat: 0.0012, swell: 0.0028, bend: 30 })
   plan.ride = { via: [], light: [0, 0.4], tail: 2.4, speed: 0.8 }
 }
 const milliseconds = (value: number) => `${whole(value)} ms`
@@ -55,8 +56,8 @@ export function addSystem(plan: InferPlan, state: State) {
       say(`Greeting ${milliseconds(hello)}`, state.hasDoor ? OVER.edge : OVER.exchange)
       say(`Fiber ${milliseconds(glassMs(state.km))}`, OVER.fiber)
       say(`GPUs read ${milliseconds(read)}`, OVER.center)
-      if (!state.hasDoor) for (const key of ['site edge', 'cover edge']) plan.paint.push({ key, tone: 'faded', amount: 0.9 })
-      plan.flows.data.repeat = 0.006 + 1 / there / 10
+      if (!state.hasDoor) plan.paint.push({ key: 'cover edge', tone: 'faded', amount: 0.9 })
+      plan.flows.data.repeat = 0.0006 + 1 / there / 100
       break
     }
     case 'memory': {
@@ -82,7 +83,7 @@ export function addSystem(plan: InferPlan, state: State) {
       break
     case 'rush': {
       const busy = Math.min(SERVERS, Math.ceil(rate / SERVER_RATE))
-      const isOver = rate > ROOM_RATE
+      const isOver = rate > BLOCK_RATE
       const servers = ORDER.slice(0, busy)
       rush(plan, servers, Math.min(0.06, 0.012 + rate / 4000))
       for (const n of servers) plan.paint.push({ key: `server ${n}`, tone: isOver ? 'slower' : 'highlight', amount: 0.6, parts: /^Server$/ })
@@ -101,33 +102,64 @@ export function addFault(plan: InferPlan, { fault }: State) {
   switch (fault) {
     case 'cut': {
       overLand(plan, [[back(LONG_WEST)]])
-      plan.shot = { low: [-480, 0, -220], high: [-20, 60, 130], yaw: -0.5, pitch: 0.62, labelsAbove: true }
+      plan.shot = CUT_SHOT
       const cut = Math.round(LONG_EAST.length * 0.52)
-      Object.assign(plan.flows.broken, { cables: route([[LONG_EAST.slice(0, cut)]]), radius: 0.09, repeat: 0.02, swell: 0.0028, bend: 3 })
+      Object.assign(plan.flows.broken, { cables: route([[LONG_EAST.slice(0, cut)]]), radius: 0.9, repeat: 0.002, swell: 0.0028, bend: 30 })
       const [x, y, z] = LONG_EAST[cut - 1]
-      alert('Cut here', [x, y + 4, z])
-      say('The other route', [-205, 60, -226])
+      alert('Cut here', [x, y + 40, z])
+      say('The other route', OVER_WEST)
       say('Data center', OVER.center)
       say('Front door', OVER.edge)
       break
     }
     case 'door': {
-      const { x, z, halfZ } = SITES.exchange
-      overLand(plan, [[along(TO_EXCHANGE, 1.4)], [along([[x + 6, z + halfZ], [x + 6, 232]], 1.4)]])
-      plan.shot = { low: [-690, 0, -40], high: [-430, 40, 230], yaw: 0.5, pitch: 0.6, labelsAbove: true }
-      for (const key of ['site edge', 'cover edge']) paint(key, 'broken', 0.7)
+      overLand(plan, [[EXCHANGE_IN], [TO_NEXT_DOOR]])
+      plan.shot = DOOR_SHOT
+      paint('cover edge', 'broken', 0.7)
       alert('No power here', OVER.edge)
-      say('To the next front door', onLand([x + 6, 222], 3))
+      say('To the next front door', AT_NEXT_DOOR)
       say('Internet exchange', OVER.exchange)
       break
     }
     case 'names':
-      overLand(plan, WAY.carrier.slice(0, 4))
+      overLand(plan, WAY.carrier.slice(0, INSIDE + 2))
+      Object.assign(plan.flows.data, { radius: 0.05, bend: 2, repeat: 0.01 })
       plan.site = 'carrier'
       plan.shot = siteShot('carrier')
-      paint('site carrier', 'broken', 0.75, /^DNS servers$/)
+      paint('inside carrier', 'broken', 0.75, /^DNS servers$/)
       alert('No answer', atRack('carrier', 4))
       say('Gateway', atRack('carrier', 2))
+      break
+    case 'grid':
+      plan.world = 'land'
+      plan.shot = YARD_SHOT
+      Object.assign(plan.flows.power, { cables: route([ALL_LINES.map(generatorTo)]), radius: 0.5, repeat: 0.015 })
+      plan.ride = { via: [], light: [0, 0.3], tail: 2, speed: 0.8 }
+      paint('backup', 'broken', 0.7, /^Transformer/)
+      alert('No power from here', transformerAt(1))
+      for (const line of ALL_LINES) say(`Generator ${'ABC'[line]}`, generatorAt(line))
+      break
+    case 'line': {
+      plan.shot = BUS_SHOT
+      const racks = ALL_RACKS.filter((rack) => !isTurned(rack))
+      Object.assign(plan.flows.power, { cables: route([[0, 2].map((line) => feedTo(line, 1)), [0, 2].flatMap((line) => racks.map((rack) => busTo(line, rack)))]), radius: 0.16, repeat: 0.05 })
+      plan.ride = { via: [], light: [0, 0.4], tail: 2, speed: 0.8 }
+      paint('bus 1', 'broken', 0.85, /^Busway B$/)
+      paint('feed 1', 'broken', 0.85, /^Cables of line B$/)
+      paint('rack', 'broken', 0.7, /^Power strip 2$/)
+      alert('Line B is dead', [-27, 32, 11.4])
+      say('Line A', [-27, 32, 7])
+      say('Line C', [4, 32, 16])
+      break
+    }
+    case 'fan':
+      plan.shot = AIR_SHOT
+      clearFloor(plan)
+      Object.assign(plan.flows.cold, { cables: route([COLD[0].slice(3), COLD[1]]), radius: 0.7, repeat: 0.04, bend: 3 })
+      plan.ride = { via: [], light: [0, 0.4], tail: 2, speed: 0.8 }
+      paint('air 1', 'broken', 0.75, /^Air unit 1$/)
+      alert('This unit stands still', OVER_UNIT(1))
+      say(`${AIR_UNITS - 1} units go on`, OVER_UNIT(3))
       break
     case 'full':
       openHero(plan)

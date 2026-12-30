@@ -9,7 +9,7 @@ import { addStep } from './journeyScenes'
 import { HERO, TILES, TILE_GB, isTurned, rackOf, rackPlace, type Opening } from './layout'
 import { CHIPS, type Chip } from './numbers'
 import type { SiteName } from './outside/layout'
-import { ROOM_SHOT } from './paths'
+import { BLOCK_SHOT } from './paths'
 import type { Screen } from './racks'
 import { addFault, addSystem } from './runScenes'
 import type { Action, State } from './state'
@@ -17,8 +17,8 @@ import type { Action, State } from './state'
 export type Label = { text: string; at: Vec3; action: Action | null; isAlert?: boolean }
 /** What one tile of the memory columns stands for. */
 export type Tile = 'model' | 'notes' | 'reserved' | 'free' | 'over'
-/** What the picture shows: the roof with the phone, the land, the entrance of the data center or only the room. */
-export type World = 'roof' | 'land' | 'gate' | 'room'
+/** What the picture shows: the roof with the phone, the land, the open building or only the halls. */
+export type World = 'roof' | 'land' | 'building' | 'hall'
 export type InferPlan = BasePlan & {
   world: World
   /** The building on the way that stands open. */
@@ -31,6 +31,8 @@ export type InferPlan = BasePlan & {
   open: Map<number, Opening>
   /** What would stand between the camera and its goal. */
   hidden: Set<string>
+  /** The raised floor turns to glass, so the air under it shows. */
+  isFloorClear: boolean
   /** The columns on the GPUs, from the bottom up. */
   tiles: Tile[]
   screen: Screen
@@ -56,21 +58,35 @@ export function fill(chip: Chip, model: number, notes: number, reserved = 0): Ti
 /** Hides what stands between the camera and the back of this server. */
 export function clearBack(plan: InferPlan, server: number) {
   const rack = rackOf(server)
-  if (isTurned(rack)) return
-  if (rackPlace(rack).x < 5) for (const key of ['network 1', 'trays 1']) plan.hidden.add(key)
+  const hide = (...keys: string[]) => keys.forEach((key) => plan.hidden.add(key))
+  // Behind the back row stands the next block, and behind the front row stand the switches.
+  if (isTurned(rack)) {
+    hide('other 2', 'other 3', 'other spine')
+    if (rackPlace(rack).x < 0) hide('air 1')
+    return
+  }
+  hide('storage 1')
+  if (rackPlace(rack).x < 5) hide('network 1', 'trays 1')
+}
+
+/** Turns the raised floor to glass and takes away what would cover the air below it. */
+export function clearFloor(plan: InferPlan) {
+  plan.isFloorClear = true
+  for (const key of ['network 1', 'storage 1', 'trays 1']) plan.hidden.add(key)
 }
 
 export function planFor(state: State): InferPlan {
   const plan: InferPlan = {
-    world: 'room',
+    world: 'hall',
     site: null,
-    shot: ROOM_SHOT,
+    shot: BLOCK_SHOT,
     cameraResets: state.cameraResets,
     labels: [],
     lit: null,
     dimRest: 0.6,
     open: new Map(),
     hidden: new Set(),
+    isFloorClear: false,
     tiles: [],
     screen: 'asks',
     paint: [],

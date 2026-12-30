@@ -1,17 +1,19 @@
 // What Explore shows for every place.
 import type { Vec3 } from '../rack3d/vector'
 import { ALL_RACKS, ALL_SERVERS, CHIP_Y, HERO, PIECES, SERVER, SERVER_BACK, STRIP_UNITS, deep, gpuAt, inRoom, inServer, isTurned, keyOf, networkX, nvSwitchAt, rackOf, travelOf, unitY, upperIn, type Thing } from './layout'
-import { TOWER, type SiteName } from './outside/layout'
+import type { SiteName } from './outside/layout'
 import { route } from '../rack3d/tracks'
-import { CENTER_SHOT, FIBER_SHOT, HUT_AT, LONG_EAST, LONG_WEST, OUTWARD, OVER, OVER_PHONE, PHONE_SHOT, TOWER_SHOT, TRIP_SHOT, WAVE, atRack, siteShot } from './outside/paths'
+import { BALANCER_AT, BORDER_AT, CENTER_SHOT, FIBER_SHOT, GATE_SHOT, HUT_AT, LONG_EAST, LONG_WEST, OUTWARD, OVER, OVER_PHONE, PANEL_AT, PHONE_SHOT, TOWER_AT, TOWER_SHOT, TRIP_SHOT, WAVE, atRack, siteShot } from './outside/paths'
+import { BLOCKS, GROUND, HALLS, blockZ, hallX } from './site/layout'
+import { AIR_SHOT, BATTERY_AT, BUILDING_SHOT, COLD, DOCK_SHOT, GEAR_AT, HALL_SHOT, OVER_UNIT, PEOPLE_SHOT, POWER_SHOT, UPS_AT, YARD_SHOT, generatorAt, overRoom, transformerAt } from './site/paths'
 import { NETWORK_SHOT, OVER_NETWORK, backOf, chipShot, pieceShot, rackShot, stepsShot } from './paths'
-import { clearBack, type InferPlan } from './plan'
+import { clearBack, clearFloor, type InferPlan } from './plan'
 import { NETWORK_FRONT, networkY } from './racks'
 import type { State } from './state'
 
 /** Light over the land. It gets wider with the distance, so it shows on the map too. */
-export function glow(plan: InferPlan, stages: Vec3[][][]) {
-  Object.assign(plan.flows.data, { cables: route(stages), radius: 0.09, repeat: 0.01, swell: 0.0028, bend: 3 })
+export function glow(plan: InferPlan, stages: Vec3[][][], swell = 0.0028) {
+  Object.assign(plan.flows.data, { cables: route(stages), radius: 0.4, repeat: 0.001, swell, bend: 30 })
   plan.ride = { via: [], light: [0, 0.4], tail: 3, speed: 0.8 }
 }
 
@@ -44,9 +46,9 @@ export function addExplore(plan: InferPlan, { thing, server }: State) {
       plan.world = 'land'
       plan.shot = TOWER_SHOT
       glow(plan, [[WAVE]])
-      say('Antennas', [TOWER.x + 3.6, TOWER.top - 3, TOWER.z + 2])
-      say('Radios', [TOWER.x - 1.4, TOWER.top - 12, TOWER.z + 1])
-      say('Power and network', [TOWER.x + 7.5, TOWER.roof + 5.4, TOWER.z + 7])
+      say('Antennas', TOWER_AT.antennas)
+      say('Radios', TOWER_AT.radios)
+      say('Power and network', TOWER_AT.cabinet)
       break
     case 'carrier':
       open('carrier', ['Fibers', 1], ['Gateway', 2], ['DNS servers', 4], ['Its own servers', 6])
@@ -60,16 +62,77 @@ export function addExplore(plan: InferPlan, { thing, server }: State) {
     case 'fiber':
       plan.world = 'land'
       plan.shot = FIBER_SHOT
-      glow(plan, [[LONG_EAST, LONG_WEST]])
-      say('Amplifiers inside', [HUT_AT[0], HUT_AT[1] + 5, HUT_AT[2]])
+      glow(plan, [[LONG_EAST, LONG_WEST]], 0.0016)
+      say('Amplifiers inside', [HUT_AT[0], HUT_AT[1] + 50, HUT_AT[2]])
       break
     case 'center':
       plan.world = 'land'
       plan.shot = CENTER_SHOT
-      glow(plan, [[LONG_EAST, LONG_WEST]])
-      say('Look inside', OVER.center, { kind: 'room', n: 1 })
+      glow(plan, [[LONG_EAST, LONG_WEST]], 0.0016)
+      say('Look inside', OVER.center, { kind: 'building', n: 1 })
       break
-    case 'room':
+    case 'building':
+      plan.world = 'building'
+      plan.shot = BUILDING_SHOT
+      say('Our hall', [hallX(1), 34, -60], { kind: 'hall', n: 1 })
+      for (let hall = 2; hall <= HALLS; hall += 1) say(`Hall ${hall}`, [hallX(hall), 34, -60])
+      say('Fiber room', overRoom('Fiber room west'), { kind: 'gate', n: 1 })
+      say('Deliveries', overRoom('Receiving'), { kind: 'dock', n: 1 })
+      say('People', overRoom('Entrance'), { kind: 'people', n: 1 })
+      say('Power rooms', [hallX(1), 34, -270], { kind: 'power', n: 1 })
+      say('Generators', [hallX(3), 40, -455], { kind: 'yard', n: 1 })
+      break
+    case 'gate':
+      plan.world = 'building'
+      plan.shot = GATE_SHOT
+      say('Fibers end here', [PANEL_AT[0], 18.6, PANEL_AT[2]])
+      say('Router', [BORDER_AT[0], 15, BORDER_AT[2]])
+      say('Load balancers', [BALANCER_AT[0], 8, BALANCER_AT[2]])
+      break
+    case 'hall':
+      plan.shot = HALL_SHOT
+      say('Our block', [0, 32, blockZ(1)], { kind: 'block', n: 1 })
+      for (let block = 2; block <= BLOCKS; block += 1) say(`Block ${block}`, [0, 32, blockZ(block)])
+      say('Air units', OVER_UNIT(9), { kind: 'air', n: 1 })
+      say('Switches', OVER_NETWORK, { kind: 'network', n: 1 })
+      break
+    case 'air':
+      plan.shot = AIR_SHOT
+      clearFloor(plan)
+      Object.assign(plan.flows.cold, { cables: route(COLD), radius: 0.7, repeat: 0.03, bend: 3 })
+      say('Warm air in', OVER_UNIT(2))
+      say('Fans under the floor', [-50, GROUND + 3, 42])
+      say('Filters', OVER_UNIT(1))
+      break
+    case 'power':
+      plan.world = 'building'
+      plan.shot = POWER_SHOT
+      say('Switchgear', GEAR_AT)
+      say('Battery backup', UPS_AT)
+      say('Batteries', [BATTERY_AT[0], BATTERY_AT[1], BATTERY_AT[2] + 28])
+      say('Line B', [0, 30, -300])
+      say('Line C', [41, 30, -300])
+      break
+    case 'yard':
+      plan.world = 'land'
+      plan.shot = YARD_SHOT
+      for (const line of [0, 1, 2]) say(`Generator ${'ABC'[line]}`, generatorAt(line))
+      say('Transformers', transformerAt(1))
+      break
+    case 'dock':
+      plan.world = 'building'
+      plan.shot = DOCK_SHOT
+      say('Receiving', overRoom('Receiving'))
+      say('Staging', overRoom('Staging room'))
+      say('Corridor to the halls', [100, 26, 94])
+      break
+    case 'people':
+      plan.world = 'building'
+      plan.shot = PEOPLE_SHOT
+      say('Entrance with gates', overRoom('Entrance'))
+      say('Operations', overRoom('Operations'))
+      break
+    case 'block':
       say('Switches', OVER_NETWORK, { kind: 'network', n: 1 })
       say(`Server ${HERO}`, backOf(HERO), { kind: 'server', n: HERO })
       break
@@ -126,7 +189,7 @@ export function addExplore(plan: InferPlan, { thing, server }: State) {
       if (piece === 'front') {
         // The other row and everything above the racks would stand in the way.
         const other = ALL_RACKS.filter((rack) => isTurned(rack) !== isTurned(rackOf(server)))
-        plan.hidden = new Set([...other.map((rack) => `rack ${rack}`), ...ALL_SERVERS.filter((n) => other.includes(rackOf(n))).map((n) => `server ${n}`), 'trays 1', 'network 1'])
+        plan.hidden = new Set([...other.map((rack) => `rack ${rack}`), ...ALL_SERVERS.filter((n) => other.includes(rackOf(n))).map((n) => `server ${n}`), 'trays 1', 'network 1', 'storage 1', 'aisle 1', 'bus 1', ...(isTurned(rackOf(server)) ? [] : ['other 2'])])
         part('12 fan modules', [0.53, 1.2, -SERVER.depth / 2 - 0.1], out)
         part('Flash drives', [1.2, -1.55, -SERVER.depth / 2], out)
         break

@@ -42,22 +42,35 @@ export function ExplorePanel({ state, dispatch, labels, isNarrow }: Props & { la
 function PlaceButtons({ state: { thing, server }, dispatch }: Props) {
   const { kind, n } = thing
   const show = (to: Thing) => dispatch({ type: 'thing', thing: to })
-  const room: [string, Thing] = ['Whole room', { kind: 'room', n: 1 }]
+  const block: [string, Thing] = ['Whole block', { kind: 'block', n: 1 }]
+  const hall: [string, Thing] = ['Our hall', { kind: 'hall', n: 1 }]
+  const building: [string, Thing] = ['Whole building', { kind: 'building', n: 1 }]
   const trip: [string, Thing] = ['Whole trip', { kind: 'trip', n: 1 }]
-  /** The next stop on the way. After the last one comes the room. */
+  /** The next stop on the way. After the last one comes the building. */
   const next = STOPS[STOPS.findIndex((stop) => stop === kind) + 1]
   const gpuTray: Thing = { kind: 'tray', n: PIECES.indexOf('gpus') + 1 }
   const inside: Partial<Record<ThingKind, [string, Thing]>> = {
-    center: ['Go to the room', room[1]],
-    room: ['Go to one rack', { kind: 'rack', n: rackOf(HERO) }],
+    center: ['Look inside', building[1]],
+    building: ['Go to our hall', hall[1]],
+    gate: ['Go to our hall', hall[1]],
+    hall: ['Go to our block', block[1]],
+    block: ['Go to one rack', { kind: 'rack', n: rackOf(HERO) }],
     rack: ['Open a server', { kind: 'server', n: rackOf(server) === n ? server : upperIn(n) }],
     server: ['Open the GPU tray', gpuTray],
     tray: ['Go to one GPU', { kind: 'gpu', n: 1 }],
   }
   const outside: Partial<Record<ThingKind, [string, Thing]>> = {
-    room: trip,
-    network: room,
-    rack: room,
+    building: trip,
+    gate: building,
+    hall: building,
+    air: hall,
+    power: building,
+    yard: building,
+    dock: building,
+    people: building,
+    block: hall,
+    network: block,
+    rack: block,
     server: ['Whole rack', { kind: 'rack', n: rackOf(server) }],
     tray: ['Whole server', { kind: 'server', n: server }],
     gpu: ['GPU tray', gpuTray],
@@ -69,15 +82,18 @@ function PlaceButtons({ state: { thing, server }, dispatch }: Props) {
         {way[0]}
       </button>
     )
+  const follow = (journey: Journey, text: string) => (
+    <button type="button" className="rk-btn main" onClick={() => dispatch({ type: 'journey', journey })}>
+      {text}
+    </button>
+  )
   return (
     <div className="rk-bar">
-      {(kind === 'trip' || kind === 'phone') && (
-        <button type="button" className="rk-btn main" onClick={() => dispatch({ type: 'mode', mode: 'follow' })}>
-          Follow a question
-        </button>
-      )}
+      {(kind === 'trip' || kind === 'phone') && follow('question', 'Follow a question')}
       {go(inside[kind], 'rk-btn main')}
-      {kind === 'room' && go(['See the switches', { kind: 'network', n: 1 }], 'rk-btn')}
+      {kind === 'block' && go(['See the switches', { kind: 'network', n: 1 }], 'rk-btn')}
+      {kind === 'air' && follow('air', 'Follow the air')}
+      {(kind === 'power' || kind === 'yard') && follow('power', 'Follow the power')}
       {count && go(['Next', { kind, n: (n % count) + 1 }], 'rk-btn')}
       {isStop(kind) && kind !== 'trip' && next && go(['Next stop', { kind: next, n: 1 }], 'rk-btn main')}
       {isStop(kind) && kind !== 'trip' ? go(trip, 'rk-btn') : go(outside[kind], 'rk-btn')}
@@ -248,8 +264,8 @@ export function Sources() {
           their speeds cannot be compared directly. Newer software is faster.
         </li>
         <li>
-          The city, the land and the buildings on the way are invented. Out there one step of the drawing is a meter, and
-          inside a building it is ten centimeters.
+          The city, the land and all buildings are invented. What stands in the data center follows NVIDIA’s guide for
+          such a hall and Vertiv’s plan for one block. The phone, the racks and the houses share one scale.
         </li>
         <li>The light shows where data goes. It is far slower than the real thing.</li>
         {Object.values(SOURCES).map(({ title, url }) => (

@@ -1,6 +1,7 @@
 // Answering questions in numbers, worked out from the ones that Meta, NVIDIA and MLCommons published.
 import { tenth, whole } from '../center3d/numbers'
 import { GPUS, SERVERS } from './layout'
+import { BLOCKS, HALLS } from './site/layout'
 
 export { tenth, whole }
 
@@ -49,14 +50,14 @@ export const MEASURED = [
   { question: 120000, answer: 2048, one: 22.8, many: 49.6 },
 ]
 
-/** Questions per second that one server and the whole room can answer, for NVIDIA’s shortest test. The room is rounded, as the page shows it. */
+/** Questions per second that one server and the whole block can answer, for NVIDIA’s shortest test. The block is rounded, as the page shows it. */
 export const SERVER_RATE = MEASURED[0].many / MEASURED[0].answer
-export const ROOM_RATE = Math.round(SERVERS * SERVER_RATE)
+export const BLOCK_RATE = Math.round(SERVERS * SERVER_RATE)
 export const RUSH_SECONDS = 60
 /** Seconds that a new question waits in line, this long after the rush began. */
-export const waitAfter = (seconds: number, rate: number) => Math.max(0, ((rate - ROOM_RATE) * seconds) / ROOM_RATE)
+export const waitAfter = (seconds: number, rate: number) => Math.max(0, ((rate - BLOCK_RATE) * seconds) / BLOCK_RATE)
 
-// ---- The way between the person and the room, in milliseconds ----
+// ---- The way between the person and the data center, in milliseconds ----
 
 export type Line = '4g' | 'fiber'
 /** The time to the network of the provider. On 4G it is the hop to the tower and the way to the gateway. */
@@ -88,6 +89,25 @@ export const restMs = () => ((CHAT.answer - 1) / TOGETHER.one) * 1000
 
 /** Power of one server at most, in kilowatts. */
 export const SERVER_KW = 10.2
+/** 127 servers with their switches, managers and an example of storage at their peak: the sum of NVIDIA’s table, in kilowatts. */
+export const HALL_KW = (1295400 + 21600 + 4400 + 3000 + 82560 + 27520 + 6560 + 1080) / 1000
+/** The share of one block. */
+export const BLOCK_KW = HALL_KW / BLOCKS
+export const BUILDING_MW = (HALLS * HALL_KW) / 1000
+/** One place in the last block goes to the network manager. */
+export const HALL_SERVERS = BLOCKS * SERVERS - 1
+/** What one battery backup carries, in kilovolt-amperes, and one air unit takes away, in kilowatts. */
+export const UPS_KVA = 240
+export const UNIT_KW = 187
+/** Cubic meters of air per minute that the hall has to supply for every kilowatt. */
+export const AIR_PER_KW = 4.445
+/** What one server moves with its fans at 80 percent: 1,105 cubic feet per minute, in cubic meters. */
+export const SERVER_AIR = 1105 * 0.0283168
+/** What a block needs at full power and what one air unit moves, in cubic meters per hour, with the usual and with larger fans. */
+export const BLOCK_AIR = BLOCK_KW * AIR_PER_KW * 60
+export const UNIT_AIR = { usual: 30582, large: 40776 }
+/** Rounded to hundreds, as the page shows it. */
+export const air = (value: number) => `${whole(Math.round(value / 100) * 100)} cubic meters in an hour`
 
 /** Milliseconds with one decimal place, or whole ones. */
 export const milliseconds = (seconds: number) => `${tenth(seconds * 1000)} milliseconds`

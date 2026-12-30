@@ -106,7 +106,7 @@ export const pages: Page[] = [
     kicker: 'Interactive 3D model',
     title: 'AI inference',
     summary:
-      'Follow one question in 3D from a phone in a city through the networks to eight GPUs and back. See where the time goes, open the server or cut a fiber.',
+      'Follow one question in 3D from a phone in a city through the networks to eight GPUs and back. Walk through the data center around them, cut a fiber or stop the power.',
   },
   {
     path: '/notes',

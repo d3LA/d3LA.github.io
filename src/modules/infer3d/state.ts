@@ -1,12 +1,12 @@
 // What the visitor is looking at. The reducer changes it and nothing else does.
 import { JOURNEYS } from './journeys'
-import { HERO, RACKS_PER_ROW, rackOf, upperIn, type Thing } from './layout'
+import { HERO, rackOf, upperIn, type Thing } from './layout'
 import type { Bits, Chip, Line } from './numbers'
 
 export type Mode = 'explore' | 'follow' | 'run' | 'fault'
-export type Journey = 'question' | 'memory' | 'crowd'
+export type Journey = 'question' | 'memory' | 'crowd' | 'power' | 'air'
 export type System = 'trip' | 'memory' | 'speed' | 'rush'
-export type FaultKind = 'cut' | 'door' | 'names' | 'full' | 'slow' | 'dead' | 'rush' | 'long' | 'router'
+export type FaultKind = 'cut' | 'door' | 'names' | 'grid' | 'line' | 'fan' | 'full' | 'slow' | 'dead' | 'rush' | 'long' | 'router'
 
 export type State = {
   mode: Mode
@@ -101,5 +101,3 @@ export function reduce(state: State, action: Action): State {
       return { ...moved, mode: 'fault', fault: action.fault }
   }
 }
-/** The other server in the same rack. */
-export const neighborOf = (server: number) => (upperIn(rackOf(server)) === server ? server + RACKS_PER_ROW : server - RACKS_PER_ROW)

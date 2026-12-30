@@ -1,4 +1,4 @@
-// The room and the racks. How many racks there are and what they hold follows the pictures in NVIDIA’s SuperPOD
+// The racks of our block. How many racks there are and what they hold follows the pictures in NVIDIA’s SuperPOD
 // design. The floor plan, the depth of the racks and the way of the cables are our own choice.
 import type { Area, Geometry, Material } from '../rack3d/geometry'
 import { SIDES, type Art } from '../rack3d/parts/helpers'
@@ -7,7 +7,7 @@ import type { Vec3 } from '../rack3d/vector'
 import { HALL } from '../hall3d/shapes/materials'
 import type { Shade } from '../center3d/shapes/materials'
 import { CHAT_COLORS } from './drawings'
-import { FRONT, NETWORK, NETWORK_HEIGHT, NETWORK_RACKS, NETWORK_UNITS, PHONE, RACK, RACK_UNITS, ROOM, ROW_Z, SERVER_BACK, SERVER_UNITS, SERVER_Y, STRIP_UNITS, TABLE, TERRACE, networkX, numbersTo, unitY } from './layout'
+import { FRONT, NETWORK, NETWORK_HEIGHT, NETWORK_RACKS, NETWORK_UNITS, PHONE, RACK, RACK_UNITS, ROW_Z, SERVER_BACK, SERVER_UNITS, SERVER_Y, STRIP_UNITS, TABLE, TERRACE, networkX, numbersTo, unitY } from './layout'
 
 const PANEL = material('#1d1e21', 0.2, 0.5)
 const RAIL = material('#8d9196', 0.9, 0.4)
@@ -15,12 +15,6 @@ const DEVICE = material('#2b2f34', 0.3, 0.5)
 const WOOD = material('#b98d5e', 0, 0.55)
 const LEG = material('#3a3d42', 0.5, 0.45)
 const PHONE_CASE = material('#1a1b1e', 0.4, 0.3)
-const FLOORS = { light: material('#c3c8ca', 0, 0.75), dark: material('#292824', 0, 0.75) }
-
-export function room(g: Geometry, shade: Shade) {
-  const { low, high } = ROOM
-  g.box(low[0], high[0], -1.5, 0, low[1], high[1], FLOORS[shade], 0.4)
-}
 
 /** The posts, the sides, the top and the bottom of a rack. */
 export function cabinet(g: Geometry, x: number, z: number, top: number) {
@@ -53,8 +47,22 @@ export function rack(g: Geometry, art: Art) {
 
 /** The middle of the inlet of a power supply, from the middle of the rack. */
 const inletX = (n: number) => -1.815 + (n - 1) * 0.732
-/** Which strip feeds a power supply. Every strip feeds two of the six, so four are left when one strip fails. */
-export const stripOf = (supply: number) => (supply - 1) % 3
+/** Which strip feeds a power supply. As in NVIDIA’s plan, the first two share one, then the next two. */
+export const stripOf = (supply: number) => Math.floor((supply - 1) / 2)
+
+/** The way of a power cord, seen from the middle of the rack: from the supply around the side to its strip. */
+export function cordPath(level: number, n: number): Vec3[] {
+  const back = SERVER_BACK
+  const side = n <= 3 ? -1 : 1
+  const lane = side < 0 ? n - 1 : 6 - n
+  // Two cords from the same side can share a strip, so the inner one takes the next socket.
+  const isInner = n === 2 || n === 5 ? 1 : 0
+  const [x, y] = [inletX(n), SERVER_Y[level] - 1.5]
+  const out = back + 0.5 + lane * 0.13
+  const edge = side * (2.44 + level * 0.16)
+  const [socketX, socketY] = [side * (1.78 - (level + isInner) * 0.54), unitY(STRIP_UNITS[stripOf(n)]) + (level ? 0.72 : 0.3)]
+  return [[x, y, back + 0.3], [x, y, out], [edge, y - 0.3, out], [edge, socketY, out], [socketX, socketY, out], [socketX, socketY, back + 0.1]]
+}
 
 /** The cables of one server at its back: six for power and thirteen for the networks. */
 export function serverCables(g: Geometry, level: number) {
@@ -62,15 +70,10 @@ export function serverCables(g: Geometry, level: number) {
   const middle = SERVER_Y[level]
   g.part('Power cords', () => {
     for (const n of numbersTo(6)) {
-      const side = n <= 3 ? -1 : 1
-      const lane = side < 0 ? n - 1 : 6 - n
-      const [x, y] = [inletX(n), middle - 1.5]
-      const out = back + 0.5 + lane * 0.13
-      const edge = side * (2.44 + level * 0.16)
-      const strip = unitY(STRIP_UNITS[stripOf(n)])
-      const socket: Vec3 = [side * (1.78 - level * 0.54), strip + (level ? 0.72 : 0.3), back]
+      const path = cordPath(level, n)
+      const [[x, y], socket] = [path[0], path[path.length - 1]]
       g.box(x - 0.15, x + 0.15, y - 0.11, y + 0.11, back, back + 0.32, MAT.plug, 0.03)
-      g.tube([[x, y, back + 0.3], [x, y, out], [edge, y - 0.3, out], [edge, socket[1], out], [socket[0], socket[1], out], [socket[0], socket[1], back + 0.1]], 0.05, HALL.whip, 0.16, 6, undefined, 3)
+      g.tube(path, 0.05, HALL.whip, 0.16, 6, undefined, 3)
       g.box(socket[0] - 0.14, socket[0] + 0.14, socket[1] - 0.1, socket[1] + 0.1, back, back + 0.24, MAT.plug, 0.03)
     }
   })
@@ -101,7 +104,7 @@ export const TRAY_Y = RACK.height + 2
 /** The middle of the tray over each row, above the backs of the racks. */
 export const TRAY_Z = ROW_Z + SERVER_BACK + 0.9
 /** The tray that joins both rows with the switches. */
-export const CROSS_X = NETWORK.x
+export const CROSS_X = NETWORK.x - RACK.width / 2
 
 /** Open trays carry the cables over the racks. */
 export function trays(g: Geometry) {

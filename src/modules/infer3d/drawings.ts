@@ -1,6 +1,7 @@
 // The faces of the devices on one picture, after the pictures in NVIDIA’s user guide for DGX H200 and in its
 // SuperPOD design. All sizes are millimeters. No logos.
 import { CAGE, DEEP, GREEN, HOLE, LIT, STEEL, makePen, seededRandom, type Finish, type Pen } from '../rack3d/drawings'
+import { drawSite } from './site/pictures'
 
 const PAINTED: Finish = [0.3, 0.45, 0.5]
 const PLASTIC: Finish = [0, 0.5, 0.55]
@@ -256,6 +257,7 @@ export function drawInferSheets() {
   }
 
   drawOutside(pen)
+  drawSite(pen)
   const { color, surface, areas } = pen
   return { color, surface, areas }
 }

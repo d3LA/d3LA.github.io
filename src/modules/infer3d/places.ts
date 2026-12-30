@@ -1,11 +1,12 @@
 // The text for every place in Explore.
 import type { Fact } from '../hall3d/utilities'
 import { GPUS, PIECES, RACKS, SERVERS, SERVERS_PER_RACK, upperIn, type Piece, type Thing, type ThingKind } from './layout'
-import { AIR_MS, CHAT, CHIPS, WAYS, budget, glassMs, MLPERF, PARAMETERS, SERVER_KW, modelGb, serverGb, tenth, whole } from './numbers'
+import { AIR_MS, BLOCK_AIR, BUILDING_MW, CHAT, CHIPS, HALL_KW, HALL_SERVERS, SERVER_AIR, UNIT_AIR, UNIT_KW, UPS_KVA, air, WAYS, budget, glassMs, MLPERF, PARAMETERS, SERVER_KW, modelGb, serverGb, tenth, whole } from './numbers'
+import { AIR_UNITS, HALLS, SIZE } from './site/layout'
 import { SOURCES } from './sources'
 
 export type Page = { title: string; text: string; facts: Fact[] }
-const { llama, server, service, racks, parts, network, h200, hopper, hgx, splitwise, mlperf } = SOURCES
+const { llama, server, service, racks, parts, network, h200, hopper, hgx, splitwise, mlperf, facility, rooms, cooling, electrical, vertiv, airUnit } = SOURCES
 
 const TRAYS: Record<Piece, Page> = {
   gpus: {
@@ -41,7 +42,7 @@ const TRAYS: Record<Piece, Page> = {
       ['Power supplies', 'Six with 3.3 kW each', 'documented', server],
       ['Enough for full speed', 'Four. Two may fail.', 'documented', server],
       ['The whole server', `Up to ${SERVER_KW} kW`, 'documented', server],
-      ['In our drawing', 'Each of the three power strips feeds two of them, so four are left when one strip fails', 'inferred'],
+      ['Their plugs', 'Each of the three power strips feeds two of them, so four are left when one strip fails', 'documented', electrical],
       ['Their length', 'Our own choice. The pictures show only the back.', 'inferred'],
     ],
   },
@@ -50,7 +51,7 @@ const TRAYS: Record<Piece, Page> = {
     text: 'Behind a golden cover sit twelve fan modules, eight flash drives and a small console board. We took the cover off and pulled the fans out. The neighbors still have theirs.',
     facts: [
       ['Fan modules', 'Twelve with two fans each', 'documented', service],
-      ['Air', 'About 31 cubic meters per minute from the front to the back, with the fans at 80 percent', 'calculated', server],
+      ['Air', `About ${whole(SERVER_AIR)} cubic meters per minute from the front to the back, with the fans at 80 percent`, 'calculated', server],
       ['Flash drives', 'Eight with 3.84 TB each', 'documented', server],
       ['The model from the drives', `${whole(modelGb(8))} GB, a small part of the 31 TB`, 'calculated'],
       ['Console board', 'Between the drives', 'documented', service],
@@ -61,18 +62,22 @@ export const PIECE_NAMES: Record<Piece, string> = { gpus: 'GPUs', board: 'Board'
 
 const KM = WAYS[1].km
 const FAR = Math.round(glassMs(KM))
+/** Every tile with holes is 60 centimeters wide and long. */
+const TILES = 16
+const TILE_SPEED = BLOCK_AIR / 3600 / (TILES * 0.36)
 const ours = 'Our own drawing. Real ones look different from place to place.'
 
 const PAGES: Record<ThingKind, (n: number, server: number) => Page> = {
-  room: () => ({
+  block: () => ({
     title: `One model in ${SERVERS} servers`,
-    text: `This room answers questions with Llama 3, the model from the training page. In training 128 GPUs shared one copy. Here every server with ${GPUS} GPUs holds a whole copy, so ${SERVERS} copies work side by side and do not wait for each other.`,
+    text: `This block of the hall answers questions with Llama 3, the model from the training page. In training 128 GPUs shared one copy. Here every server with ${GPUS} GPUs holds a whole copy, so ${SERVERS} copies work side by side and do not wait for each other.`,
     facts: [
       ['Servers', `${SERVERS} DGX H200 in ${RACKS} racks, one “scalable unit” in NVIDIA’s design`, 'documented', racks],
       ['GPUs', `${SERVERS * GPUS}, eight in each server`, 'calculated', racks],
       ['The model', `${PARAMETERS} billion numbers. With one byte for each they take ${whole(modelGb(8))} GB.`, 'calculated', llama],
       ['One server is enough', `Its GPUs have ${whole(serverGb('h200'))} GB together`, 'documented', server],
       ['Power', `Up to ${whole(SERVERS * SERVER_KW)} kW for the servers`, 'calculated', server],
+      ['Its cold aisle', 'Both rows turn their fronts to it, and clear panels close it. NVIDIA describes this as one of two ways.', 'inferred', cooling],
       ['The floor plan', 'Our own choice. NVIDIA shows the racks and what they hold.', 'inferred'],
       ['Our own idea', 'NVIDIA built this design for training as well. Using all of it for one model is our example.', 'inferred'],
     ],
@@ -87,7 +92,7 @@ const PAGES: Record<ThingKind, (n: number, server: number) => Page> = {
         ['Of that, the GPUs', `At least ${whole(read)} milliseconds to read a typical question. The rest is the way.`, 'calculated', h200],
         ['The distance', 'As far as New York is from San Francisco', 'documented', SOURCES.latency],
         ['Our example', 'The distance, the 4G phone and the length of the question', 'inferred'],
-        ['The land', 'Invented and much too small. The city, the roads and the buildings follow no real place.', 'inferred'],
+        ['The land', 'Invented and much too short. Houses, racks and phone have the same scale.', 'inferred'],
         ['Left out', 'Undersea cables, satellites, other networks in between, storage of the chat and safety checks of the text', 'inferred'],
       ],
     }
@@ -149,12 +154,110 @@ const PAGES: Record<ThingKind, (n: number, server: number) => Page> = {
   }),
   center: () => ({
     title: 'The data center from outside',
-    text: `Both long routes end at this building. The room with the ${SERVERS} servers is one part of it. The way in leads past a fiber panel, a router and a load balancer.`,
+    text: `Both long routes end at this building. Four halls with servers stand side by side in it. The generators and transformers stand behind it, and trucks bring new servers to the front.`,
+    facts: [
+      ['Size', `${whole(SIZE.long)} meters wide and ${whole(SIZE.deep)} meters deep. The building, the yard and the land have the same scale.`, 'inferred'],
+      ['Power', `Up to ${tenth(BUILDING_MW)} MW for the servers, switches and storage`, 'calculated', facility],
+      ['On the roof', 'Condensers, which give the heat of the servers to the air outside', 'inferred', airUnit],
+      ['Two routes', 'One cut then leaves the other one', 'inferred'],
+      ['Another kind', 'The data center page shows a site for racks that are cooled with liquid', 'inferred'],
+    ],
+  }),
+  building: () => ({
+    title: 'The building without its roof',
+    text: 'Four equal halls take most of the space. Power comes in from the back, and people, fibers and new servers come in at the front. Our question goes to the hall in the west.',
+    facts: [
+      ['The halls', 'Four with four blocks of servers each', 'inferred'],
+      ['Servers', `Up to ${whole(HALLS * HALL_SERVERS)} DGX H200`, 'calculated', network],
+      ['What a hall needs', 'NVIDIA describes it for the same server with H100', 'documented', facility],
+      ['Power and cooling', 'Vertiv planned them for one block of those servers', 'documented', vertiv],
+      ['The building', 'Our own design around both. It is no real place.', 'inferred'],
+      ['Standard', 'NVIDIA asks for a data center where any single machine can fail or be serviced while the rest goes on', 'documented', electrical],
+      ['Left out', 'Rest rooms, sprinklers, smoke sensors, cameras, lamps, water pipes, humidifiers and diesel tanks', 'inferred'],
+      ['Left out of the power', 'The switches that change from the grid to the generators, the lines for the cooling and for the racks with switches, and the cooling of the power rooms', 'inferred'],
+    ],
+  }),
+  gate: () => ({
+    title: 'The fiber room',
+    text: 'The fibers of the long route come out of the ground here and end at a panel. From here on the question is inside the data center. A second room like this one lies at the other end of the building.',
     facts: [
       ['Load balancer', 'It spreads the questions over many machines and keeps each connection at the same one', 'documented', SOURCES.balancer],
-      ['Two routes', 'One cut then leaves the other one', 'inferred'],
-      ['The size', 'The building is drawn in meters and the room inside ten times larger, so the devices can be seen', 'inferred'],
-      ['A whole data center', 'The data center page shows its power and cooling', 'inferred'],
+      ['On to the halls', 'Trays over the corridor carry the fibers', 'inferred'],
+      ['Two rooms', 'If one of them fails, the other route still leads in', 'inferred'],
+      ['What stands here', 'Our own drawing. Every service builds this differently.', 'inferred'],
+    ],
+  }),
+  hall: () => ({
+    title: 'Our data hall',
+    text: `The service uses one of the four blocks in this hall. Every block has ${SERVERS} places for servers in two rows. The racks with the switches stand near the door and join all four blocks.`,
+    facts: [
+      ['Servers', `${HALL_SERVERS}. One place goes to the network manager.`, 'documented', network],
+      ['Power', `Up to ${whole(HALL_KW)} kW. NVIDIA counts the servers, the switches and an example of storage.`, 'calculated', facility],
+      ['Air units', `Three for each block, ${AIR_UNITS} in all`, 'calculated', vertiv],
+      ['Cables', 'No InfiniBand cable may be longer than 50 meters, so the blocks stay close together', 'documented', rooms],
+      ['Noise', 'One server gives off 98.7 decibels of sound power at 30 °C. NVIDIA asks for protective equipment.', 'documented', facility],
+      ['Size', '12.4 meters wide and 27.8 meters long, our own floor plan', 'inferred'],
+      ['Storage', 'Three racks beside the switches. NVIDIA leaves the storage to its partners, so these are our own.', 'inferred', parts],
+    ],
+  }),
+  air: () => ({
+    title: 'The air units',
+    text: 'Each unit is about as wide as a small car is long. It pulls in the warm air of the hall at the top, cools it and blows it under the floor. The floor is clear here, so the way of the cold air shows.',
+    facts: [
+      ['For each block', 'Three, one of them spare', 'documented', vertiv],
+      ['One unit takes away', `${UNIT_KW} kW when the air comes back at 35 °C and it is 35 °C outside`, 'documented', airUnit],
+      ['Air of one unit', `${air(UNIT_AIR.usual)}, or ${whole(Math.round(UNIT_AIR.large / 100) * 100)} with larger fans`, 'documented', airUnit],
+      ['A block needs', `At least ${air(BLOCK_AIR)} at full power`, 'calculated', facility],
+      ['Our choice', 'The larger fans. With the usual ones, three units would move a little less than that.', 'calculated', airUnit],
+      ['What the spare covers', 'The heat of its block. For the amount of air that NVIDIA asks for, the hall can lose two of its twelve units.', 'calculated', facility],
+      ['Through the floor', `Our own choice. At full power the air would rise at about ${tenth(TILE_SPEED)} meters per second through the ${TILES} tiles of a block. That is fast, and a real plan has to check it.`, 'calculated', facility],
+      ['Size', '3.7 meters wide and 1.2 meters deep', 'documented', SOURCES.airUnitSize],
+      ['Another way', 'Doors with cold water at the back of each rack. Vertiv has a design with them too.', 'documented', SOURCES.rearDoor],
+      ['Height and place', 'Our own choice', 'inferred'],
+    ],
+  }),
+  power: () => ({
+    title: 'Three power rooms',
+    text: 'Each hall has three power lines with a room for each. We look from the back of the building. In every room the switchgear stands on one side. The battery backups for the four blocks stand on the other.',
+    facts: [
+      ['Three lines', 'NVIDIA asks for at least three when a job must survive the loss of one', 'documented', electrical],
+      ['Each line', 'Has to carry half of the full load', 'documented', electrical],
+      ['UPS', `One of ${UPS_KVA} kVA on every line of a block`, 'documented', vertiv],
+      ['Batteries', 'Five minutes at full load in a design by Schneider Electric for newer racks with liquid cooling', 'documented', SOURCES.backup],
+      ['Size of a UPS', '84 centimeters wide, 100 deep and 200 high in Vertiv’s sheet for a model of this class', 'documented', SOURCES.ups],
+      ['Colors', 'Red, blue and green mark the lines A, B and C, as in NVIDIA’s drawing', 'documented', electrical],
+      ['Separate rooms', 'Our own choice. A fire in one of them then leaves two lines.', 'inferred'],
+    ],
+  }),
+  yard: () => ({
+    title: 'Transformers and generators',
+    text: 'Behind each hall stand three transformers and three generators, one of each for every power line. The house at the end holds the cable of the power company.',
+    facts: [
+      ['Generators', 'Required behind every line, together with a UPS', 'documented', electrical],
+      ['How many', `Three transformers and three generators for each hall, ${3 * HALLS} of each in all. Our own choice.`, 'inferred'],
+      ['When they run', 'During an outage, and now and then for a test', 'inferred'],
+      ['Their size', 'Drawn like a container with a large engine. Vertiv does not give a size.', 'inferred', vertiv],
+      ['Second cable', 'Many sites have two from the power company. Vertiv’s plan shows one, and so do we.', 'inferred', vertiv],
+    ],
+  }),
+  dock: () => ({
+    title: 'Where servers arrive',
+    text: 'A truck brings each server on its own pallet. People check and unpack it in a room of its own, so cardboard and dust stay out of the hall. A lift then carries it to its rack.',
+    facts: [
+      ['Loading dock', 'NVIDIA asks for one, or for a truck with a lift', 'documented', facility],
+      ['A separate room', 'All packing material has to stay here', 'documented', facility],
+      ['For one full hall', `${HALL_SERVERS} pallets with servers, plus the switches and cables`, 'documented', facility],
+      ['One server', '130 kg, so nobody lifts it by hand', 'documented', rooms],
+      ['Tables and shelves', 'Our own drawing', 'inferred'],
+    ],
+  }),
+  people: () => ({
+    title: 'Where people come in',
+    text: 'Everybody passes a desk and a gate that lets in one person at a time. Next door a small team watches power, cooling and servers around the clock.',
+    facts: [
+      ['Access', 'NVIDIA asks for doors that record who passes and for cameras in the hall', 'documented', rooms],
+      ['Gates and desk', 'Our own drawing', 'inferred'],
+      ['Operations room', 'Our own choice. Some companies watch many buildings from one place far away.', 'inferred'],
     ],
   }),
   phone: () => ({
@@ -175,12 +278,12 @@ const PAGES: Record<ThingKind, (n: number, server: number) => Page> = {
     facts: [
       ['For the GPUs', '32 leaf and 16 spine switches with InfiniBand', 'documented', racks],
       ['For the storage', '12 more of the same kind', 'documented', racks],
-      ['Ethernet', '6 switches lead to the servers and 2 lead out of the room', 'documented', racks],
+      ['Ethernet', '6 switches lead to the servers and 2 lead out of the hall', 'documented', racks],
       ['For the management ports', '8 small switches', 'documented', racks],
       ['Management servers', 'Four in the picture', 'documented', racks],
-      ['Enough for', `Four rooms like this one, ${4 * SERVERS - 1} servers in all. One place goes to the network manager.`, 'documented', network],
+      ['Enough for', `All four blocks of the hall, ${HALL_SERVERS} servers. One place goes to the network manager.`, 'documented', network],
       ['The router', 'NVIDIA does not say where it runs. We put it on a management server.', 'inferred'],
-      ['Not drawn', 'The storage. NVIDIA leaves it to its partners.', 'documented', parts],
+      ['Beside them', 'The storage. NVIDIA leaves it to its partners, so the three racks are our own.', 'inferred', parts],
     ],
   }),
   rack: (n) => ({
@@ -189,12 +292,15 @@ const PAGES: Record<ThingKind, (n: number, server: number) => Page> = {
     facts: [
       ['In the rack', 'Two servers and three power strips', 'documented', racks],
       ['Space for devices', '48 units of 44.45 millimeters, about 2.1 meters', 'calculated', racks],
-      ['Why so few', `Two servers already take up to ${tenth(SERVERS_PER_RACK * SERVER_KW)} kW, and all of it leaves as warm air`, 'calculated', server],
+      ['Power', `Up to ${tenth(SERVERS_PER_RACK * SERVER_KW)} kW for the two servers, and all of it leaves as warm air`, 'calculated', server],
+      ['Two or four', 'NVIDIA calls four servers in a rack the best number and allows fewer where power or cooling is short. We follow its picture with two.', 'documented', facility],
+      ['Width', 'NVIDIA recommends 80 centimeters and allows 60', 'documented', rooms],
+      ['Empty places', 'Panels close them at the front, so warm air cannot flow back. NVIDIA asks for this.', 'documented', rooms],
       ['NVIDIA’s figure', 'More than 25 kW for each rack. NVIDIA does not say what it counts besides the servers.', 'documented', racks],
-      ['A different count', 'NVIDIA’s parts list has 38 racks for four rooms, fewer than this picture needs. We follow the picture.', 'documented', SOURCES.list],
+      ['A different count', 'NVIDIA’s parts list has 38 racks for four blocks, fewer than this picture needs. We follow the picture.', 'documented', SOURCES.list],
       ['Fibers', 'Eight connections with 400 Gb/s for the GPUs of each server', 'documented', parts],
       ['Other cables', 'Two for Ethernet, two for the storage and one for the management port', 'documented', network],
-      ['Our own choice', 'The depth of the rack, the way of the cables, the panels at the front and that the strips face the back', 'inferred'],
+      ['Our own choice', 'The width of 60 centimeters, the depth of the rack, the way of the cables and that the strips face the back', 'inferred'],
     ],
   }),
   server: (n) => ({
@@ -236,10 +342,20 @@ export const WAY_STOPS: { kind: ThingKind; name: string }[] = [
   { kind: 'exchange', name: 'Internet exchange' },
   { kind: 'edge', name: 'Front door' },
   { kind: 'fiber', name: 'Long fiber' },
-  { kind: 'center', name: 'Data center' },
+  { kind: 'center', name: 'Data center outside' },
+]
+export const BUILDING_PLACES: { kind: ThingKind; name: string }[] = [
+  { kind: 'building', name: 'The whole building' },
+  { kind: 'gate', name: 'Fiber room' },
+  { kind: 'hall', name: 'Our hall' },
+  { kind: 'air', name: 'Air units' },
+  { kind: 'power', name: 'Power rooms' },
+  { kind: 'yard', name: 'Power yard' },
+  { kind: 'dock', name: 'Deliveries' },
+  { kind: 'people', name: 'People' },
 ]
 export const PLACES: { kind: ThingKind; name: string }[] = [
-  { kind: 'room', name: 'The room' },
+  { kind: 'block', name: 'One block' },
   { kind: 'network', name: 'Switches' },
   { kind: 'rack', name: 'One rack' },
   { kind: 'server', name: 'One server' },

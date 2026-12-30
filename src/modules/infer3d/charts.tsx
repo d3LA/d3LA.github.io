@@ -1,5 +1,5 @@
 import { Bars } from '../rack3d/Bars'
-import { CHIPS, LINES, MLPERF, WAYS, budget, ROOM_RATE, RUSH_SECONDS, conversations, modelGb, notesGb, readSeconds, seconds, serverGb, waitAfter, whole, writeSeconds, type Chip } from './numbers'
+import { CHIPS, LINES, MLPERF, WAYS, budget, BLOCK_RATE, RUSH_SECONDS, conversations, modelGb, notesGb, readSeconds, seconds, serverGb, waitAfter, whole, writeSeconds, type Chip } from './numbers'
 import type { State } from './state'
 import { ANSWER, LENGTHS } from './systems'
 
@@ -95,7 +95,7 @@ export function RushChart({ rate }: Pick<State, 'rate'>) {
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label={`During one minute with ${rate} questions per second the wait grows from 0 to ${wait ? seconds(wait) : '0 seconds'}. The room can answer ${whole(ROOM_RATE)} per second. The MLPerf limit is ${MLPERF.first} seconds.`}
+        aria-label={`During one minute with ${rate} questions per second the wait grows from 0 to ${wait ? seconds(wait) : '0 seconds'}. The block can answer ${whole(BLOCK_RATE)} per second. The MLPerf limit is ${MLPERF.first} seconds.`}
       >
         {[0, 20, 40, 60].map((value) => (
           <g key={value}>

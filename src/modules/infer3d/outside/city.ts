@@ -5,14 +5,14 @@ import { both, type Art } from '../../rack3d/parts/helpers'
 import { material } from '../../rack3d/parts/materials'
 import { CARS, GEAR, LOOKS, type Shade } from '../../center3d/shapes/materials'
 import { flat, pieces, wallX, wallZ } from '../../center3d/shapes/tools'
-import { PHONE, TABLE } from '../layout'
+import { PHONE, ROOF_EDGE, TABLE, TERRACE } from '../layout'
 import { BLOCK, CITY, COLUMNS, HOME, ROWS, STREET, TOWER } from './layout'
 
 /** One picture of a wall shows three floors and is this wide and high. */
 const TILE = 12
 
-/** Walls with windows and a flat roof. Windows keep their size on every house. */
-function building(g: Geometry, [x0, x1, z0, z1]: [number, number, number, number], height: number, area: Area, look: { wall: Material; roof: Material; edge: Material }) {
+/** Walls with windows and a flat roof. Windows keep their size on every house. A terrace has a railing in place of the edge in the north. */
+function building(g: Geometry, [x0, x1, z0, z1]: [number, number, number, number], height: number, area: Area, look: { wall: Material; roof: Material; edge: Material }, hasTerrace = false) {
   pieces(0, height, TILE, (low, high) => {
     pieces(x0, x1, TILE, (a, b) => {
       wallZ(g, z1, 1, a, b, low, high, look.wall, area)
@@ -24,7 +24,7 @@ function building(g: Geometry, [x0, x1, z0, z1]: [number, number, number, number
     })
   })
   flat(g, x0, x1, z0, z1, height, look.roof)
-  for (const [a, b, c, d] of [[x0, x1, z0, z0 + 0.7], [x0, x1, z1 - 0.7, z1], [x0, x0 + 0.7, z0, z1], [x1 - 0.7, x1, z0, z1]]) g.box(a, b, height, height + 1.1, c, d, look.edge, 0)
+  for (const [a, b, c, d] of [...(hasTerrace ? [] : [[x0, x1, z0, z0 + 0.7]]), [x0, x1, z1 - 0.7, z1], [x0, x0 + 0.7, z0, z1], [x1 - 0.7, x1, z0, z1]]) g.box(a, b, height, height + 1.1, c, d, look.edge, 0)
 }
 
 export function city(g: Geometry, art: Art, shade: Shade) {
@@ -36,8 +36,8 @@ export function city(g: Geometry, art: Art, shade: Shade) {
     g.box(CITY.x[0], CITY.x[1], -2, 0.6, CITY.z[0], CITY.z[1], look.road, 0.3)
     for (const x of COLUMNS) for (const z of ROWS) g.box(x - BLOCK - 2, x + BLOCK + 2, 0.5, 0.95, z - BLOCK - 2, z + BLOCK + 2, look.path, 0.1)
   })
-  const house = (box: [number, number, number, number], height: number, kind: 'home' | 'office') =>
-    building(g, box, height, art[`${kind}${night}`], { wall: look.parapet, roof: roofs[Math.floor(random() * 3)], edge: look.cap })
+  const house = (box: [number, number, number, number], height: number, kind: 'home' | 'office', hasTerrace = false) =>
+    building(g, box, height, art[`${kind}${night}`], { wall: look.parapet, roof: roofs[Math.floor(random() * 3)], edge: look.cap }, hasTerrace)
   g.part('City', () => {
     for (const x of COLUMNS) {
       for (const z of ROWS) {
@@ -66,7 +66,7 @@ export function city(g: Geometry, art: Art, shade: Shade) {
       }
     }
     const { x, z, half, height } = HOME
-    house([x - half, x + half, z - half, z + half], height, 'home')
+    house([x - half, x + half, z - half, z + half], height, 'home', true)
   })
   g.part('Streets', () => {
     for (let i = 0; i < 150; i += 1) {
@@ -129,14 +129,14 @@ export function tower(g: Geometry, art: Art, shade: Shade) {
 /** The roof terrace of a cafe, at the size of the phone. It shows only when the camera is close. */
 export function terrace(g: Geometry, shade: Shade) {
   const [tx, , tz] = TABLE
-  const y = HOME.height + 0.05
+  const y = TERRACE
   const isDark = shade === 'dark'
   const plank = material(isDark ? '#4a3d2e' : '#b79a74', 0, 0.75)
   const gap = material(isDark ? '#2b241b' : '#84694a', 0, 0.9)
   const seat = material(isDark ? '#54503f' : '#e7e1d2', 0, 0.8)
   const pot = material(isDark ? '#3a3833' : '#8b8f8c', 0, 0.8)
   const cup = material(isDark ? '#8c877b' : '#f5f3ee', 0, 0.35)
-  const [half, back] = [18.6, HOME.z - HOME.half + 1]
+  const [half, back] = [18.6, ROOF_EDGE + 0.6]
   g.part('Terrace', () => {
     g.box(tx - half, tx + half, y - 0.4, y, back, tz + 10, gap, 0)
     for (let x = tx - half; x < tx + half - 0.5; x += 1.55) g.box(x + 0.05, x + 1.5, y, y + 0.16, back, tz + 10, plank, 0.03)

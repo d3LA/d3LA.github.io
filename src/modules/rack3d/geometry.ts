@@ -89,6 +89,19 @@ export class Geometry {
     for (const corner of shape.triangles) this.triangles.push(first + corner)
   }
 
+  /** Makes everything drawn so far larger around the origin, then moves it up or down. */
+  grow(by: number, up = 0) {
+    const all = this.vertices
+    for (let v = 0; v < all.length; v += VERTEX_SIZE) {
+      all[v] *= by
+      all[v + 1] = all[v + 1] * by + up
+      all[v + 2] *= by
+    }
+    for (const { min, max } of this.parts) {
+      for (const point of [min, max]) for (let k = 0; k < 3; k += 1) point[k] = point[k] * by + (k === 1 ? up : 0)
+    }
+  }
+
   /** A box between two corners. */
   box(
     x0: number,

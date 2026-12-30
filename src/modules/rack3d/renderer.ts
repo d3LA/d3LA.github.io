@@ -9,6 +9,7 @@ import {
   SHADOW_VERTEX_SHADER,
   VERTEX_SHADER,
 } from './shaders'
+import { distanceTo, type Surface } from './surface'
 import { add, length, lookAt, multiply, normalize, orthographic, perspective, scale, subtract, type Vec3 } from './vector'
 
 const SHADOW_SIZE = 2048
@@ -24,6 +25,8 @@ export type Mesh = {
   indexBuffer: WebGLBuffer
   count: number
   parts: Part[]
+  /** Set when a click has to meet the surface. Otherwise the box around each part is enough. */
+  surface?: Surface
 }
 
 /** One placed object. `visible` and `dim` run from 0 to 1. */
@@ -505,7 +508,7 @@ export class Renderer {
     return { x: (across * 0.5 + 0.5) * width, y: (0.5 - up * 0.5) * height }
   }
 
-  /** The nearest part on a line from the eye, tested against the box around each part. */
+  /** The nearest part on a line from the eye, tested against the box around each part or its surface. */
   pick(eye: Vec3, direction: Vec3, accepts: (item: Item, part: Part) => boolean): Hit | null {
     let best: Hit | null = null
     for (const item of this.items) {
@@ -523,7 +526,16 @@ export class Renderer {
           enter = Math.max(enter, Math.min(one, two))
           leave = Math.min(leave, Math.max(one, two))
         }
-        if (enter <= leave && (!best || enter < best.distance)) best = { item, part, distance: enter }
+        if (enter > leave || (best && enter >= best.distance)) continue
+        const corners = item.mesh.surface?.get(part.id)
+        if (corners) {
+          const side = item.turned ? -1 : 1
+          const from: Vec3 = [side * (eye[0] - item.offset[0]), eye[1] - item.offset[1], side * (eye[2] - item.offset[2])]
+          const distance = distanceTo(corners, from, [side * direction[0], direction[1], side * direction[2]])
+          if (distance === null || (best && distance >= best.distance)) continue
+          enter = distance
+        }
+        best = { item, part, distance: enter }
       }
     }
     return best?.item.blocksClicks ? null : best

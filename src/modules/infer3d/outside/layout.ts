@@ -1,7 +1,8 @@
-// The way between the person and the data center. Out here 1 unit is about a meter. Inside a building it is
-// 10 centimeters, as in the room, so the devices can be seen. The country is invented and much too small.
+// The way between the person and the data center. This file counts in meters, and `onSite` turns them into the
+// units of the drawing. The houses have a normal size. The country is invented and much too small.
 import type { Vec3 } from '../../rack3d/vector'
 import { noise } from '../../region3d/land'
+import { BUILDING, METER, PLOT } from '../site/layout'
 
 export const LAND = { x: [-1016, 176], z: [-330, 236] } as const
 
@@ -20,8 +21,7 @@ export const TOWER = { x: -738, z: 54, half: 15, roof: 44, top: 66 }
 // ---- Buildings on the way ----
 
 export type Site = { x: number; z: number; halfX: number; halfZ: number; height: number }
-export const SITE_HEIGHT = 27
-const site = (x: number, z: number, halfX: number, halfZ: number): Site => ({ x, z, halfX, halfZ, height: SITE_HEIGHT })
+const site = (x: number, z: number, halfX: number, halfZ: number): Site => ({ x, z, halfX, halfZ, height: 9 })
 export const SITES = {
   carrier: site(-630, 8, 27, 17),
   exchange: site(-556, 118, 33, 20),
@@ -29,17 +29,19 @@ export const SITES = {
 }
 export type SiteName = keyof typeof SITES
 export const SITE_NAMES = Object.keys(SITES) as SiteName[]
-/** The data center stands around the room, which keeps its place at the origin. */
-export const CENTER = { x: [-66, 50], z: [-54, 78], height: 33 } as const
-/** The racks behind the wall where the fiber comes in. */
-export const GATE = { x: -48, z: 47, racks: 3 }
+/** The ground of the data center. Our block of servers keeps its place at the origin. */
+export const CENTER = { x: PLOT.x.map((value) => value / METER), z: PLOT.z.map((value) => value / METER) }
 
 // ---- Routes over the land ----
 
-type Point = [x: number, z: number]
+export type Point = [x: number, z: number]
 /** The long way of the question, and another one that the answer takes. */
-export const EAST: Point[] = [[-445, 6], [-408, 46], [-330, 100], [-235, 104], [-150, 70], [-108, 60], [-66, 60]]
-export const WEST: Point[] = [[-20, -54], [-34, -112], [-96, -186], [-205, -226], [-318, -214], [-408, -150], [-462, -62], [-470, -14]]
+const WALLS = BUILDING.x.map((value) => value / METER)
+export const EAST: Point[] = [[-445, 6], [-408, 46], [-330, 100], [-235, 104], [-150, 70], [-90, 52], [-40, 30], [-14, 26], [WALLS[0], 16]]
+export const WEST: Point[] = [[WALLS[1], 16], [57, 22], [78, 4], [74, -64], [28, -112], [-60, -170], [-205, -226], [-318, -214], [-408, -150], [-462, -62], [-470, -14]]
+/** The roads end at the ground of the data center. The fibers go on under it to the walls. */
+export const EAST_ROAD = EAST.slice(0, -1)
+export const WEST_ROAD = WEST.slice(1)
 export const TO_CARRIER: Point[] = [[-709, 54], [-690, 40], [-657, 12]]
 export const TO_EXCHANGE: Point[] = [[-630, 25], [-630, 76], [-589, 112]]
 export const TO_EDGE: Point[] = [[-523, 112], [-492, 78], [-478, 26]]
@@ -86,12 +88,14 @@ function ridges(x: number, z: number) {
 export function heightAt(x: number, z: number) {
   const flats = [
     smooth(outOf(x, z, CITY.x, CITY.z), 2, 60),
-    smooth(outOf(x, z, [CENTER.x[0] - 40, CENTER.x[1] + 40], [CENTER.z[0] - 40, CENTER.z[1] + 34]), 2, 60),
+    smooth(outOf(x, z, [CENTER.x[0] - 12, CENTER.x[1] + 12], [CENTER.z[0] - 12, CENTER.z[1] + 12]), 2, 60),
     ...SITE_NAMES.map((name) => smooth(Math.hypot(x - SITES[name].x, z - SITES[name].z), 44, 90)),
   ]
   const free = Math.min(...flats) * (0.14 + 0.86 * smooth(Math.min(...ROADS.map((road) => besides(x, z, road))), 7, 58))
   const hills = 2 + 13 * (noise(x / 80 + 4, z / 80) * 0.7 + noise(x / 31, z / 31 + 8) * 0.3)
-  const y = free * (hills + 122 * mountainAt(x, z) * (0.2 + ridges(x, z)))
+  const rise = mountainAt(x, z)
+  // Far from the mountains their ridges would add less than a centimeter.
+  const y = free * (hills + (rise > 1e-4 ? 122 * rise * (0.2 + ridges(x, z)) : 0))
   const wet = inLake(x, z)
   return wet > -0.35 ? y + (-5 - y) * smooth(wet, -0.35, 0.15) : y
 }
@@ -122,3 +126,13 @@ export function spots(route: Point[], count: number) {
   })
 }
 export const HUTS = 4
+/** The hut that the page shows, and the side it is seen from. No trees grow in between. */
+const [seen] = spots(EAST, HUTS).slice(1)
+export const HUT = onLand([seen.x - seen.dz * 17, seen.z + seen.dx * 17], 0.6)
+export const HUT_YAW = -0.92
+export const hidesHut = (x: number, z: number) => {
+  const [dx, dz] = [x - HUT[0], z - HUT[2]]
+  const [sin, cos] = [Math.sin(HUT_YAW), Math.cos(HUT_YAW)]
+  const near = dx * sin + dz * cos
+  return near > -8 && near < 150 && Math.abs(dx * cos - dz * sin) < 26
+}
