@@ -50,9 +50,9 @@ export function linkSummary(link: LinkClass): string {
     case 'NV18':
       return 'GPU-to-GPU through the 4x NVSwitch mesh at 900 GB/s. PCIe and the CPUs stay off the path, including NUMA 0 ↔ NUMA 1.'
     case 'PIX':
-      return 'Rail-aligned GPUDirect RDMA: GPU i → shared PCIe Gen5 switch → local NIC i (mlx5_i) onto 400 Gb/s InfiniBand, without crossing the CPU.'
+      return 'Rail-aligned GPUDirect RDMA: GPU i → shared PCIe switch → local NIC i (mlx5_i) onto 400 Gb/s InfiniBand, without crossing the CPU.'
     case 'NODE':
-      return 'Same-socket PCIe. Traffic traverses PCIe host bridges inside one NUMA socket.'
+      return 'Same CPU, but another PCIe switch. The data goes from one PCIe switch through the CPU to the next one.'
     case 'SYS':
       return 'Cross-NUMA penalty. GPU on one socket reaches a NIC on the other across the inter-socket CPU interconnect. Misconfigured NCCL topology bottlenecks multi-node training here.'
     case 'X':
@@ -76,115 +76,87 @@ export function hopsFor(
       { label: `GPU${target}`, detail: 'Peer GPU on the same NVSwitch fabric, even across NUMA.' },
     ]
   }
+  const nic: Hop = { label: `NIC${target} · mlx5_${target}`, detail: '400 Gb/s InfiniBand card.' }
+  const own: Hop = { label: `PCIe switch ${source}`, detail: `Shared by GPU${source} and NIC${source} only.` }
   if (link === 'PIX') {
     return [
       { label: `GPU${source}`, detail: 'GPUDirect RDMA source.' },
-      { label: 'PCIe Gen5 switch', detail: 'Shared local switch. At most one PCIe bridge.' },
-      { label: `NIC${target} · mlx5_${target}`, detail: '400 Gb/s InfiniBand HCA on the same rail.' },
+      { ...own, detail: `${own.detail} No CPU on the way.` },
+      nic,
     ]
   }
+  const there: Hop = { label: `PCIe switch ${target}`, detail: `Shared by GPU${target} and NIC${target} only.` }
   if (link === 'NODE') {
-    const numa = numaOf(source)
     return [
-      { label: `GPU${source}`, detail: 'Leaves the local PCIe switch.' },
-      { label: `CPU ${numa} host bridge`, detail: 'Same-socket PCIe hop inside one NUMA node.' },
-      { label: `NIC${target} · mlx5_${target}`, detail: 'Non-primary NIC on this socket. Extra latency, still local.' },
+      { label: `GPU${source}`, detail: `NUMA ${numaOf(source)}.` },
+      own,
+      { label: `CPU ${numaOf(source)}`, detail: 'Connects the PCIe switches of this NUMA node.' },
+      there,
+      nic,
     ]
   }
   return [
     { label: `GPU${source}`, detail: `NUMA ${numaOf(source)}.` },
-    { label: `CPU ${numaOf(source)}`, detail: 'Traffic enters the local root complex.' },
-    { label: 'UPI / SMP', detail: 'Inter-socket CPU interconnect. This is the SYS penalty.' },
-    { label: `CPU ${numaOf(target)}`, detail: `NUMA ${numaOf(target)}.` },
-    { label: `NIC${target} · mlx5_${target}`, detail: 'Remote rail. GPUDirect often falls off the fast path.' },
+    own,
+    { label: `CPU ${numaOf(source)}`, detail: 'The data leaves this CPU over the link to the other one.' },
+    { label: `CPU ${numaOf(target)}`, detail: `NUMA ${numaOf(target)}. The longest way in this server.` },
+    there,
+    nic,
   ]
 }
 
-const GPU_X = [108, 214, 320, 426, 654, 760, 866, 972]
-const NIC_X = GPU_X
+/** Every GPU, its PCIe switch and its NIC stand in one column. */
+const COLUMN_X = [108, 214, 320, 426, 654, 760, 866, 972]
+export const NIC_Y = 86
+export const SWITCH_Y = 186
+const CPU_Y = 280
+export const GPU_Y = 392
+export const NVSWITCH_Y = 512
 
-export function gpuPoint(id: GpuId): Point {
-  return { x: GPU_X[id], y: 318 }
+export const gpuPoint = (id: number): Point => ({ x: COLUMN_X[id], y: GPU_Y })
+export const nicPoint = (id: number): Point => ({ x: COLUMN_X[id], y: NIC_Y })
+export const switchPoint = (id: number): Point => ({ x: COLUMN_X[id], y: SWITCH_Y })
+export const cpuPoint = (numa: 0 | 1): Point => ({ x: numa === 0 ? 267 : 813, y: CPU_Y })
+
+/** A small bump over a wire that only crosses and does not connect. */
+const hop = (x: number, y: number, direction: number): Point[] =>
+  [[-8, 0], [-5.7, 5.7], [0, 8], [5.7, 5.7], [8, 0]].map(([across, up]) => ({ x: x + direction * across, y: y - up }))
+
+/** The PCIe link from a PCIe switch to its CPU. The CPU stands between the two inner columns. */
+export function wireToCpu(id: number): Point[] {
+  const cpu = cpuPoint(numaOf(id))
+  const place = id % 4
+  const direction = place < 2 ? 1 : -1
+  const x = COLUMN_X[id] + direction * 24
+  const start: Point[] = [switchPoint(id), { x, y: SWITCH_Y }]
+  if (place === 1 || place === 2) return [...start, { x, y: cpu.y }, cpu]
+  const y = cpu.y - 12
+  return [...start, { x, y }, ...hop(COLUMN_X[id + direction], y, direction), { x: cpu.x, y }, cpu]
 }
 
-export function nicPoint(id: NicId): Point {
-  return { x: NIC_X[id], y: 86 }
+/** The link between the two CPUs. */
+export function wireBetweenCpus(): Point[] {
+  const [left, right] = [cpuPoint(0), cpuPoint(1)]
+  const y = CPU_Y + 14
+  return [left, { x: left.x, y }, ...[2, 3, 4, 5].flatMap((id) => hop(COLUMN_X[id], y, 1)), { x: right.x, y }, right]
 }
 
-export function cpuPoint(numa: 0 | 1): Point {
-  return numa === 0 ? { x: 267, y: 612 } : { x: 813, y: 612 }
-}
-
-export function switchPoint(numa: 0 | 1): Point {
-  return numa === 0 ? { x: 267, y: 198 } : { x: 813, y: 198 }
-}
-
-export const NVSWITCH_Y = 448
-
-export function pathFor(
-  source: GpuId,
-  targetKind: TargetKind,
-  target: number,
-): Point[] {
+export function pathFor(source: GpuId, targetKind: TargetKind, target: number): Point[] {
   const link = classifyLink(source, targetKind, target)
-  const src = gpuPoint(source)
-
-  const gpuTop = src.y - 30
-  const gpuBottom = src.y + 30
-  const nicBottom = nicPoint(0).y + 24
-  const channelY = 254
-
+  const start = gpuPoint(source)
+  if (link === 'X') return [start]
   if (targetKind === 'gpu') {
-    const dst = gpuPoint(target as GpuId)
-    if (link === 'X') return [src]
-    return [
-      { x: src.x, y: gpuBottom },
-      { x: src.x, y: NVSWITCH_Y - 22 },
-      { x: dst.x, y: NVSWITCH_Y - 22 },
-      { x: dst.x, y: dst.y + 30 },
-    ]
+    const end = gpuPoint(target)
+    return [start, { x: start.x, y: NVSWITCH_Y }, { x: end.x, y: NVSWITCH_Y }, end]
   }
-
-  const nic = nicPoint(target as NicId)
-  const srcNuma = numaOf(source)
-  const dstNuma = numaOf(target)
-
-  if (link === 'PIX') {
-    return [
-      { x: src.x, y: gpuTop },
-      { x: nic.x, y: nicBottom },
-    ]
-  }
-
-  if (link === 'NODE') {
-    const cpu = cpuPoint(srcNuma)
-    return [
-      { x: src.x, y: gpuTop },
-      { x: src.x, y: channelY },
-      { x: cpu.x, y: channelY },
-      { x: cpu.x, y: cpu.y - 26 },
-      { x: cpu.x + 14, y: cpu.y - 26 },
-      { x: cpu.x + 14, y: channelY },
-      { x: nic.x, y: channelY },
-      { x: nic.x, y: nicBottom },
-    ]
-  }
-
-  const srcCpu = cpuPoint(srcNuma)
-  const dstCpu = cpuPoint(dstNuma)
+  if (link === 'PIX') return [start, nicPoint(target)]
+  const between = wireBetweenCpus()
   return [
-    { x: src.x, y: gpuTop },
-    { x: src.x, y: channelY },
-    { x: srcCpu.x, y: channelY },
-    { x: srcCpu.x, y: srcCpu.y - 26 },
-    { x: srcCpu.x - 107, y: srcCpu.y - 26 },
-    { x: srcCpu.x - 107, y: srcCpu.y + 40 },
-    { x: dstCpu.x + 105, y: dstCpu.y + 40 },
-    { x: dstCpu.x + 105, y: dstCpu.y - 26 },
-    { x: dstCpu.x, y: dstCpu.y - 26 },
-    { x: dstCpu.x, y: channelY },
-    { x: nic.x, y: channelY },
-    { x: nic.x, y: nicBottom },
+    start,
+    ...wireToCpu(source),
+    ...(link === 'NODE' ? [] : source < target ? between : between.reverse()),
+    ...wireToCpu(target).reverse(),
+    nicPoint(target),
   ]
 }
 
