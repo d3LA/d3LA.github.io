@@ -5,6 +5,8 @@ import centerDark from '../assets/systems/center-dark.webp'
 import centerLight from '../assets/systems/center-light.webp'
 import hallDark from '../assets/systems/hall-dark.webp'
 import hallLight from '../assets/systems/hall-light.webp'
+import inferenceDark from '../assets/systems/inference-dark.webp'
+import inferenceLight from '../assets/systems/inference-light.webp'
 import rackDark from '../assets/systems/rack-dark.webp'
 import rackLight from '../assets/systems/rack-light.webp'
 import regionsDark from '../assets/systems/regions-dark.webp'
@@ -16,6 +18,8 @@ export type System = {
   path: string
   /** The short name in the row of links on every system page. */
   short: string
+  /** The text on the button, when “Open the …” does not fit. */
+  button?: string
   /** An even shorter one for phones, so all links fit on one line. */
   phone?: string
   title: string
@@ -98,6 +102,19 @@ export const systems: System[] = [
       ['GPUs', '16,384 in one job'],
       ['One step', 'about 6 seconds'],
     ],
+    next: 'The finished model answers questions on eight GPUs',
     picture: { light: trainingLight, dark: trainingDark },
+  },
+  {
+    path: '/systems/ai-inference',
+    short: 'Inference',
+    button: 'Follow a question',
+    title: 'AI inference',
+    text: 'One question travels from a phone in a city through a tower, an exchange and thousands of kilometers of fiber to eight GPUs, and the answer comes all the way back.',
+    facts: [
+      ['The way', '4,148 km of fiber in our example'],
+      ['GPUs', '8 for one copy of the model'],
+    ],
+    picture: { light: inferenceLight, dark: inferenceDark },
   },
 ]

@@ -5,6 +5,7 @@ import { pages, tabTitle } from './data/pages'
 import { newAddressFor } from './oldLinks'
 import { Campus } from './pages/Campus'
 import { Regions } from './pages/Regions'
+import { Inference } from './pages/Inference'
 import { Training } from './pages/Training'
 import { Center } from './pages/Center'
 import { Learn } from './pages/Learn'
@@ -45,6 +46,7 @@ function Site() {
         <Route path="/systems/ai-campus" element={<Campus />} />
         <Route path="/systems/ai-regions" element={<Regions />} />
         <Route path="/systems/ai-training" element={<Training />} />
+        <Route path="/systems/ai-inference" element={<Inference />} />
         <Route path="/notes" element={<NotesIndex />} />
         <Route path="/notes/:slug" element={<NoteDetail />} />
         <Route path="*" element={<NotFound />} />

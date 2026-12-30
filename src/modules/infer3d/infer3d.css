@@ -1,0 +1,158 @@
+/* The inference page. It uses the styles of the other pages and adds its own map and charts. */
+.infer3d {
+  .infer-map .plan {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 3px;
+    height: auto;
+    margin: 0 0 12px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .infer-map .cell {
+    position: static;
+    display: grid;
+    place-items: center;
+    width: auto;
+    height: auto;
+    min-height: 26px;
+    padding: 0;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .infer-map h2 {
+    margin-top: 14px;
+  }
+
+  .infer-map section:first-child h2 {
+    margin-top: 0;
+  }
+
+  .infer-map .has-problem {
+    box-shadow: inset 3px 0 0 var(--red);
+    font-weight: 600;
+  }
+
+  .infer-map .cell:not(.broken, .slower) {
+    background: var(--nv);
+    color: #fff;
+  }
+
+  [data-theme=dark] & .infer-map .cell:not(.broken, .slower) {
+    color: #131311;
+  }
+
+  /* A frame keeps the number readable where stripes would cover it. */
+  .infer-map .cell.slower {
+    background: var(--card);
+    box-shadow: inset 0 0 0 3px var(--power);
+    color: var(--text) !important;
+  }
+
+  /* A long journey gets two rows, so every step stays wide enough for a finger. */
+  .dots:has(button:nth-child(10)) {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 0 2px;
+  }
+
+  .dots:has(button:nth-child(10)) button {
+    height: 30px;
+  }
+
+  .dots:has(button:nth-child(10)) button::before {
+    top: 13px;
+  }
+
+  /* The name of a choice stands above its options. */
+  .step > span {
+    width: 100%;
+  }
+
+  .value-bars .rest {
+    background: transparent;
+  }
+
+  .value-bars .hello,
+  .value-key .hello {
+    background: var(--muted);
+  }
+
+  .value-bars .broken,
+  .value-key .broken {
+    background: var(--red);
+  }
+
+  .value-key .rest {
+    background: var(--inset);
+    box-shadow: inset 0 0 0 1px var(--line2);
+  }
+
+  .infer-chart {
+    margin: 0 0 14px;
+  }
+
+  .infer-chart svg {
+    display: block;
+    width: 100%;
+  }
+
+  .infer-chart text {
+    fill: var(--muted);
+    font-size: 11px;
+  }
+
+  .infer-chart .grid {
+    stroke: var(--line);
+  }
+
+  .infer-chart line.wait {
+    stroke: var(--data);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+
+  .infer-chart line.over {
+    stroke: var(--red);
+  }
+
+  .infer-chart line.limit {
+    stroke: var(--power);
+    stroke-width: 2;
+    stroke-dasharray: 5 4;
+  }
+
+  .infer-chart i.wait {
+    background: var(--data);
+  }
+
+  .infer-chart i.limit {
+    background: var(--power);
+  }
+
+  @media (max-width: 860px) {
+    /* On a phone the part of the way that is on the drawing comes before the text. */
+    &.mode-explore .infer-map > .near {
+      order: 2;
+    }
+
+    .infer-map > section:first-child h2 {
+      margin-top: 14px;
+    }
+
+    .infer-map .cell {
+      min-height: 40px;
+    }
+  }
+
+  /* Five names in one row on the smallest phones. */
+  @media (max-width: 380px) {
+    .views .rk-pill {
+      padding-inline: 7px;
+    }
+  }
+}

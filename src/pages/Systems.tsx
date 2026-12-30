@@ -10,11 +10,11 @@ export function Systems() {
       <h1>AI systems in 3D</h1>
       <p className="lede">
         One rack, the hall it stands in, the data center around it, the campus that joins four of them, the regions
-        that work together and a training run on 16,384 GPUs. Every model is built from public documents, and every
-        fact in it is marked documented, calculated or inferred.
+        that work together, a training run on 16,384 GPUs and the way of one question to a GPU and back. Every model
+        is built from public documents, and every fact in it is marked documented, calculated or inferred.
       </p>
       <div className="systems-list">
-        {systems.map(({ path, short, title, text, facts, next, picture }) => (
+        {systems.map(({ path, short, title, text, facts, next, picture, button }) => (
           <Fragment key={path}>
             <article className="system-row">
               <Link className="system-picture" to={path} tabIndex={-1} aria-hidden="true">
@@ -35,7 +35,7 @@ export function Systems() {
                 </dl>
                 <p>{text}</p>
                 <Link className="btn primary" to={path}>
-                  Open the {short.toLowerCase()}
+                  {button ?? `Open the ${short.toLowerCase()}`}
                 </Link>
               </div>
             </article>

@@ -209,6 +209,24 @@ function training({ training: { ALL_COPIES, ALL_GPUS, COPIES, HERO } }) {
   )
 }
 
+// The question goes down to the GPUs and the answer comes back up on another way.
+function inference({ inference: { GPUS, WAYS } }) {
+  const arrow = (x, y, color, side) => `<path d="M${x - 24} ${y}h48l-24 ${side * 36}Z" fill="${color}"/>`
+  const gpu = (i) => `<rect x="${61 + (i % 4) * 78}" y="${478 + Math.floor(i / 4) * 64}" width="66" height="52" rx="8" fill="#9dba6a"/>`
+  return (
+    `<path d="M150 116H42V398" fill="none" stroke="${AMBER}" stroke-width="12" stroke-linejoin="round"/>` +
+    arrow(42, 398, AMBER, 1) +
+    `<path d="M380 446V116H312" fill="none" stroke="${TEAL}" stroke-width="12" stroke-linejoin="round"/>` +
+    `<path d="M312 92v48l-36 -24Z" fill="${TEAL}"/>` +
+    `<rect x="150" y="20" width="122" height="192" rx="22" fill="${PANEL}" stroke="${TEXT}" stroke-width="8"/>` +
+    text(211, 150, 100, AMBER, '?') +
+    text(211, 316, 84, TEXT, WAYS[1].km.toLocaleString('en-US')) +
+    text(211, 370, 40, MUTED, 'km of fiber') +
+    `<rect x="24" y="446" width="374" height="168" rx="18" fill="${PANEL}" stroke="${LINE}" stroke-width="8"/>` +
+    Array.from({ length: GPUS }, (_, i) => gpu(i)).join('')
+  )
+}
+
 function sizes({ hall, center: site, campus: { CAMPUS_GPUS } }) {
   const number = (value) => value.toLocaleString('en-US')
   return (
@@ -236,6 +254,7 @@ const DRAWINGS = {
   '/systems/ai-campus': campus,
   '/systems/ai-regions': regions,
   '/systems/ai-training': training,
+  '/systems/ai-inference': inference,
   '/systems': sizes,
   '/notes/reading-nvidia-smi-topo-m': matrix,
   '/notes/thermal-slowdown-vs-power-cap-vs-pwr-brk': clock,
