@@ -99,7 +99,7 @@ export const pages: Page[] = [
     kicker: 'Interactive 3D model',
     title: 'AI training',
     summary:
-      'See how 16,384 GPUs train one model together in 3D. Follow one training step, watch a failed GPU stop the whole job or find the slow one.',
+      'See how 16,384 GPUs train one model together in 3D. Follow the text from the web to the finished model, or watch a failed GPU stop the whole job.',
   },
   {
     path: '/systems/ai-inference',

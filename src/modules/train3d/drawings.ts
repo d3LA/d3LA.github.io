@@ -1,6 +1,7 @@
 // The fronts of the devices in a training rack on one picture, after the drawings in Meta’s public
 // specifications. All sizes are millimeters. No logos.
 import { CAGE, DEEP, GREEN, HOLE, LIT, STEEL, makePen, type Finish } from '../rack3d/drawings'
+import { drawBuilding } from './site/pictures'
 
 const PAINTED: Finish = [0.3, 0.45, 0.5]
 const PLASTIC: Finish = [0, 0.5, 0.55]
@@ -138,6 +139,7 @@ export function drawTrainSheets() {
     for (const x of [6, 82]) for (const y of [6, 82]) disc(x, y, 3, '#5c6268', STEEL)
   })
 
+  drawBuilding(pen)
   const { color, surface, areas } = pen
   return { color, surface, areas }
 }

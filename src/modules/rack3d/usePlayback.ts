@@ -4,7 +4,7 @@ import type { BasePlan, Viewer } from './viewer'
 /** How long a playing journey stays at each step. */
 const HOLD_MS = 4200
 
-type JourneyPlan = BasePlan & { count?: { from: number; to: number } | null; joins: number }
+type JourneyPlan = BasePlan & { count?: { from: number; to: number; digits?: number } | null; joins: number }
 type Options = { move: number; isPlaying: boolean; dispatch: (action: { type: 'advance' }) => void }
 
 /** Plays a journey: the counter follows the light, and the next step starts a moment after it has arrived. */
@@ -32,7 +32,8 @@ export function usePlayback<P extends JourneyPlan, S extends Viewer<P>>({ move, 
     view.onLight = (share, { count, joins }) => {
       if (!count || !counter.current) return
       const joined = Math.max(0, (share - joins) / (1 - joins))
-      counter.current.textContent = Math.round(count.from + (count.to - count.from) * joined).toLocaleString('en-US')
+      const digits = count.digits ?? 0
+      counter.current.textContent = (count.from + (count.to - count.from) * joined).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
     }
     setScenes((n) => n + 1)
   }, [])

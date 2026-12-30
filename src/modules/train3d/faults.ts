@@ -3,7 +3,8 @@ import type { Fact } from '../hall3d/utilities'
 import type { Source } from '../hall3d/sources'
 import type { Evidence } from '../rack3d/facts'
 import { ALL_GPUS, COPIES, GPUS_PER_COPY, TEAM } from './layout'
-import { ALL_STOPS, DAYS, SAVED_TB, STOPS, whole } from './numbers'
+import { ALL_STOPS, DAYS, READ_MBPS, ROW_KW, SAVED_TB, STOPS, tenth, whole } from './numbers'
+import { BOARD_KW, PANEL_KW, ROWS_PER_BOARD } from './site/layout'
 import { SOURCES } from './sources'
 import type { FaultKind } from './state'
 
@@ -19,8 +20,8 @@ type Fault = {
   noteEvidence: Evidence
   noteSource?: Source
 }
-export const GROUPS = ['GPUs', 'Around the GPUs'] as const
-const { llama, split } = SOURCES
+export const GROUPS = ['GPUs', 'Around the GPUs', 'The building'] as const
+const { llama, split, store, building, cooling } = SOURCES
 const stops = (cause: string) => STOPS.find((stop) => stop.cause === cause)?.count ?? 0
 
 export const FAULTS: Fault[] = [
@@ -49,7 +50,7 @@ export const FAULTS: Fault[] = [
     evidence: 'documented',
     facts: [
       ['Lost', 'All steps since the last checkpoint', 'documented', llama],
-      ['Stops because of a faulty GPU', `${stops('Faulty GPU')} of ${ALL_STOPS} in ${DAYS} days`, 'documented', llama],
+      ['Stops because of a faulty GPU', `${stops('Faulty GPU')} of ${ALL_STOPS} in ${DAYS} days of the run`, 'documented', llama],
       ['Stops because of its memory', `${stops('GPU memory (HBM3)')} of ${ALL_STOPS}`, 'documented', llama],
     ],
     note: `Meta’s table prints 30.1 percent for the ${stops('Faulty GPU')} faulty GPUs. Divided by ${ALL_STOPS} it is 35.3 percent, so this page uses only the counts.`,
@@ -87,8 +88,24 @@ export const FAULTS: Fault[] = [
     noteEvidence: 'inferred',
   },
   {
+    id: 'text',
+    name: 'Text that comes late',
+    group: 'Around the GPUs',
+    headline: 'The GPUs have nothing to read',
+    summary: 'A few drives in the storage answer slowly. The servers that need text from them run out of it, and in the next step everybody waits for these servers.',
+    evidence: 'inferred',
+    facts: [
+      ['Text for all GPUs', `About ${whole(READ_MBPS)} MB per second, a very small stream`, 'calculated', llama],
+      ['Why it hurts anyway', 'No GPU can start a step without its text', 'inferred'],
+      ['What helps', 'The data loader fetches the next text while the GPUs still work', 'documented', store],
+    ],
+    note: 'Meta counts slow storage among the main reasons why GPUs stand still.',
+    noteEvidence: 'documented',
+    noteSource: store,
+  },
+  {
     id: 'storage',
-    name: 'Slow storage',
+    name: 'Slow saving',
     group: 'Around the GPUs',
     headline: 'The risk grows with every save',
     summary: 'The storage for the checkpoints gets slow. The training goes on, but every save takes longer, so the last good state gets older and older. The next stop will cost more work.',
@@ -117,6 +134,38 @@ export const FAULTS: Fault[] = [
     note: 'Meta calls this a continuing challenge that grows with every larger model.',
     noteEvidence: 'documented',
     noteSource: llama,
+  },
+  {
+    id: 'board',
+    name: 'A main switchboard',
+    group: 'The building',
+    headline: 'Twelve rows go dark',
+    summary: `A main switchboard behind the hall fails. Its generator cannot help, because the generator’s power would pass the same board. The batteries in the racks run for some minutes, then ${ROWS_PER_BOARD} copies of the model are gone and the job stops.`,
+    evidence: 'inferred',
+    facts: [
+      ['One switchboard', `Up to ${tenth(BOARD_KW / 1000)} MW`, 'documented', building],
+      ['Its share', 'A quarter of a hall in our drawing', 'inferred'],
+      ['Rows on it', `${ROWS_PER_BOARD} here, with ${whole(ROWS_PER_BOARD * GPUS_PER_COPY)} GPUs`, 'calculated'],
+      ['The rest of the building', 'Keeps its power, but its GPUs have to wait', 'inferred'],
+    ],
+    note: `A panel for ${PANEL_KW} kW can carry 10 percent too much for about 17 minutes before it opens. That leaves time to slow the servers down. Our row needs up to ${tenth(ROW_KW)} kW.`,
+    noteEvidence: 'documented',
+    noteSource: building,
+  },
+  {
+    id: 'mist',
+    name: 'The mist on a hot day',
+    group: 'The building',
+    headline: 'The whole hall gets warmer',
+    summary: 'The nozzles of the mist chamber stop on a hot afternoon. The air still flows, but it reaches the servers too warm. The hottest GPUs slow down, and all others wait for them in every step.',
+    evidence: 'inferred',
+    facts: [
+      ['Limit for the air', '30 °C', 'documented', cooling],
+      ['No server is broken', 'The job goes on, only slower', 'inferred'],
+      ['Seen in Meta’s run', 'Its speed changed by 1 to 2 percent over the day, because the temperature outside changes', 'documented', llama],
+    ],
+    note: 'One warm hall is enough to slow down a job that spans three halls.',
+    noteEvidence: 'inferred',
   },
 ]
 export const faultOf = (id: FaultKind) => FAULTS.find((fault) => fault.id === id) ?? FAULTS[0]

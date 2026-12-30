@@ -1,15 +1,17 @@
 // What Run it and Break something show.
 import { route } from '../rack3d/tracks'
 import type { Vec3 } from '../rack3d/vector'
-import { ALL_COPIES, ALL_GPUS, COPIES, GPUS_PER_COPY, HERO, OPEN_STAGE, RACK, STAGES, STORAGE, SWITCH_Y, gpuAt, rackOf, rackX } from './layout'
+import { ALL_GPUS, COPIES, GPUS_PER_COPY, HERO, OPEN_STAGE, RACK, STAGES, SWITCH_Y, gpuAt, numbersTo, rackOf, rackX } from './layout'
+import { arrivalsLast } from './journeyScenes'
 import { hoursBetween, idleShare, whole } from './numbers'
-import { COPY_SHOT, FROM_US, JOB_SHOT, LINE, TOGETHER, TOP, TO_STORAGE, arrivalsApart, back, doorOf, gpuPathsOf, hero, openPlace, serverShot } from './paths'
+import { COPY_SHOT, LINE, TOP, back, doorOf, gpuPathsOf, hero, openPlace, serverShot } from './paths'
 import type { TrainPlan } from './plan'
+import { addSiteFault } from './site/scenes'
+import { BOTH_SHOT, FROM_US, JOB_SHOT, TOGETHER, TO_STORAGE, overBuilding } from './site/paths'
 import type { State } from './state'
 import { time } from './systems'
 
 const OVER_HERO: Vec3 = [hero.x, TOP + 2, hero.z]
-const OVER_STORAGE: Vec3 = [0, TOP + 2, STORAGE.z]
 
 export function addSystem(plan: TrainPlan, state: State) {
   const say = (text: string, at: Vec3) => plan.labels.push({ text, at, action: null })
@@ -29,20 +31,23 @@ export function addSystem(plan: TrainPlan, state: State) {
       break
     }
     case 'saving':
-      Object.assign(data, { cables: route(TO_STORAGE), radius: 0.8 })
+      plan.view.store = true
+      plan.shot = BOTH_SHOT
+      Object.assign(data, { cables: route(TO_STORAGE), radius: 1, repeat: 0.012 })
       plan.ride = { via: [], light: [0, 0.45], tail: 1.8, speed: 0.8 }
-      say('Storage', OVER_STORAGE)
+      say('Training', overBuilding(1))
+      say('Storage', overBuilding(2))
       break
     case 'size': {
       const copies = Math.min(COPIES, state.gpus / GPUS_PER_COPY)
       const rooms = state.gpus / ALL_GPUS
-      // A small job takes the copies in the front row.
-      const used = ALL_COPIES.slice(-copies)
+      // A small job takes the rows closest to ours, in the first hall.
+      const used = copies < COPIES ? numbersTo(HERO).slice(-copies) : numbersTo(COPIES)
       if (rooms < 1) plan.lit = new Set(used.flatMap((n) => (n === HERO ? ['hero'] : [`copy ${n}`])))
       for (const n of used) plan.paint.push({ key: n === HERO ? 'hero 1' : `copy ${n}`, tone: 'highlight', amount: 0.45 })
       if (used.includes(HERO)) plan.paint.push({ key: 'server', tone: 'highlight', amount: 0.45, parts: /Server/ })
       say(`A stop about every ${time(hoursBetween(state.gpus))}`, OVER_HERO)
-      if (rooms > 1) say(`${whole(rooms)} rooms like this one work on the same job`, OVER_STORAGE)
+      if (rooms > 1) say(`${whole(rooms)} times as many GPUs as here`, [hero.x + 600, TOP + 2, -900])
       break
     }
   }
@@ -68,6 +73,7 @@ export function addFault(plan: TrainPlan, { fault }: State) {
     plan.paint.push({ key: open, tone: 'slower', amount: 0.3, parts: /^GPU / })
   }
   plan.shot = JOB_SHOT
+  if (addSiteFault(plan, fault)) return
   switch (fault) {
     case 'slow': {
       openServer()
@@ -87,10 +93,10 @@ export function addFault(plan: TrainPlan, { fault }: State) {
       plan.paint.push({ key: 'hero 1', tone: 'broken', amount: 0.75 })
       Object.assign(broken, { cables: route(FROM_US), radius: 0.8 })
       plan.paint.push({ key: 'copy', tone: 'broken', amount: 0.3 })
-      plan.arrivals = arrivalsApart(broken.cables, 2)
+      plan.arrivals = arrivalsLast(broken.cables)
       plan.ride = { via: [], light: [0, 0.35], tail: 2.4, speed: 0.8 }
       alert('One wrong number starts here', OVER_HERO)
-      say('It ends up in every copy', [-hero.x * 3, TOP + 2, -hero.z / 2])
+      say('It ends up in every copy', [hero.x + 620, TOP + 2, -900])
       break
     case 'cable': {
       const rack = rackOf(OPEN_STAGE)
@@ -106,10 +112,12 @@ export function addFault(plan: TrainPlan, { fault }: State) {
       break
     }
     case 'storage':
-      plan.paint.push({ key: 'storage', tone: 'slower', amount: 0.7 })
-      Object.assign(power, { cables: route(TO_STORAGE), radius: 0.8 })
+      plan.view.store = true
+      plan.shot = BOTH_SHOT
+      plan.paint.push({ key: 'plain 1', tone: 'slower', amount: 0.7 })
+      Object.assign(power, { cables: route(TO_STORAGE), radius: 1, repeat: 0.012 })
       plan.ride = { via: [], light: [0, 0.45], tail: 2.6, speed: 0.8 }
-      alert('Storage is slow', OVER_STORAGE)
+      alert('Storage is slow', overBuilding(2))
       break
     case 'pause':
       plan.paint.push({ key: 'hero 1', tone: 'slower', amount: 0.3 })

@@ -53,21 +53,6 @@
     color: var(--text) !important;
   }
 
-  /* A long journey gets two rows, so every step stays wide enough for a finger. */
-  .dots:has(button:nth-child(10)) {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 0 2px;
-  }
-
-  .dots:has(button:nth-child(10)) button {
-    height: 30px;
-  }
-
-  .dots:has(button:nth-child(10)) button::before {
-    top: 13px;
-  }
-
   /* The name of a choice stands above its options. */
   .step > span {
     width: 100%;

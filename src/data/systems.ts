@@ -97,7 +97,7 @@ export const systems: System[] = [
     path: '/systems/ai-training',
     short: 'Training',
     title: 'AI training',
-    text: 'One model on 16,384 GPUs, after the published Llama 3 training run. Follow one step, watch one failed GPU stop everybody or find the one that is slow.',
+    text: 'One model on 16,384 GPUs, after the published Llama 3 training run. Follow the text from the web to the finished model, or watch one failed GPU stop everybody.',
     facts: [
       ['GPUs', '16,384 in one job'],
       ['One step', 'about 6 seconds'],

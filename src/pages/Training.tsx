@@ -12,9 +12,9 @@ export function Training() {
         <SystemLinks />
         <h1>AI training</h1>
         <p className="lede">
-          One model on 16,384 GPUs, after the published Llama 3 training run. See how the GPUs share the work, follow
-          one step, watch a failure stop everything or find the one GPU that is slow. Every fact is marked documented,
-          calculated or inferred.
+          Follow text from the web until it is a finished model. 16,384 GPUs do the work here, after the published
+          Llama 3 training run, in a data center drawn from what Meta wrote about its own. Every fact is marked
+          documented, calculated or inferred.
         </p>
       </header>
       <Suspense

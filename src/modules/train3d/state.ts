@@ -3,9 +3,9 @@ import { JOURNEYS } from './journeys'
 import { OPEN_STAGE, SERVERS_PER_RACK, rackOf, type Thing } from './layout'
 
 export type Mode = 'explore' | 'follow' | 'run' | 'fault'
-export type Journey = 'step' | 'failure' | 'search'
+export type Journey = 'data' | 'step' | 'failure' | 'search' | 'power' | 'air'
 export type System = 'waiting' | 'saving' | 'size'
-export type FaultKind = 'slow' | 'dead' | 'wrong' | 'cable' | 'storage' | 'pause'
+export type FaultKind = 'slow' | 'dead' | 'wrong' | 'cable' | 'text' | 'storage' | 'pause' | 'board' | 'mist'
 
 export type State = {
   mode: Mode
@@ -33,7 +33,7 @@ export const START: State = {
   mode: 'explore',
   thing: { kind: 'job', n: 1 },
   stage: OPEN_STAGE,
-  journey: 'step',
+  journey: 'data',
   step: 0,
   isPlaying: false,
   system: 'waiting',

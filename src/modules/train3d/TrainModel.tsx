@@ -28,6 +28,7 @@ const MODES: { mode: Mode; text: string }[] = [
 ]
 /** The buttons on the drawing: the whole job and what it is made of. */
 const VIEWS: { thing: Thing; name: string }[] = [
+  { thing: { kind: 'campus', n: 1 }, name: 'Campus' },
   { thing: { kind: 'job', n: 1 }, name: 'Job' },
   { thing: { kind: 'copy', n: 1 }, name: 'Copy' },
   { thing: { kind: 'rack', n: rackOf(OPEN_STAGE) }, name: 'Rack' },
@@ -82,7 +83,7 @@ export function TrainModel() {
           onNarrow={setIsNarrow}
           isNarrow={isNarrow}
           dispatch={dispatch}
-          about="3D model of a training run on 16,384 GPUs. Drag or use the arrow keys to turn it. Plus and minus zoom."
+          about="3D model of the data center where one model trains on 16,384 GPUs. Drag or use the arrow keys to turn it. Plus and minus zoom."
           fallback="The 3D model needs WebGL2, which this browser has turned off. The small maps and every page of text still work."
         >
           {state.mode === 'explore' && <ViewButtons thing={state.thing} dispatch={dispatch} />}

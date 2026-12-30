@@ -1,7 +1,8 @@
 // Where everything stands. 1 unit is 10 centimeters: x runs along a row, y points up and z crosses the rows.
 // The size of every group is Meta’s. The server and the rack have the sizes from Meta’s public specifications.
-// Where the racks stand in the room is our own choice.
+// The building around them is in `site/layout`.
 import type { Vec3 } from '../rack3d/vector'
+import { HALLS, ROWS_PER_HALL, COLUMNS, columnX, hallAt, inNorth, isNorth, isTurned, rowZ, twinOf } from './site/layout'
 
 // ---- How the model is split ----
 
@@ -48,21 +49,27 @@ export const SERVER_Y = [SHELVES.lower, SHELVES.upper].map((units) => unitY(unit
 /** The front of every device in the rack. */
 export const FRONT = 4.9
 export const SERVER_Z = FRONT - SERVER.depth / 2
-const COLUMNS = 8
-const ROWS = COPIES / COLUMNS
-const PITCH = { x: RACKS_PER_COPY * RACK.width + 14, z: 26 }
-export const ROOM = { halfX: (COLUMNS * PITCH.x) / 2 + 12, halfZ: (ROWS * PITCH.z) / 2 + 34 }
-/** The racks that keep the saved states stand along the back wall. */
-export const STORAGE = { racks: 40, z: -(ROWS * PITCH.z) / 2 - 18 }
-export const storageX = (rack: number) => (rack - (STORAGE.racks + 1) / 2) * 8
+/** One row for every copy, and the rows in the building that do other work. */
+export const ALL_ROWS = HALLS * ROWS_PER_HALL
+export const SPARE_ROWS = numbersTo(ALL_ROWS).slice(COPIES)
+export const RACKS_IN_BUILDING = ALL_ROWS * RACKS_PER_COPY
 
-/** The middle of the row of racks that holds one copy. Copies count from the back left. */
-export const copyPlace = (copy: number) => ({
-  x: (((copy - 1) % COLUMNS) - (COLUMNS - 1) / 2) * PITCH.x,
-  z: (Math.floor((copy - 1) / COLUMNS) - (ROWS - 1) / 2) * PITCH.z,
-})
+/** The hall, the row and the column of a row of racks. Rows count from the back left of hall 1, hall after hall. */
+export function seatOf(n: number) {
+  const place = n - 1
+  const inHall = place % ROWS_PER_HALL
+  return { hall: Math.floor(place / ROWS_PER_HALL) + 1, row: Math.floor(inHall / COLUMNS), column: inHall % COLUMNS }
+}
+/** The middle of the row of racks that holds one copy. `turned` means that its front looks to the north. */
+export function copyPlace(n: number): { x: number; z: number; turned: boolean } {
+  const { hall, row, column } = seatOf(n)
+  const { x } = hallAt(twinOf(hall))
+  const at: Vec3 = [x + columnX(column), 0, rowZ(row)]
+  const [px, , pz] = isNorth(hall) ? inNorth(at) : at
+  return { x: px, z: pz, turned: isNorth(hall) !== isTurned(row) }
+}
 /** The copy that the journeys follow. It stands in the front row, so nothing hides it. */
-export const HERO = COPIES - COLUMNS / 2
+export const HERO = ROWS_PER_HALL - COLUMNS / 2
 
 export const rackX = (rack: number) => (rack - (RACKS_PER_COPY + 1) / 2) * RACK.width
 /** Two stages that follow each other share a rack. */
@@ -101,7 +108,11 @@ export const travelOf = (piece: Piece, opening?: Opening) => {
 
 // ---- Names ----
 
-export type ThingKind = 'job' | 'copy' | 'rack' | 'server' | 'tray' | 'gpu' | 'storage'
+/** The places around the racks. */
+export type Area = 'campus' | 'building' | 'hall' | 'storage' | 'network' | 'power' | 'air' | 'people'
+export const AREAS: Area[] = ['campus', 'building', 'hall', 'storage', 'network', 'power', 'air', 'people']
+export const isArea = (kind: ThingKind): kind is Area => AREAS.some((area) => area === kind)
+export type ThingKind = Area | 'job' | 'copy' | 'rack' | 'server' | 'tray' | 'gpu'
 /** Something a visitor can look at. `n` counts from 1 for each kind. For a tray it is the place in PIECES. */
 export type Thing = { kind: ThingKind; n: number }
 export const keyOf = ({ kind, n }: Thing) => `${kind} ${n}`
