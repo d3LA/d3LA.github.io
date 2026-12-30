@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { FULL, HOLD, REST, SERVERS, SIMPLE, transfersFor } from './rack'
+import { FULL, HOLD, REST, SERVERS, SIMPLE, SIMPLE_CPU, transfersFor } from './rack'
 import { RackDrawing } from './RackDrawing'
 import type { Fault } from './traffic'
 import { useDrawingClock } from './useDrawingClock'
@@ -47,7 +47,7 @@ type PlayerProps = { fault: Fault; full: boolean; only: number | null; onFollow:
 /** The drawing with its own clock, so that a new frame redraws nothing else. */
 function RackPlayer({ fault, full, only, onFollow, title }: PlayerProps) {
   const [clock, setClock] = useState(0)
-  const layout = full ? FULL : SIMPLE
+  const layout = full ? FULL : fault === 'dead' ? SIMPLE_CPU : SIMPLE
   const transfers = useMemo(() => transfersFor(layout, fault), [layout, fault])
   const [lastTransfers, setLastTransfers] = useState(transfers)
   if (lastTransfers !== transfers) {
@@ -147,7 +147,7 @@ export function RackTalk({ fault, names, onPick }: { fault: Fault; names: Record
             <li>The number and the color of a dot show which server sent it. A GPU takes that color when the data has arrived.</li>
             <li>{full ? 'Green is NVLink. It connects every GPU to all four NVSwitch chips.' : 'The green line in each server is NVLink with the NVSwitch chips.'}</li>
             {full ? <li>The dashed lines are the PCIe links to the CPUs. {fault === 'dead' ? 'Only the data that arrives for GPU 3 of Server 1 uses them.' : 'The data of this step does not use them.'}</li> : null}
-            {fault === 'dead' && !full ? <li>The short line between 2 and 3 in Server 1 is the way through CPU 0.</li> : null}
+            {fault === 'dead' && !full ? <li>The dashed lines are the PCIe links of CPU 0 in Server 1. Data that arrives for GPU 3 goes through this CPU. The other CPUs are not drawn in this view.</li> : null}
             {fault === 'healthy' ? null : <li>A dot with a red ring around it arrives late. {STORY[fault].mark}</li>}
           </ul>
         </div>

@@ -25,6 +25,16 @@ export const SIMPLE: Layout = {
   trip: 3.2,
   rows: [208, 276, 344, 412].map((y) => ({ top: y - 20, cpu: [y, y], nic: y, pcie: y, gpu: y, nvlink: y + 28, chips: y + 28 })),
 }
+/** The simple view with room for CPU 0 of Server 1, which is on the way when NIC 3 is dead. */
+const ROOM = 30
+export const SIMPLE_CPU: Layout = {
+  ...SIMPLE,
+  height: SIMPLE.height + ROOM,
+  rows: SIMPLE.rows.map((row) => {
+    const y = row.gpu + ROOM
+    return { top: y - 20, cpu: [y - 46, y - 46], nic: y, pcie: y, gpu: y, nvlink: y + 28, chips: y + 28 }
+  }),
+}
 export const FULL: Layout = {
   full: true,
   height: 1112,
@@ -67,7 +77,6 @@ export function cable(layout: Layout, server: number, nic: number, fault: Fault)
 export function throughCpu(layout: Layout): Point[] {
   const { cpu, nic, pcie, gpu } = layout.rows[0]
   const [from, to] = [railX(3), railX(2)]
-  if (!layout.full) return [[from, gpu], [from, gpu + 10], [to, gpu + 10], [to, nic]]
   return [[from, gpu], [from, pcie], [from - 8, pcie], [from - 8, cpu[0]], [CPU_X, cpu[0]], [to - 8, cpu[0]], [to - 8, pcie], [to, pcie], [to, nic]]
 }
 

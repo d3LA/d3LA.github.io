@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from 'react'
-import { CPU_X, RAILS, SERVERS, SPINES, WIDTH, cable, cpuOf, leafX, placeOf, railX, throughCpu, type Layout, type Transfer } from './rack'
+import { CPU_X, RAILS, SERVERS, SPINES, WIDTH, cable, cpuOf, leafX, placeOf, railX, type Layout, type Row, type Transfer } from './rack'
 import { line, type Fault } from './traffic'
 
 const MONO = 'IBM Plex Mono, monospace'
@@ -17,6 +17,10 @@ function Part({ x, y, w, h, text, size = 18, ...rest }: { x: number; y: number; 
 function Label({ y, children, strong, size = 16 }: { y: number; children: ReactNode; strong?: boolean; size?: number }) {
   return <text x="12" y={y + 5} fill={strong ? 'var(--text)' : 'var(--muted)'} fontSize={size} fontWeight={strong ? 600 : undefined}>{children}</text>
 }
+
+/** The PCIe links from a CPU to its four PCIe switches. */
+const cpuLinks = (row: Row, cpu: number) =>
+  `M ${CPU_X} ${row.cpu[cpu]} H ${railX(cpu === 0 ? 3 : 7) - 8} ${RAILS.filter((rail) => cpuOf(rail) === cpu).map((rail) => `M ${railX(rail) - 8} ${row.cpu[cpu]} V ${row.pcie}`).join(' ')}`
 
 const changesRails = (rail: number, fault: Fault) => (fault === 'cable' || fault === 'dead') && (rail === 2 || rail === 3)
 
@@ -53,12 +57,12 @@ const Wires = memo(function Wires({ layout, fault }: { layout: Layout; fault: Fa
                 ))}
                 <path d={`M ${CPU_X} ${row.cpu[0]} V ${row.cpu[1]}`} />
                 {[0, 1].map((cpu) => (
-                  <path key={cpu} strokeDasharray="5 3" d={`M ${CPU_X} ${row.cpu[cpu]} H ${railX(cpu === 0 ? 3 : 7) - 8} ${RAILS.filter((rail) => cpuOf(rail) === cpu).map((rail) => `M ${railX(rail) - 8} ${row.cpu[cpu]} V ${row.pcie}`).join(' ')}`} />
+                  <path key={cpu} strokeDasharray="5 3" d={cpuLinks(row, cpu)} />
                 ))}
               </g>
             ))
           : null}
-        {fault === 'dead' && !full ? <path d={`M ${line(throughCpu(layout))}`} stroke="var(--accent-2)" strokeWidth="3" /> : null}
+        {fault === 'dead' && !full ? <path strokeDasharray="5 3" d={cpuLinks(rows[0], 0)} /> : null}
       </g>
 
       <g fill="none" stroke="var(--nv)" strokeWidth="2.4">
@@ -113,6 +117,7 @@ const Boxes = memo(function Boxes({ layout, fault, followed, arrival }: BoxProps
         </g>
       ))}
       {full ? null : <Label y={layout.height - 24}>One rack</Label>}
+      {fault === 'dead' && !full ? <Part x={CPU_X} y={rows[0].cpu[0]} w={54} h={20} text="CPU 0" size={15} /> : null}
 
       {rows.map((row, server) => (
         <g key={row.top}>

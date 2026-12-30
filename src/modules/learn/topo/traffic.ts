@@ -130,7 +130,7 @@ export function pointAt(points: Point[], distance: number): Point {
     const [ax, ay] = points[i - 1]
     const [bx, by] = points[i]
     const step = Math.hypot(bx - ax, by - ay)
-    if (left <= step) return [ax + ((bx - ax) * left) / step, ay + ((by - ay) * left) / step]
+    if (step > 0 && left <= step) return [ax + ((bx - ax) * left) / step, ay + ((by - ay) * left) / step]
     left -= step
   }
   return points[points.length - 1]
