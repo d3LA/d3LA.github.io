@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { TOPO_MATRIX } from '../../../data/notes'
 import { PacketPath } from './PacketPath'
+import { RealServers } from './RealServers'
 import {
   GPU_IDS,
   NIC_IDS,
@@ -16,6 +17,9 @@ import {
   numaOf,
   pathFor,
   pointsToPath,
+  switchPoint,
+  wireBetweenCpus,
+  wireToCpu,
   type GpuId,
   type LinkClass,
   type NicId,
@@ -92,12 +96,12 @@ export function TopoVisualizer() {
   return (
     <section>
       <p className="kicker">Module 01</p>
-      <h2>8-GPU H100/H200 intra-node communication</h2>
+      <h2>How data moves inside one 8-GPU server</h2>
       <p className="muted">
-        Hover any GPU or NIC to preview the path from the source GPU. Click a
-        GPU to trace GPU-to-GPU or click a NIC to trace GPU-to-NIC. Change the
-        source in the selector. Live{' '}
-        <span className="mono">nvidia-smi topo -m</span> map.
+        In this server, each GPU shares a PCIe switch with its own NIC. Some H100 and H200 servers are wired
+        like this. Others are not, as the table below shows. Hover or click a GPU or a NIC to see the way from the source GPU.
+        This example shows how{' '}
+        <span className="mono">nvidia-smi topo -m</span> prints the wiring.
       </p>
       <pre className="learn-log">{TOPO_MATRIX}</pre>
 
@@ -159,13 +163,13 @@ export function TopoVisualizer() {
       <div className="viz-stage" style={{ marginTop: 12 }}>
         <div className="viz-wrap">
           <svg
-            viewBox="0 0 1080 700"
+            viewBox="0 0 1080 562"
             role="img"
-            aria-label="8-GPU H100 topology visualizer"
+            aria-label="One server with eight GPUs. Each GPU shares a PCIe switch with its own NIC, and each CPU connects four PCIe switches."
             style={{ width: '100%', height: 'auto', display: 'block' }}
           >
-            <rect x="28" y="24" width="500" height="540" rx="18" fill="none" stroke="var(--accent)" opacity="0.4" />
-            <rect x="552" y="24" width="500" height="540" rx="18" fill="none" stroke="var(--accent-2)" opacity="0.4" />
+            <rect x="28" y="24" width="500" height="416" rx="18" fill="none" stroke="var(--accent)" opacity="0.4" />
+            <rect x="552" y="24" width="500" height="416" rx="18" fill="none" stroke="var(--accent-2)" opacity="0.4" />
             <text x="46" y="50" fill="var(--accent)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
               NUMA 0 · CPU 0 · GPUs 0–3
             </text>
@@ -173,21 +177,18 @@ export function TopoVisualizer() {
               NUMA 1 · CPU 1 · GPUs 4–7
             </text>
 
-            {GPU_IDS.map((id) => {
-              const gpu = gpuPoint(id)
-              const nic = nicPoint(id)
-              return (
-                <line
-                  key={`rail-${id}`}
-                  x1={gpu.x}
-                  y1={gpu.y - 30}
-                  x2={nic.x}
-                  y2={nic.y + 24}
-                  stroke="var(--line)"
-                  strokeWidth="1.4"
-                />
-              )
-            })}
+            <g fill="none" stroke="var(--line-strong)" strokeWidth="1.6">
+              {GPU_IDS.map((id) => (
+                <g key={id}>
+                  <path d={pointsToPath([gpuPoint(id), nicPoint(id)])} />
+                  <path d={pointsToPath(wireToCpu(id))} strokeDasharray="6 4" />
+                  <path d={pointsToPath([gpuPoint(id), { x: gpuPoint(id).x, y: NVSWITCH_Y }])} stroke="var(--nv)" />
+                </g>
+              ))}
+              <path d={pointsToPath(wireBetweenCpus())} strokeDasharray="6 4" />
+            </g>
+
+            {link !== 'X' ? <PacketPath d={d} color={color} /> : null}
 
             {NIC_IDS.map((id) => {
               const p = nicPoint(id)
@@ -219,29 +220,16 @@ export function TopoVisualizer() {
               )
             })}
 
-            {[0, 1].map((numa) => (
-              <g key={`sw-${numa}`}>
-                <rect
-                  x={numa === 0 ? 78 : 624}
-                  y="176"
-                  width="378"
-                  height="44"
-                  rx="9"
-                  fill="var(--svg-chip)"
-                  stroke="var(--line-strong)"
-                />
-                <text
-                  x={numa === 0 ? 267 : 813}
-                  y="168"
-                  textAnchor="middle"
-                  fill="var(--muted)"
-                  fontSize="12"
-                  fontFamily="IBM Plex Mono, monospace"
-                >
-                  PCIe Gen5
-                </text>
-              </g>
-            ))}
+            {GPU_IDS.map((id) => {
+              const p = switchPoint(id)
+              return (
+                <g key={`sw-${id}`} textAnchor="middle" fontSize="12" fontFamily="IBM Plex Mono, monospace">
+                  <rect x={p.x - 38} y={p.y - 22} width="76" height="44" rx="9" fill="var(--svg-chip)" stroke="var(--line-strong)" />
+                  <text x={p.x} y={p.y - 3} fill="var(--muted)">PCIe</text>
+                  <text x={p.x} y={p.y + 13} fill="var(--text)">switch {id}</text>
+                </g>
+              )
+            })}
 
             {GPU_IDS.map((id) => {
               const p = gpuPoint(id)
@@ -281,57 +269,35 @@ export function TopoVisualizer() {
               )
             })}
 
-            {[0, 1, 2, 3].map((chip) => (
-              <rect
-                key={`nvs-${chip}`}
-                x={168 + chip * 196}
-                y={NVSWITCH_Y - 16}
-                width="120"
-                height="28"
-                rx="6"
-                fill="var(--svg-chip)"
-                stroke="var(--nv)"
-                opacity="0.9"
-              />
-            ))}
-            <rect x="78" y={NVSWITCH_Y - 26} width="924" height="52" rx="12" fill="none" stroke="var(--nv)" />
-            <text x="540" y={NVSWITCH_Y + 42} textAnchor="middle" fill="var(--nv)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
-              4x NVSwitch fabric · NVLink 900 GB/s
+            <rect x="60" y={NVSWITCH_Y - 26} width="960" height="52" rx="12" fill="var(--svg-chip)" stroke="var(--nv)" />
+            <text x="540" y={NVSWITCH_Y + 5} textAnchor="middle" fill="var(--nv)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
+              4 NVSwitch chips · every GPU connects to all of them · NVLink 900 GB/s
             </text>
 
-            {[0, 1].map((numa) => {
-              const cpu = cpuPoint(numa as 0 | 1)
+            {([0, 1] as const).map((numa) => {
+              const cpu = cpuPoint(numa)
               return (
                 <g key={`cpu-${numa}`}>
-                  <line
-                    x1={cpu.x}
-                    y1="220"
-                    x2={cpu.x}
-                    y2={cpu.y - 26}
-                    stroke="var(--line)"
-                    strokeWidth="1.4"
-                  />
-                  <rect x={cpu.x - 74} y={cpu.y - 26} width="148" height="52" rx="11" fill="var(--svg-chip)" stroke="var(--line-strong)" />
+                  <rect x={cpu.x - 40} y={cpu.y - 28} width="80" height="56" rx="11" fill="var(--svg-chip)" stroke="var(--line-strong)" />
                   <text x={cpu.x} y={cpu.y + 5} textAnchor="middle" fill="var(--text)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
-                    CPU {numa} · SMP
+                    CPU {numa}
                   </text>
                 </g>
               )
             })}
-
-            <line
-              x1={cpuPoint(0).x - 107}
-              y1={cpuPoint(0).y + 40}
-              x2={cpuPoint(1).x + 105}
-              y2={cpuPoint(1).y + 40}
-              stroke={link === 'SYS' ? 'var(--amber)' : 'var(--line-strong)'}
-              strokeWidth={link === 'SYS' ? 4 : 2}
-            />
-            <text x="540" y={cpuPoint(0).y + 58} textAnchor="middle" fill="var(--muted)" fontSize="11" fontFamily="IBM Plex Mono, monospace">
-              inter-socket CPU interconnect (UPI)
+            <text
+              x="540"
+              y={cpuPoint(0).y + 34}
+              textAnchor="middle"
+              fill="var(--muted)"
+              stroke="var(--svg-panel)"
+              strokeWidth="8"
+              paintOrder="stroke"
+              fontSize="12"
+              fontFamily="IBM Plex Mono, monospace"
+            >
+              CPU to CPU link
             </text>
-
-            {link !== 'X' ? <PacketPath d={d} color={color} /> : null}
           </svg>
         </div>
 
@@ -405,6 +371,8 @@ export function TopoVisualizer() {
           </tbody>
         </table>
       </article>
+
+      <RealServers />
     </section>
   )
 }

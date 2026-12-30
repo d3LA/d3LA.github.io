@@ -33,10 +33,9 @@ export function NodeReadings() {
         </div>
       </div>
       <p className="muted">
-        An engineer runs nvidia-smi topo -m on an 8-GPU H100/H200 host after
-        multi-node NCCL bandwidth drops. Two entries both read {RAIL_LINK}. One
-        is the normal path between devices on the same CPU. The other is a
-        matched pair that should read PIX.
+        This server is wired like the drawing at the top of the page. An engineer runs nvidia-smi topo -m after
+        multi-node NCCL bandwidth drops. Two entries both read {RAIL_LINK}. One is the normal path between devices on
+        the same CPU. The other is a matched pair that should read PIX.
       </p>
       <div className="callout" style={{ marginTop: 14 }}>
         <button

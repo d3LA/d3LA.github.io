@@ -159,7 +159,7 @@ export function RackTalk({ fault, names, onPick }: { fault: Fault; names: Record
             <li>The number and the color of a dot show which server sent it. A GPU takes that color when the data has arrived.</li>
             <li>{full ? 'Green is NVLink. It connects every GPU to all four NVSwitch chips.' : 'The green line in each server is NVLink with the NVSwitch chips.'}</li>
             {full ? <li>The dashed lines are the PCIe links of the CPUs. A CPU reaches a GPU only through the NIC of that GPU. {fault === 'down' ? 'Only the data that arrives for GPU 3 of Server 1 uses them.' : 'The data of this step does not use them.'}</li> : null}
-            {full ? <li>A, B and C are PCIe switches. A and B connect four data drives (D) and a network card for storage and management (S). C connects CPU 0 to the NVSwitch chips.</li> : null}
+            {full ? <li>A, B and C are PCIe switches. A and B each connect four data drives (D) and one network card for storage and management (S). C connects CPU 0 to the NVSwitch chips.</li> : null}
             {full && fault === 'slow' ? <li>The thick red line is the slow PCIe link.</li> : null}
             {!full && fault === 'slow' ? <li>The thick red frame is the GPU with the slow PCIe link.</li> : null}
             {full && fault === 'dead' ? <li>The red cross is the dead PCIe link.</li> : null}
