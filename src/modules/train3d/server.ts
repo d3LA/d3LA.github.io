@@ -4,19 +4,13 @@
 import type { Geometry, Material } from '../rack3d/geometry'
 import { both, sideBox, type Art } from '../rack3d/parts/helpers'
 import { MAT, material } from '../rack3d/parts/materials'
-import type { Vec3 } from '../rack3d/vector'
+import { CHIP, CONNECTOR, COVER, FIN, KIND, cooler, gpuModule } from './hgx'
 import { CHIP_Y, SERVER, TEAM, behind, gpuAt, numbersTo, nvSwitchAt } from './layout'
 
 const CASE = material('#a3a9ae', 0.6, 0.42)
-const FIN = material('#c3c8cc', 1, 0.36)
-const COVER = material('#8d9399', 0.8, 0.4)
-const CONNECTOR = material('#7b838a', 0.3, 0.5)
 const TOUCH = material('#57c84d', 0, 0.45)
 const LAMP = material('#7fd08c', 0, 0.4, 0.9)
 const MEMORY = material('#26313c', 0.1, 0.5)
-const CHIP = material('#17191b', 0.1, 0.4)
-/** The kinds of chips have the same colors as on the rack page. */
-const KIND = { gpu: material('#8fae5f', 0.2, 0.42), nvlink: material('#4fa79a', 0.2, 0.42), cpu: material('#5f86b8', 0.2, 0.42), pcie: material('#c08a4a', 0.2, 0.42) }
 
 const [HALF_W, HALF_H, HALF_D] = [SERVER.width / 2, SERVER.height / 2, SERVER.depth / 2]
 /** The bottom of each tray, from the top tray down. */
@@ -38,18 +32,6 @@ function sheet(g: Geometry, floor: number, high: number, board: { half: number; 
   g.box(-TRAY_W, TRAY_W, floor + 0.01, floor + 0.04, back, HALF_D - 0.07, CASE, 0)
   both((s) => sideBox(g, s, TRAY_W - 0.04, TRAY_W, floor + 0.04, high, back, HALF_D - 0.07, CASE, 0))
   g.box(-board.half, board.half, floor + 0.09, floor + 0.13, behind(board.to), behind(board.from), MAT.pcb, 0)
-}
-
-/** Upright fins with a colored plate on top. The air runs through them from the front to the back. */
-function cooler(g: Geometry, [x, top, z]: Vec3, [width, height, depth]: Vec3, color: Material, fins: number) {
-  const [w, d] = [width / 2, depth / 2]
-  g.box(x - w, x + w, top - height, top - height + 0.1, z - d, z + d, FIN, 0)
-  const pitch = (width - 0.03) / (fins - 1)
-  for (let i = 0; i < fins; i += 1) g.box(x - w + i * pitch, x - w + i * pitch + 0.03, top - height + 0.1, top - 0.04, z - d, z + d, FIN, 0)
-  g.box(x - w, x + w, top - 0.04, top, z - d, z + d, COVER, 0)
-  // A sloped edge in front leads the air in, and four screws hold the cooler.
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.cylinder([x + sx * (w - 0.07), top, z + sz * (d - 0.07)], 0.028, 0.02, 1, MAT.steel2, 8)
-  g.box(x - w * 0.5, x + w * 0.5, top, top + 0.012, z - d * 0.5, z + d * 0.5, color, 0)
 }
 
 /** The plugs that meet the cables at the back when the tray slides in. */
@@ -159,7 +141,7 @@ export function gpuTray(g: Geometry, art: Art) {
   })
   for (const gpu of numbersTo(TEAM)) {
     const [x, , z] = gpuAt(gpu)
-    g.part(`GPU ${gpu}`, () => gpuModule(g, x, z))
+    g.part(`GPU ${gpu}`, () => gpuModule(g, [x, CHIP_Y, z], floor + 0.17))
   }
   for (const n of numbersTo(4)) {
     const at = nvSwitchAt(n)
@@ -173,26 +155,6 @@ export function gpuTray(g: Geometry, art: Art) {
     }
   })
   plugs(g, floor, [1, 4, 5, 8], 530)
-}
-
-/** A GPU without its cooler: the chip in the middle, its memory at both sides and the power parts around them. */
-function gpuModule(g: Geometry, x: number, z: number) {
-  const base = FLOOR.gpus + 0.17
-  const top = CHIP_Y - 0.05
-  g.box(x - 0.39, x + 0.39, base, top - 0.06, z - 0.73, z + 0.73, MAT.pcb, 0)
-  g.box(x - 0.29, x + 0.29, top - 0.06, top - 0.02, z - 0.29, z + 0.29, MAT.pkg, 0)
-  for (const s of [-1, 1]) {
-    g.box(x + s * 0.275 - 0.015, x + s * 0.275 + 0.015, top - 0.02, top + 0.01, z - 0.29, z + 0.29, MAT.stiff, 0)
-    g.box(x - 0.26, x + 0.26, top - 0.02, top + 0.01, z + s * 0.275 - 0.015, z + s * 0.275 + 0.015, MAT.stiff, 0)
-    for (const stack of [-1, 0, 1]) g.box(x + s * 0.195 - 0.05, x + s * 0.195 + 0.05, top - 0.02, top + 0.015, z + stack * 0.115 - 0.052, z + stack * 0.115 + 0.052, CHIP, 0)
-    for (let row = 0; row < 3; row += 1) {
-      for (let i = 0; i < 7; i += 1) {
-        const [px, pz] = [x - 0.3 + i * 0.1, z + s * (0.38 + row * 0.12)]
-        g.box(px - 0.035, px + 0.035, top - 0.06, top - 0.06 + (row === 1 ? 0.07 : 0.04), pz - 0.04, pz + 0.04, row === 1 ? MAT.cap : MAT.dark, 0)
-      }
-    }
-  }
-  g.box(x - 0.13, x + 0.13, top - 0.02, top + 0.02, z - 0.16, z + 0.16, MAT.die, 0)
 }
 
 /** The coolers of the eight GPUs. They come off when somebody looks at a chip. */
