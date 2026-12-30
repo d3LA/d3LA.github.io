@@ -1,10 +1,12 @@
 // What Explore shows for every place.
 import { around } from '../rack3d/camera'
 import type { Vec3 } from '../rack3d/vector'
-import { ALL_COPIES, CHIP_Y, FRONT, HERO, OPEN_STAGE, PIECES, RACK, SERVERS_PER_RACK, SHELVES, STAGES, STORAGE, SWITCH_Y, behind, copyPlace, gpuAt, keyOf, nvSwitchAt, rackX, serverPlace, travelOf, unitY, type Thing } from './layout'
-import { COPY_SHOT, STORAGE_SHOT, TOP, openPlace, pieceShot, rackShot, stepsShot } from './paths'
+import { CHIP_Y, FRONT, HERO, OPEN_STAGE, PIECES, RACK, SERVERS_PER_RACK, SHELVES, STAGES, SWITCH_Y, behind, copyPlace, gpuAt, isArea, keyOf, nvSwitchAt, rackX, serverPlace, travelOf, unitY, type Thing } from './layout'
+import { COPY_SHOT, openPlace, pieceShot, rackShot, stepsShot } from './paths'
 import { plugX } from './server'
 import type { TrainPlan } from './plan'
+import { MIDDLE } from './site/layout'
+import { addArea, clearBehind } from './site/scenes'
 import type { State } from './state'
 
 export function addExplore(plan: TrainPlan, { thing, stage }: State) {
@@ -15,10 +17,16 @@ export function addExplore(plan: TrainPlan, { thing, stage }: State) {
     const [fx, fy, fz] = serverPlace(HERO, n)
     return [fx, fy, fz + 4.6]
   }
+  if (isArea(thing.kind)) return addArea(plan, thing.kind)
   switch (thing.kind) {
     case 'job':
-      say('One copy of the model', [x, RACK.height + 2, z], { kind: 'copy', n: 1 })
-      say('Storage', [0, TOP + 2, STORAGE.z], { kind: 'storage', n: 1 })
+      for (const [key, parts] of [['copy'], ['hero 1'], ['server', /Server/]] as const) plan.paint.push({ key, parts, tone: 'highlight', amount: 0.42 })
+      say('One copy of the model', [x, RACK.height + 6, z], { kind: 'copy', n: 1 })
+      say('Hall 1', [-200, 40, -120], { kind: 'hall', n: 1 })
+      say('Hall 3', [80, 40, 2 * MIDDLE.z - 60])
+      say('Rows for other work', [700, 40, 2 * MIDDLE.z - 40])
+      say('Network core', [MIDDLE.x, 44, MIDDLE.z], { kind: 'network', n: 1 })
+      say('Power rooms', [690, 34, -260], { kind: 'power', n: 1 })
       break
     case 'copy':
       plan.shot = COPY_SHOT
@@ -77,8 +85,8 @@ export function addExplore(plan: TrainPlan, { thing, stage }: State) {
         part('NVLink switches', nvSwitchAt(1)[0], nvSwitchAt(1)[1], 89)
         part('Signal boosters', 1.55, -1.5, 508)
       } else {
-        // Hiding the rows behind keeps the view free.
-        plan.hidden = new Set(ALL_COPIES.filter((n) => copyPlace(n).z < z).map((n) => `copy ${n}`))
+        // Without the rows behind it the view is free.
+        clearBehind(plan)
         // Seen from here, the left side of the front is on the right.
         say('16 fans', [sx - 2.14, sy + 0.5, sz + behind(850) + travelOf('fans', 'fans')])
         say('Power bar', [sx, sy + 3.4, sz + behind(900)])
@@ -97,10 +105,5 @@ export function addExplore(plan: TrainPlan, { thing, stage }: State) {
       say('Power parts', [sx + gx - 0.2, sy + CHIP_Y, sz + gz + 0.5])
       break
     }
-    case 'storage':
-      plan.shot = STORAGE_SHOT
-      plan.lit = new Set(['storage'])
-      say('Storage', [0, TOP + 2, STORAGE.z])
-      break
   }
 }

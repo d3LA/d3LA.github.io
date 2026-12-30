@@ -1,0 +1,121 @@
+// The whole way of the data: from raw web pages to a finished model that leaves for the servers that answer.
+import type { JourneyPage } from './journeys'
+import { ALL_GPUS, STAGES, TEAM } from './layout'
+import { MODEL_GB, PACKED_GB, PARAMETERS, READ_MBPS, READ_TRILLIONS, RUN_DAYS, SAVED_TB, STEPS, STEP_TOKENS, TEXT_TB, TOKEN_KINDS, tenth, whole } from './numbers'
+import { SOURCES } from './sources'
+
+const { llama, store } = SOURCES
+
+export const WHOLE_PATH: JourneyPage = {
+  name: 'Text to model',
+  intro: 'The whole path: from raw web pages to a finished model that is stored on its own and copied to where people use it.',
+  steps: [
+    {
+      scene: 'raw',
+      title: 'It starts with web pages',
+      text: 'Programs collect public web pages. The raw text arrives over fiber in a building beside the GPUs. A page also brings menus, adverts and sentences that stand on many other pages, so nobody trains on it yet.',
+      note: 'Meta took much of the text from the web, with knowledge until the end of 2023. In which building it arrives is not public, so that is our own choice.',
+      evidence: 'inferred',
+      source: llama,
+    },
+    {
+      scene: 'clean',
+      title: 'Servers clean it step by step',
+      text: 'One group of servers after the other takes something out, and less text goes on each time. The paper does not name the machines, so we drew ordinary servers. The thinner light is only a picture, because the paper does not say how much each step removes.',
+      note: 'The paper lists the steps in this order: unsafe pages and private data, the text out of the page, copies, noise, a quality check by small models. After that come code, math and languages.',
+      evidence: 'documented',
+      source: llama,
+    },
+    {
+      scene: 'tokens',
+      title: 'Words become numbers',
+      text: `A model can only calculate, so the text is cut into tokens. A token is a short piece of text with a number of its own. Meta’s list has ${whole(TOKEN_KINDS)} of them.`,
+      note: `${tenth(READ_TRILLIONS)} trillion tokens went into this model. With 4 bytes for each one that is about ${whole(TEXT_TB)} terabytes.`,
+      evidence: 'calculated',
+      source: llama,
+      count: { from: 0, to: READ_TRILLIONS, what: 'Trillion tokens', digits: 1 },
+    },
+    {
+      scene: 'store',
+      title: 'Stored close to the GPUs',
+      text: 'The finished text goes to racks full of flash drives in the same region. A long way to the storage would make thousands of GPUs wait.',
+      note: 'Meta describes such a copy in the region of the GPUs, saved in a form that loads fast. A newer way streams the text through caches. That article is from 2026, two years after this run.',
+      evidence: 'documented',
+      source: store,
+      count: { from: 0, to: Math.round(TEXT_TB), what: 'Terabytes of tokens' },
+    },
+    {
+      scene: 'load',
+      title: 'Every server fetches its text early',
+      text: 'A small program on each GPU server is called the data loader. It asks the storage for the next texts while the GPUs still work on the last ones. The text comes over a second network. Its switches are not drawn.',
+      note: `All ${whole(ALL_GPUS)} GPUs together read only about ${whole(READ_MBPS)} megabytes of tokens per second. The stream is small, but when it stops, everybody stops.`,
+      evidence: 'calculated',
+      source: llama,
+      count: { from: 0, to: Math.round(READ_MBPS), what: 'Megabytes per second' },
+    },
+    {
+      scene: 'learn',
+      title: 'Read, guess and correct',
+      text: `A copy of the model reads text and guesses every next token. Where a guess is wrong, its ${STAGES * TEAM} GPUs work out how their numbers should change. These numbers are the parameters, and this model has ${PARAMETERS} billion of them.`,
+      note: 'One round of this is a training step.',
+      evidence: 'documented',
+      source: llama,
+      count: { from: 0, to: PARAMETERS, what: 'Billion parameters' },
+      go: { text: 'See one step in detail', journey: 'step' },
+    },
+    {
+      scene: 'repeat',
+      title: 'Almost a million times',
+      text: 'The same step repeats until all the text has been read. The first guesses are nonsense. With every step they get a little better.',
+      note: `${tenth(READ_TRILLIONS)} trillion tokens ÷ ${tenth(STEP_TOKENS / 1e6)} million in each step. Without a single stop that would take about ${whole(RUN_DAYS)} days. The paper does not state how long the run took.`,
+      evidence: 'calculated',
+      source: llama,
+      count: { from: 0, to: Math.round(STEPS / 1000) * 1000, what: 'Training steps, about' },
+    },
+    {
+      scene: 'save',
+      title: 'Saved along the way',
+      text: 'From time to time every GPU sends its part of the model to the storage. This saved state is called a checkpoint. After a failure the run goes on from the last one. It takes the second network too.',
+      note: `Each GPU saves between 1 megabyte and 4 gigabytes, so one checkpoint has ${whole(SAVED_TB)} terabytes at most.`,
+      evidence: 'calculated',
+      source: llama,
+      count: { from: 0, to: Math.round(SAVED_TB), what: 'Terabytes at most' },
+      go: { text: 'See what a failure does', journey: 'failure' },
+    },
+    {
+      scene: 'average',
+      title: 'The last states become the model',
+      text: `At the end the steps get smaller and smaller. The average of several saved states becomes the finished base model. With 2 bytes for each parameter it has about ${whole(MODEL_GB)} gigabytes.`,
+      note: 'The paper names this Polyak averaging, after one of its inventors.',
+      evidence: 'documented',
+      source: llama,
+      count: { from: 0, to: MODEL_GB, what: 'Gigabytes, the whole model' },
+    },
+    {
+      scene: 'school',
+      title: 'Now it learns to answer',
+      text: 'The base model only continues a text. So it writes several answers to a question, a second model scores them and it learns from the best ones. The paper does not say where this ran. We show it in our hall.',
+      note: 'Meta did six rounds. Each one had a training on good answers, called supervised finetuning, and one on pairs of a better and a worse answer, called DPO.',
+      evidence: 'documented',
+      source: llama,
+      count: { from: 0, to: 6, what: 'Rounds' },
+    },
+    {
+      scene: 'pack',
+      title: 'Packed for daily use',
+      text: `To answer questions the parameters can be rounded. With 1 byte for each one the model shrinks to about ${whole(PACKED_GB)} gigabytes and fits into one server. With 2 bytes it needs two.`,
+      note: 'Eight H100 GPUs have 640 gigabytes together. Meta used two servers for the large version. The small format is called FP8. How many servers it took is not in the paper.',
+      evidence: 'calculated',
+      source: llama,
+      count: { from: MODEL_GB, to: PACKED_GB, what: 'Gigabytes' },
+    },
+    {
+      scene: 'leave',
+      title: 'The model leaves the building',
+      text: 'The finished parameters are now files in the storage, apart from the GPUs that made them. Copies go to the servers that answer people, often far away. The training GPUs are free for the next model.',
+      note: 'Meta does not publish how it copies its models. We reasoned this from the fact that a saved model is loaded again wherever it runs.',
+      evidence: 'inferred',
+      go: { text: 'See how the model answers', to: '/systems/ai-inference' },
+    },
+  ],
+}

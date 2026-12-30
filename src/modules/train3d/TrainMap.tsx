@@ -1,9 +1,17 @@
 import { useRef } from 'react'
 import { moveFocus } from '../rack3d/moveFocus'
-import { ALL_COPIES, ALL_STAGES, HERO, TEAM, numbersTo, rackOf, type Thing } from './layout'
+import { ALL_ROWS, ALL_STAGES, COPIES, HERO, TEAM, copyPlace, numbersTo, rackOf, seatOf, type Thing } from './layout'
 import { PLACES } from './places'
 import type { TrainPlan } from './plan'
 import type { Action, State } from './state'
+
+/** The four halls as they lie on the drawing, seen from above, with their rows of racks from the back left. */
+const HALLS = [3, 4, 1, 2].map((hall) => ({
+  hall,
+  rows: numbersTo(ALL_ROWS)
+    .filter((n) => seatOf(n).hall === hall)
+    .sort((a, b) => copyPlace(a).z - copyPlace(b).z || copyPlace(a).x - copyPlace(b).x),
+}))
 
 type Props = { state: State; plan: TrainPlan; dispatch: (action: Action) => void }
 
@@ -12,9 +20,9 @@ export function TrainMap({ state, plan, dispatch }: Props) {
   const map = useRef<HTMLDivElement>(null)
   const { mode, thing, stage } = state
   const toneOf = (key: string, part?: string) =>
-    [...plan.paint].reverse().find((paint) => paint.tone !== 'highlight' && (paint.key === key || paint.key === key.split(' ')[0]) && (!part || !paint.parts || paint.parts.test(part)))?.tone
-  const isOff = (n: number) => mode !== 'explore' && !!plan.lit && !plan.lit.has(n === HERO ? 'hero' : `copy ${n}`) && ![...plan.lit].some((key) => n === HERO && key.startsWith('server'))
-  const cell = (to: Thing, text: string, name: string, tone?: string) => (
+    !plan.isCalm && [...plan.paint].reverse().find((paint) => paint.tone !== 'highlight' && (paint.key === key || paint.key === key.split(' ')[0]) && (!part || !paint.parts || paint.parts.test(part)))?.tone
+  const isOff = (n: number) => n > COPIES || mode !== 'explore' && !!plan.lit && !plan.lit.has(n === HERO ? 'hero' : `copy ${n}`) && ![...plan.lit].some((key) => n === HERO && key.startsWith('server'))
+  const cell = (to: Thing, text: string, name: string, tone?: string | false) => (
     <button
       key={text}
       type="button"
@@ -29,10 +37,14 @@ export function TrainMap({ state, plan, dispatch }: Props) {
   )
   return (
     <div className="map site-map train-map" ref={map} onKeyDown={(event) => moveFocus(event, map.current)}>
-      <h2>128 copies</h2>
+      <h2>128 copies in three of the four halls</h2>
       <button type="button" className="copies" aria-label="Our copy, one of 128" onClick={() => dispatch({ type: 'thing', thing: { kind: 'copy', n: 1 } })}>
-        {ALL_COPIES.map((n) => (
-          <i key={n} className={[n === HERO && 'ours', isOff(n) && 'off', toneOf(n === HERO ? 'hero 1' : `copy ${n}`)].filter(Boolean).join(' ')} />
+        {HALLS.map(({ hall, rows }) => (
+          <span key={hall}>
+            {rows.map((n) => (
+              <i key={n} className={[n === HERO && 'ours', isOff(n) && 'off', n <= COPIES && toneOf(n === HERO ? 'hero 1' : `copy ${n}`)].filter(Boolean).join(' ')} />
+            ))}
+          </span>
         ))}
       </button>
       <h2>Our 16 servers</h2>

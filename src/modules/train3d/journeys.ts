@@ -1,17 +1,23 @@
-// Three stories from one training run: a normal step, a GPU that fails and the search for a slow one.
+// The stories from one training run: the whole path of the data, a normal step, a GPU that fails, the search for a
+// slow one, the power and the air.
 import type { Source } from '../hall3d/sources'
 import type { Evidence } from '../rack3d/facts'
 import { ALL_GPUS, COPIES, LAYERS, STAGES, TEAM, layersIn } from './layout'
 import { ALL_STOPS, DAYS, HANDOVER_MB, HOURS_BETWEEN, PART_GB, ROUNDS, STEP_SECONDS, STEP_TOKENS, TEXTS, TEXT_TOKENS, tenth, whole } from './numbers'
 import { SOURCES } from './sources'
+import { AIR_WAY, POWER_WAY } from './site/journeys'
 import type { Journey } from './state'
+import { WHOLE_PATH } from './wholePath'
 
 /** The number on the drawing, which changes while the light moves. */
-export type Count = { from: number; to: number; what: string }
+export type Count = { from: number; to: number; what: string; digits?: number }
 export type SceneName =
   | 'read' | 'team' | 'line' | 'back' | 'agree' | 'improve'
   | 'works' | 'fails' | 'waits' | 'stops' | 'loads' | 'again'
   | 'late' | 'copy' | 'server' | 'gpu'
+  | 'raw' | 'clean' | 'tokens' | 'store' | 'load' | 'learn' | 'repeat' | 'save' | 'average' | 'school' | 'pack' | 'leave'
+  | 'grid' | 'boards' | 'engine' | 'panels' | 'panel' | 'bar' | 'gap' | 'limit'
+  | 'fresh' | 'filter' | 'wet' | 'down' | 'through' | 'out'
 export type Step = {
   scene: SceneName
   title: string
@@ -22,10 +28,14 @@ export type Step = {
   count?: Count
   /** Which of the three groups talks here. */
   group?: 'team' | 'line' | 'copies'
+  /** Where a visitor can go on from here: another journey or another page. */
+  go?: { text: string; journey?: Journey; to?: string }
 }
+export type JourneyPage = { name: string; intro: string; steps: Step[] }
 const { llama, split, megatron, megascale } = SOURCES
 
-export const JOURNEYS: Record<Journey, { name: string; intro: string; steps: Step[] }> = {
+export const JOURNEYS: Record<Journey, JourneyPage> = {
+  data: WHOLE_PATH,
   step: {
     name: 'One step',
     intro: `One training step on ${whole(ALL_GPUS)} GPUs, from new text to a slightly better model.`,
@@ -92,7 +102,7 @@ export const JOURNEYS: Record<Journey, { name: string; intro: string; steps: Ste
   },
   failure: {
     name: 'A GPU fails',
-    intro: `In ${DAYS} days Meta counted ${ALL_STOPS} unexpected stops. This is what one of them looks like.`,
+    intro: `For ${DAYS} days, a part of the run, Meta counted every unexpected stop and found ${ALL_STOPS}. This is what one of them looks like.`,
     steps: [
       {
         scene: 'works',
@@ -187,4 +197,6 @@ export const JOURNEYS: Record<Journey, { name: string; intro: string; steps: Ste
       },
     ],
   },
+  power: POWER_WAY,
+  air: AIR_WAY,
 }

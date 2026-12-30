@@ -70,4 +70,40 @@ export const SOURCES = {
     title: 'Meta, RoCE networks for distributed AI training at scale',
     url: 'https://engineering.fb.com/2024/08/05/data-center-engineering/roce-network-distributed-ai-training-at-scale/',
   },
+  building: {
+    title: 'Meta, Dynamo: Facebook’s Data Center-Wide Power Management System (ISCA 2016)',
+    url: 'https://research.facebook.com/publications/dynamo-facebooks-data-center-wide-power-management-system/',
+  },
+  cooling: {
+    title: 'Meta, Simulator-based reinforcement learning for data center cooling optimization (2024)',
+    url: 'https://engineering.fb.com/2024/09/10/data-center-engineering/simulator-based-reinforcement-learning-for-data-center-cooling-optimization/',
+  },
+  scale: {
+    title: 'Meta, How Meta trains large language models at scale (2024)',
+    url: 'https://engineering.fb.com/2024/06/12/data-infrastructure/training-large-language-models-at-scale-meta/',
+  },
+  clusters: {
+    title: 'Meta, Building Meta’s GenAI infrastructure (2024)',
+    url: 'https://engineering.fb.com/2024/03/12/data-center-engineering/building-metas-genai-infrastructure/',
+  },
+  evolution: {
+    title: 'Meta, Meta’s infrastructure evolution and the advent of AI (2025)',
+    url: 'https://engineering.fb.com/2025/09/29/data-infrastructure/metas-infrastructure-evolution-and-the-advent-of-ai/',
+  },
+  store: {
+    title: 'Meta, Meta’s AI storage blueprint at scale (2026)',
+    url: 'https://engineering.fb.com/2026/07/01/data-infrastructure/metas-ai-storage-blueprint-at-scale/',
+  },
+  fabric: {
+    title: 'Meta, Introducing data center fabric (2014)',
+    url: 'https://engineering.fb.com/2014/11/14/production-engineering/introducing-data-center-fabric-the-next-generation-facebook-data-center-network/',
+  },
+  frontier: {
+    title: 'Data Center Frontier, Facebook boosts capacity with a new data center design (2021)',
+    url: 'https://www.datacenterfrontier.com/design/article/11428168/stacking-server-halls-facebook-boosts-capacity-with-new-data-center-design',
+  },
+  offices: {
+    title: 'Dallas Innovates, a visit to Facebook’s data center in Fort Worth (2018)',
+    url: 'https://dallasinnovates.com/efficiency-sustainability-drive-massive-facebook-fort-worth-data-center/',
+  },
 } satisfies Record<string, Source>

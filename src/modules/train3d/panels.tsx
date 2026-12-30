@@ -39,12 +39,25 @@ export function ExplorePanel({ state, dispatch, labels, isNarrow }: Props & { la
   )
 }
 
+/** The journey that starts at a place. */
+const FOLLOW: Partial<Record<ThingKind, [string, Journey]>> = {
+  job: ['Follow the text', 'data'],
+  campus: ['Follow the text', 'data'],
+  storage: ['Follow the text', 'data'],
+  copy: ['Follow one step', 'step'],
+  power: ['Follow the power', 'power'],
+  air: ['Follow the air', 'air'],
+}
 /** Ways to go on from here, so nobody has to hit a small target. */
 function PlaceButtons({ state: { thing, stage }, dispatch }: Props) {
   const { kind, n } = thing
   const show = (to: Thing) => dispatch({ type: 'thing', thing: to })
+  const whole: [string, Thing] = ['Whole building', { kind: 'job', n: 1 }]
   const gpuTray: Thing = { kind: 'tray', n: PIECES.indexOf('gpus') + 1 }
   const inside: Partial<Record<ThingKind, [string, Thing]>> = {
+    campus: ['See the building', { kind: 'building', n: 1 }],
+    building: ['Open the roof', { kind: 'job', n: 1 }],
+    hall: ['Go to one copy', { kind: 'copy', n: 1 }],
     job: ['Go to one copy', { kind: 'copy', n: 1 }],
     copy: ['Go to one rack', { kind: 'rack', n: rackOf(OPEN_STAGE) }],
     rack: ['Open a server', { kind: 'server', n: rackOf(stage) === n ? stage : n * SERVERS_PER_RACK }],
@@ -52,8 +65,15 @@ function PlaceButtons({ state: { thing, stage }, dispatch }: Props) {
     tray: ['Go to one GPU', { kind: 'gpu', n: 1 }],
   }
   const outside: Partial<Record<ThingKind, [string, Thing]>> = {
-    copy: ['Whole job', { kind: 'job', n: 1 }],
-    storage: ['Whole job', { kind: 'job', n: 1 }],
+    building: ['Whole campus', { kind: 'campus', n: 1 }],
+    job: ['Whole campus', { kind: 'campus', n: 1 }],
+    storage: ['Whole campus', { kind: 'campus', n: 1 }],
+    hall: whole,
+    network: whole,
+    power: whole,
+    air: whole,
+    people: whole,
+    copy: ['Whole hall', { kind: 'hall', n: 1 }],
     rack: ['Whole copy', { kind: 'copy', n: 1 }],
     server: ['Whole rack', { kind: 'rack', n: rackOf(stage) }],
     tray: ['Whole server', { kind: 'server', n: stage }],
@@ -68,13 +88,12 @@ function PlaceButtons({ state: { thing, stage }, dispatch }: Props) {
     )
   return (
     <div className="rk-bar">
-      {kind === 'job' && (
-        <button type="button" className="rk-btn main" onClick={() => dispatch({ type: 'mode', mode: 'follow' })}>
-          Follow one step
+      {FOLLOW[kind] && (
+        <button type="button" className="rk-btn main" onClick={() => dispatch({ type: 'journey', journey: FOLLOW[kind]?.[1] ?? 'data' })}>
+          {FOLLOW[kind][0]}
         </button>
       )}
-      {go(inside[kind], kind === 'job' ? 'rk-btn' : 'rk-btn main')}
-      {kind === 'job' && go(['See the storage', { kind: 'storage', n: 1 }], 'rk-btn')}
+      {go(inside[kind], FOLLOW[kind] ? 'rk-btn' : 'rk-btn main')}
       {count && go(['Next', { kind, n: (n % count) + 1 }], 'rk-btn')}
       {go(outside[kind], 'rk-btn')}
     </div>
@@ -83,7 +102,7 @@ function PlaceButtons({ state: { thing, stage }, dispatch }: Props) {
 
 export function JourneyPanel({ state: { journey, step }, dispatch }: Props) {
   const { intro, steps } = JOURNEYS[journey]
-  const { title, text, note, evidence, source, group } = steps[step]
+  const { title, text, note, evidence, source, group, go } = steps[step]
   const isLast = step === steps.length - 1
   const goTo = (next: number) => dispatch({ type: 'step', step: next })
   return (
@@ -113,6 +132,19 @@ export function JourneyPanel({ state: { journey, step }, dispatch }: Props) {
           {isLast ? 'Start again' : 'Next'}
         </button>
       </div>
+      {go && (
+        <div className="rk-bar go-on">
+          {go.to ? (
+            <Link className="rk-btn" to={go.to}>
+              {go.text}
+            </Link>
+          ) : (
+            <button type="button" className="rk-btn" onClick={() => dispatch({ type: 'journey', journey: go.journey ?? journey })}>
+              {go.text}
+            </button>
+          )}
+        </div>
+      )}
       {group && <Ladder scale={TALK_SCALE} now={group} />}
     </>
   )
@@ -221,12 +253,25 @@ export function Sources() {
           <b>Inferred</b>: reasoned from the sources, open to correction.
         </li>
         <li>
-          The numbers of GPUs, layers and stops come from Meta’s paper about Llama 3 405B. How the racks stand in the
-          room and the way of the cables above them are our own choice.
+          The numbers of GPUs, layers and stops come from Meta’s paper about Llama 3 405B. The building follows what
+          Meta wrote about its data centers between 2014 and 2026. Meta publishes no floor plan, so the shape, the
+          places of the rooms and the way of the cables are our own drawing.
+        </li>
+        <li>
+          The power boards come from a paper of 2016 and the racks from 2023. That both stood in one building is our
+          assumption. The numbers fit together: one panel can feed the eight racks of one copy.
+        </li>
+        <li>
+          The way of the text through the storage follows an article of 2026. The paper about this run does not describe it.
+        </li>
+        <li>
+          Not drawn: the switches of the second network for text and checkpoints, sprinklers, lights, cameras and the
+          water supply of the mist. The other three halls have the same cooling floor. It shows only on hall 1.
         </li>
         <li>
           The servers follow the pictures in Meta’s public specification of Grand Teton, the server of this run. We
-          measured sizes that the text does not give. The storage racks are plain boxes.
+          measured sizes that the text does not give. The racks for storage, switches and ordinary servers only show a picture
+          of their front.
         </li>
         <li>
           Meta changed the setup during the run. This page shows the published one for texts of 8,192 tokens on{' '}

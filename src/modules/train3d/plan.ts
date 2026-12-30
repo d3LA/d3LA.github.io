@@ -7,12 +7,15 @@ import type { Count } from './journeys'
 import type { Opening } from './layout'
 import { addExplore } from './exploreScenes'
 import { addStep } from './journeyScenes'
-import { JOB_SHOT } from './paths'
+import { JOB_SHOT } from './site/paths'
 import { addFault, addSystem } from './runScenes'
 import type { Action, State } from './state'
 
 export type Label = { text: string; at: Vec3; action: Action | null; isAlert?: boolean }
+/** Which buildings stand open. On our own one the cooling floor can lie on top of the first hall. */
+export type View = { ours: 'closed' | 'open' | 'loft'; store: boolean; aisles: boolean }
 export type TrainPlan = BasePlan & {
+  view: View
   labels: Label[]
   /** What keeps its color while the rest fades back. Null means everything. */
   lit: Set<string> | null
@@ -22,6 +25,8 @@ export type TrainPlan = BasePlan & {
   /** What would stand between the camera and its goal. */
   hidden: Set<string>
   paint: Paint[]
+  /** The colors only set things apart. Nothing is wrong here, so the map says nothing. */
+  isCalm?: boolean
   flows: Record<Channel, Flow>
   /** How much of the route is lit when it reaches each place. */
   arrivals: Map<string, number>
@@ -34,6 +39,7 @@ const flow = (): Flow => ({ cables: [], radius: 0.3, repeat: 0.02, bend: 2, swel
 
 export function planFor(state: State): TrainPlan {
   const plan: TrainPlan = {
+    view: { ours: 'open', store: false, aisles: false },
     shot: JOB_SHOT,
     cameraResets: state.cameraResets,
     labels: [],

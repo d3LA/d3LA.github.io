@@ -1,14 +1,12 @@
 // The text for every place in Explore.
 import type { Fact } from '../hall3d/utilities'
-import { ALL_GPUS, ALL_RACKS, ALL_SERVERS, COPIES, GPUS_PER_COPY, LAYERS, PIECES, RACKS_PER_COPY, SERVERS_PER_RACK, STAGES, TEAM, layersIn, type Piece, type Thing, type ThingKind } from './layout'
-import { GPU_TFLOPS, HANDOVER_MB, PARAMETERS, PART_GB, STEP_SECONDS, TEXTS, USED, tenth, whole } from './numbers'
+import { AREAS, ALL_GPUS, ALL_RACKS, ALL_SERVERS, COPIES, GPUS_PER_COPY, LAYERS, PIECES, RACKS_PER_COPY, STAGES, TEAM, layersIn, type Area, type Piece, type Thing, type ThingKind } from './layout'
+import { GPU_TFLOPS, HANDOVER_MB, PARAMETERS, PART_GB, RACK_KW, STEP_SECONDS, TEXTS, USED, tenth, whole } from './numbers'
+import { AREA_PAGES } from './site/places'
 import { SOURCES } from './sources'
 
 export type Page = { title: string; text: string; facts: Fact[] }
 const { llama, split, platform, processors, switches, board, hgx, hopper, h200, rack, power, summit, minipack, network } = SOURCES
-
-/** The most that one server takes, in watts: the GPU tray, the two other trays and the fans. */
-const SERVER_WATTS = 7000 + 2 * 1600 + 2 * 800
 
 /** What is special about the first and the last server of the line. */
 const extra = (stage: number) =>
@@ -66,7 +64,7 @@ const TRAYS: Record<Piece, Page> = {
 }
 export const PIECE_NAMES: Record<Piece, string> = { processors: 'Processors', switches: 'Switches', gpus: 'GPUs', fans: 'Fans' }
 
-const PAGES: Record<ThingKind, (n: number, stage: number) => Page> = {
+const PAGES: Record<Exclude<ThingKind, Area>, (n: number, stage: number) => Page> = {
   job: () => ({
     title: `One model on ${whole(ALL_GPUS)} GPUs`,
     text: `Meta trained Llama 3 with ${PARAMETERS} billion parameters this way. The model is too large for one GPU and there is too much text for one group. So the work is split three times: inside a server, along a line of servers and between copies of the whole model.`,
@@ -75,7 +73,7 @@ const PAGES: Record<ThingKind, (n: number, stage: number) => Page> = {
       ['Machines', `${whole(ALL_SERVERS)} servers in ${whole(ALL_RACKS)} racks`, 'calculated', llama],
       ['One step', `About ${whole(STEP_SECONDS)} seconds`, 'calculated', llama],
       ['Real speed', `${GPU_TFLOPS} trillion operations per second on each GPU, ${USED} percent of the limit`, 'documented', llama],
-      ['Where the racks stand', 'Our own choice. Meta does not show its floor plan.', 'inferred'],
+      ['Where the racks stand', `The ${COPIES} lit rows fill halls 1 and 2 and a part of hall 3. Meta does not show its floor plan, so this is our own choice.`, 'inferred'],
     ],
   }),
   copy: () => ({
@@ -110,24 +108,14 @@ const PAGES: Record<ThingKind, (n: number, stage: number) => Page> = {
       ['The rack', 'Open Rack V3: 60 cm wide, 107 cm deep and 229 cm high, with 44 units', 'documented', rack],
       ['The switch', '8 modules with 16 ports each', 'documented', minipack],
       ['Copper cables', 'They join the GPUs of the rack to the switch. Fiber goes on from there.', 'documented', network],
-      ['Two servers need', `Up to ${tenth((SERVERS_PER_RACK * SERVER_WATTS) / 1000)} kW`, 'calculated', platform],
+      ['Two servers need', `Up to ${tenth(RACK_KW)} kW`, 'calculated', platform],
       ['Power shelf', '15 kW from six power supplies, one of them to spare', 'documented', power],
       ['Batteries', 'They bridge about four minutes', 'documented', summit],
       ['Our own choice', 'Two power shelves, two battery shelves, the look of the batteries and every place below the switch', 'inferred'],
-      ['Not drawn', 'A second network brings new text and takes saved states away. Meta does not say where its switch stands.', 'documented', network],
+      ['Not drawn', 'The switch of the second network, which brings new text and takes saved states away', 'documented', network],
     ],
   }),
   tray: (n) => TRAYS[PIECES[n - 1]],
-  storage: () => ({
-    title: 'Storage for the saved states',
-    text: 'From time to time every GPU writes its part of the model here. After a stop all GPUs read the last saved state and go on from there.',
-    facts: [
-      ['Meta’s storage', '240 petabytes on 7,500 servers with flash drives', 'documented', llama],
-      ['Speed', '2 TB per second all the time, 7 TB per second for a short while', 'documented', llama],
-      ['Saved by each GPU', 'Between 1 MB and 4 GB', 'documented', llama],
-      ['The drawing', 'Shows far fewer racks than 7,500 servers need', 'inferred'],
-    ],
-  }),
   gpu: (n, stage) => ({
     title: `GPU ${n} in server ${stage}`,
     text: `It belongs to three groups at the same time. In the first it shares every layer with its ${TEAM - 1} neighbors. In the second it passes results to the next server. In the third it compares notes with the GPUs in the same place in the other ${COPIES - 1} copies.`,
@@ -143,12 +131,20 @@ const PAGES: Record<ThingKind, (n: number, stage: number) => Page> = {
     ],
   }),
 }
-export const pageOf = ({ kind, n }: Thing, stage: number) => PAGES[kind](n, stage)
+const isPlain = (kind: ThingKind): kind is Exclude<ThingKind, Area> => !AREAS.some((area) => area === kind)
+export const pageOf = ({ kind, n }: Thing, stage: number) => (isPlain(kind) ? PAGES[kind](n, stage) : AREA_PAGES[kind])
 export const PLACES: { kind: ThingKind; name: string }[] = [
   { kind: 'job', name: 'The whole job' },
   { kind: 'copy', name: 'One copy' },
   { kind: 'rack', name: 'One rack' },
   { kind: 'server', name: 'One server' },
   { kind: 'gpu', name: 'One GPU' },
+  { kind: 'campus', name: 'Campus' },
+  { kind: 'building', name: 'Building' },
+  { kind: 'hall', name: 'Hall 1' },
   { kind: 'storage', name: 'Storage' },
+  { kind: 'network', name: 'Network' },
+  { kind: 'power', name: 'Power' },
+  { kind: 'air', name: 'Cooling' },
+  { kind: 'people', name: 'People' },
 ]

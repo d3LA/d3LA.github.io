@@ -1,6 +1,7 @@
 // The training run in numbers, worked out from the ones that Meta published.
 import { tenth, whole } from '../center3d/numbers'
-import { ALL_GPUS, COPIES, GPUS_PER_COPY, STAGES } from './layout'
+import { ALL_GPUS, ALL_RACKS, COPIES, GPUS_PER_COPY, RACKS_IN_BUILDING, RACKS_PER_COPY, SERVERS_PER_RACK, STAGES } from './layout'
+import { HALLS } from './site/layout'
 
 export { tenth, whole }
 
@@ -28,6 +29,32 @@ export const HANDOVER_MB = (TEXT_TOKENS * WIDTH * BYTES) / 1e6
 const OPERATIONS = 6
 export const STEP_SECONDS =
   (OPERATIONS * PARAMETERS * 1e9 * STEP_TOKENS) / (ALL_GPUS * GPU_TFLOPS * 1e12)
+
+// ---- The whole run ----
+
+/** Tokens that the model read, in trillions, and how many different ones there are. */
+export const READ_TRILLIONS = 15.6
+export const TOKEN_KINDS = 128000
+export const STEPS = (READ_TRILLIONS * 1e12) / STEP_TOKENS
+export const RUN_DAYS = (STEPS * STEP_SECONDS) / 86400
+/** Bytes that keep the number of one token. */
+const TOKEN_BYTES = 4
+export const TEXT_TB = READ_TRILLIONS * TOKEN_BYTES
+/** What all GPUs together read, in megabytes per second. */
+export const READ_MBPS = (STEP_TOKENS * TOKEN_BYTES) / STEP_SECONDS / 1e6
+/** The finished model at two bytes and at one byte for each parameter, in gigabytes. */
+export const MODEL_GB = PARAMETERS * BYTES
+export const PACKED_GB = PARAMETERS
+
+// ---- Power ----
+
+/** The most that one server takes, in watts: the GPU tray, the two other trays and the fans. */
+export const SERVER_WATTS = 7000 + 2 * 1600 + 2 * 800
+export const RACK_KW = (SERVERS_PER_RACK * SERVER_WATTS) / 1000
+export const ROW_KW = RACKS_PER_COPY * RACK_KW
+export const RUN_MW = (ALL_RACKS * RACK_KW) / 1000
+export const FULL_MW = (RACKS_IN_BUILDING * RACK_KW) / 1000
+export const HALL_MW = FULL_MW / HALLS
 
 // ---- The line of servers ----
 

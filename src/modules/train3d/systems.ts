@@ -31,8 +31,8 @@ export const time = (hours: number) => {
 export const SIZES = [
   { gpus: 1024, name: '1,024' },
   { gpus: ALL_GPUS, name: `${whole(ALL_GPUS)}, Meta’s run` },
-  { gpus: 110592, name: '110,592, a data center' },
-  { gpus: 442368, name: '442,368, a campus' },
+  { gpus: 110592, name: '110,592, the GB200 data center' },
+  { gpus: 442368, name: '442,368, the GB200 campus' },
 ]
 
 export const SYSTEMS: Record<System, SystemPage> = {
@@ -77,7 +77,7 @@ export const SYSTEMS: Record<System, SystemPage> = {
       ['Between two stops', `About ${time(hoursBetween(gpus))}`, 'calculated'],
       ['Stops in a day', count(24 / hoursBetween(gpus)), 'calculated'],
     ],
-    small: `This assumes that every GPU causes stops as often as in Meta’s run, with ${ALL_STOPS} in ${DAYS} days. Newer systems may do better or worse.`,
+    small: `This assumes that every GPU causes stops as often as in Meta’s run, with ${ALL_STOPS} in the ${DAYS} days that Meta counted. Newer systems may do better or worse.`,
     note: 'This is one reason to train in separate groups that share only now and then, as on the regions page. One failure then stops one group and not all of them.',
     evidence: 'inferred',
   },

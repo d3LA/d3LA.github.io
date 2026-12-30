@@ -1,32 +1,19 @@
-// The room and the racks. The rack follows Meta’s Open Rack V3. Sizes are Meta’s. Where the shelves stand
+// The racks. The rack follows Meta’s Open Rack V3. Sizes are Meta’s. Where the shelves stand
 // in it is our own choice, because Meta only says that the switch is at the top.
 import type { Geometry } from '../rack3d/geometry'
 import { SIDES, type Art } from '../rack3d/parts/helpers'
 import { MAT, material } from '../rack3d/parts/materials'
 import { HALL } from '../hall3d/shapes/materials'
-import type { Shade } from '../center3d/shapes/materials'
-import { BAY, EMPTY, FRONT, RACK, RACKS_PER_COPY, ROOM, SERVER, SERVER_Y, SHELVES, STORAGE, SWITCH_HEIGHT, SWITCH_Y, numbersTo, rackX, storageX, unitY } from './layout'
+import { BAY, EMPTY, FRONT, RACK, RACKS_PER_COPY, SERVER, SERVER_Y, SHELVES, SWITCH_HEIGHT, SWITCH_Y, numbersTo, rackX, unitY } from './layout'
 
 const STEEL = material('#a7adb2', 0.6, 0.42)
 const PANEL = material('#4a5056', 0.3, 0.5)
 const SHELF = material('#8d9196', 0.9, 0.4)
 const BAR = material('#c98a55', 1, 0.3)
-const STORE = material('#b9bfc3', 0.3, 0.5)
-const DRIVES = material('#5f676d', 0.3, 0.5)
 const RUNNING = material('#7fd08c', 0, 0.4, 0.9)
 const CABLE = material('#23262a', 0, 0.6)
-const FLOORS = {
-  light: { slab: material('#c3c8ca', 0, 0.75), joint: material('#aab0b3', 0, 0.8) },
-  dark: { slab: material('#292824', 0, 0.75), joint: material('#1d1c19', 0, 0.8) },
-}
 const HALF = BAY / 2
 const BACK = FRONT - SERVER.depth
-
-export function room(g: Geometry, shade: Shade) {
-  const { slab, joint } = FLOORS[shade]
-  g.box(-ROOM.halfX, ROOM.halfX, -4, 0, -ROOM.halfZ, ROOM.halfZ, slab, 0.5)
-  for (let x = -ROOM.halfX + 20; x < ROOM.halfX; x += 20) g.box(x - 0.12, x + 0.12, 0, 0.03, -ROOM.halfZ, ROOM.halfZ, joint, 0)
-}
 
 /** The frame of one rack with its panels and the copper bar that brings the power. */
 export function frame(g: Geometry, x: number) {
@@ -91,20 +78,9 @@ export function fibers(g: Geometry, x: number) {
   }
 }
 
-/** The racks with the drives that keep the saved states. */
-export function storage(g: Geometry) {
-  g.part('Storage', () => {
-    for (const rack of numbersTo(STORAGE.racks)) {
-      const x = storageX(rack)
-      g.box(x - 3.4, x + 3.4, 0, RACK.height, STORAGE.z - 5, STORAGE.z + 5, STORE, 0.1)
-      for (let shelf = 0; shelf < 7; shelf += 1) g.box(x - 2.9, x + 2.9, 1.4 + shelf * 2.9, 3.8 + shelf * 2.9, STORAGE.z + 5, STORAGE.z + 5.1, DRIVES, 0)
-    }
-  })
-}
-
 /** One copy of the model from outside: eight racks with two closed servers each. */
-export function copy(g: Geometry, art: Art) {
-  g.part('Copy', () => {
+export function copy(g: Geometry, art: Art, name = 'Copy') {
+  g.part(name, () => {
     for (const rack of numbersTo(RACKS_PER_COPY)) {
       const x = rackX(rack)
       frame(g, x)

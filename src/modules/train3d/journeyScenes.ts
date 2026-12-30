@@ -3,22 +3,31 @@ import type { Shot } from '../rack3d/camera'
 import { endOf, route, type Cable } from '../rack3d/tracks'
 import type { Vec3 } from '../rack3d/vector'
 import { JOURNEYS } from './journeys'
-import { ALL_STAGES, OPEN_STAGE, STORAGE, gpuAt, nvSwitchAt } from './layout'
-import { FROM_US, TOGETHER, arrivalsApart, COPY_SHOT, JOB_SHOT, LINE, TOP, FROM_STORAGE, back, doorOf, dropsIn, gpuPathsOf, hero, openPlace, serverShot } from './paths'
+import { ALL_STAGES, OPEN_STAGE, gpuAt, nvSwitchAt } from './layout'
+import { COPY_SHOT, LINE, TOP, back, doorOf, gpuPathsOf, hero, openPlace, serverShot } from './paths'
 import type { TrainPlan } from './plan'
+import { addSiteStep } from './site/scenes'
+import { APART, BOTH_SHOT, FROM_STORAGE, FROM_US, JOB_SHOT, TOGETHER, arrivalsApart, overBuilding } from './site/paths'
 import type { State } from './state'
 
 const [sx, sy, sz] = openPlace(OPEN_STAGE)
 const gpuPaths = gpuPathsOf(OPEN_STAGE)
 const overGpu: Vec3 = [sx + gpuAt(6)[0], sy + gpuAt(6)[1], sz + gpuAt(6)[2]]
 
+/** The light reaches the copies on the last lanes of the route. */
+export const arrivalsLast = (cables: Cable[]) => {
+  const stages = new Set(cables.map(({ span }) => span[1])).size
+  return arrivalsApart(endOf(cables, stages - 2), endOf(cables, stages - 1))
+}
+
 export function addStep(plan: TrainPlan, { journey, step }: State) {
   const { scene, count } = JOURNEYS[journey].steps[step]
-  const say = (text: string, at: Vec3) => plan.labels.push({ text, at, action: null })
-  const { data, power } = plan.flows
   plan.shot = JOB_SHOT
   plan.clearTop = 64
   plan.count = count ?? null
+  if (addSiteStep(plan, scene)) return
+  const say = (text: string, at: Vec3) => plan.labels.push({ text, at, action: null })
+  const { data, power } = plan.flows
   const light = (cables: Cable[], radius: number, repeat: number, flow = data) => {
     Object.assign(flow, { cables, radius, repeat })
     return cables
@@ -52,8 +61,8 @@ export function addStep(plan: TrainPlan, { journey, step }: State) {
 
   switch (scene) {
     case 'read':
-      light(route([dropsIn]), 0.7, 0.02)
-      ride(0, 0.6, 1.4)
+      light(route(APART), 0.8, 0.02)
+      ride(0, 0.5, 1.8)
       names('We follow this copy')
       paint('hero 1', 'highlight', 0.5)
       break
@@ -108,8 +117,8 @@ export function addStep(plan: TrainPlan, { journey, step }: State) {
       paint(`server ${OPEN_STAGE}`, 'slower', 0.45, /^GPU [^6]$/)
       paint('hero 1', 'broken', 0.6)
       paint('copy', 'slower', 0.32)
-      plan.arrivals = arrivalsApart(light(route(FROM_US), 0.8, 0.02, power), 2)
-      plan.arrivals.set('hero 1', 0.2)
+      plan.arrivals = arrivalsLast(light(route(FROM_US), 0.8, 0.02, power))
+      plan.arrivals.set('hero 1', 0.1)
       ride(0, 0.3, 2.6)
       names('It started here')
       break
@@ -119,9 +128,11 @@ export function addStep(plan: TrainPlan, { journey, step }: State) {
       say('No sign of life', doorOf(OPEN_STAGE))
       break
     case 'loads':
-      light(route(FROM_STORAGE), 0.8, 0.02)
-      ride(0, 0.4, 2.4)
-      say('Storage', [0, TOP + 2, STORAGE.z])
+      plan.view.store = true
+      plan.shot = BOTH_SHOT
+      light(route(FROM_STORAGE), 1, 0.012)
+      ride(0, 0.4, 2.6)
+      say('Storage', overBuilding(2))
       names('A healthy server took over')
       break
     case 'again':
