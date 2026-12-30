@@ -29,6 +29,14 @@
   --focus: #0a6f63;
   --hero-glow: radial-gradient(900px 280px at 12% -10%, rgba(10, 111, 99, 0.12), transparent 60%);
   --svg-panel: #f4f7f8;
+  --sender-1: #2a6fd6;
+  --sender-2: #cf8a00;
+  --sender-3: #a82a7c;
+  --sender-4: #12a594;
+  --sender-ink-1: #ffffff;
+  --sender-ink-2: #111111;
+  --sender-ink-3: #ffffff;
+  --sender-ink-4: #111111;
   --svg-chip: #ffffff;
   --nav-pill: color-mix(in srgb, var(--bg-inset) 88%, #ffffff);
   --nav-inset: inset 0 1px 0 rgba(255, 255, 255, 0.72);
@@ -64,6 +72,11 @@
   --focus: #e09f3e;
   --hero-glow: radial-gradient(900px 280px at 12% -10%, rgba(224, 159, 62, 0.12), transparent 60%);
   --svg-panel: #171613;
+  --sender-1: #2f7fe0;
+  --sender-2: #c98d10;
+  --sender-3: #b83a90;
+  --sender-4: #14ab95;
+  --sender-ink-1: #111111;
   --svg-chip: #1e1d1a;
   --nav-pill: #171613;
   --nav-inset: inset 0 1px 0 rgba(242, 237, 228, 0.04);
@@ -2038,4 +2051,255 @@ select {
   margin: 0;
   border-width: 0 0 1px;
   border-radius: 0;
+}
+
+/* Learn, Module 01: follow the data when NIC 3 has a problem */
+.traffic-map {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--svg-panel);
+  padding: 14px 8px;
+}
+
+.traffic-map svg {
+  display: block;
+  width: 100%;
+  max-width: 540px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.traffic-map .preset-row {
+  justify-content: center;
+}
+
+.traffic-key {
+  max-width: 540px;
+  margin: 10px auto 0;
+  padding: 0 10px;
+  font-size: 0.86rem;
+}
+
+.traffic-now {
+  max-width: 540px;
+  min-height: 6.4em;
+  margin: 12px auto 0;
+  padding: 0 10px;
+}
+
+.traffic .rack-now {
+  min-height: 3.2em;
+}
+
+.rack-swatch {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  margin-right: 8px;
+  place-items: center;
+  border-radius: 50%;
+  font: 700 0.8rem 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+.rack-parts {
+  margin-top: 20px;
+}
+
+.rack-parts table {
+  min-width: 0;
+}
+
+.rack-parts td.mono {
+  white-space: nowrap;
+}
+
+.rack-key {
+  display: grid;
+  gap: 4px;
+  padding-left: 28px;
+}
+
+.traffic .hop-list {
+  gap: 2px;
+  margin-top: 14px;
+}
+
+.traffic-table th[scope='row'] {
+  color: var(--text);
+  font-weight: 500;
+  text-align: left;
+}
+
+.traffic .hop-list li {
+  border-radius: 10px;
+  padding: 6px 8px;
+}
+
+.traffic .hop-list li.is-now,
+.traffic tr.is-now {
+  background: var(--accent-soft);
+}
+
+.traffic button {
+  min-height: 44px;
+}
+
+.traffic-block {
+  margin-top: 14px;
+}
+
+.traffic td.is-odd {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.traffic-commands,
+.traffic-proof {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding-left: 20px;
+}
+
+.traffic-proof {
+  padding: 0;
+  list-style: none;
+}
+
+.traffic-commands code {
+  overflow-wrap: anywhere;
+}
+
+.job-head,
+.job-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.job-list {
+  display: grid;
+  gap: 22px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.job-list p {
+  margin: 8px 0 0;
+}
+
+.job-state {
+  flex: none;
+  font-weight: 600;
+}
+
+.job-state.is-stop {
+  color: var(--red);
+}
+
+.job-state.is-slow,
+.job-state.is-retry {
+  color: var(--amber);
+}
+
+.job-track {
+  position: relative;
+  display: flex;
+  height: 38px;
+  margin-top: 12px;
+  border-radius: 6px;
+  background: var(--bg-inset);
+}
+
+.job-track i {
+  border: 2px solid var(--bg-card);
+  border-radius: 7px;
+  overflow: hidden;
+  color: var(--text);
+  font: 600 0.8rem/34px 'IBM Plex Mono', ui-monospace, monospace;
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0.3;
+}
+
+.job-track i.is-on {
+  opacity: 1;
+}
+
+.job-track .is-run {
+  background: color-mix(in srgb, var(--accent-2) 45%, var(--bg-card));
+}
+
+.job-track .is-slow {
+  background: color-mix(in srgb, var(--amber) 55%, var(--bg-card));
+}
+
+.job-track .is-retry {
+  background: var(--amber-soft);
+}
+
+.job-track .is-stop {
+  background: var(--red-soft);
+}
+
+.job-track .is-again {
+  background: var(--chip);
+}
+
+.job-track b {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 3px;
+  margin-left: -1px;
+  background: var(--text);
+}
+
+.job-track .job-fault {
+  background: var(--red);
+}
+
+@media (max-width: 640px) {
+  .traffic .rack-map {
+    margin: 0 -12px;
+    padding: 10px 4px;
+  }
+
+  .job-track .is-stop,
+  .job-track .is-again {
+    font-size: 0;
+  }
+
+  .traffic-table table,
+  .traffic-table tbody,
+  .traffic-table tr,
+  .traffic-table th,
+  .traffic-table td {
+    display: block;
+    min-width: 0;
+  }
+
+  .traffic-table thead {
+    display: none;
+  }
+
+  .traffic-table tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .traffic-table th,
+  .traffic-table td {
+    border: 0;
+    padding: 3px 8px;
+  }
+
+  .traffic-table td::before {
+    content: attr(data-label) ': ';
+    color: var(--muted);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    font-weight: 400;
+  }
 }
