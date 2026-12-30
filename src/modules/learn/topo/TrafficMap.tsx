@@ -54,7 +54,7 @@ export function TrafficMap({ fault, title, text }: { fault: Fault; title: string
   return (
     <div className="viz-stage">
       <div className="traffic-map">
-        {fault === 'dead' ? (
+        {fault === 'down' ? (
           <div className="preset-row" role="group" aria-label="Way out for GPU 3">
             {WAYS.map((item) => (
               <button key={item.id} type="button" aria-pressed={way === item.id} className={way === item.id ? 'active' : undefined} onClick={() => { setWay(item.id); setDistance(0) }}>
@@ -64,8 +64,8 @@ export function TrafficMap({ fault, title, text }: { fault: Fault; title: string
           </div>
         ) : null}
         <svg ref={watch} viewBox={`0 0 ${VIEW.width} ${VIEW.height}`} role="img" aria-label={`${title}. ${route.stops.map((stop) => stop.name).join(', then ')}${route.blocked ? ', and the data stops there' : ''}.`}>
-          <rect x="4" y="222" width="432" height="434" rx="14" fill="none" stroke="var(--line-strong)" />
-          <text x="20" y="642" fill="var(--muted)" fontSize="16">Server 1</text>
+          <rect x="4" y="222" width="432" height="376" rx="14" fill="none" stroke="var(--line-strong)" />
+          <text x="20" y="586" fill="var(--muted)" fontSize="16">Server 1</text>
 
           <g stroke="var(--line-strong)" strokeWidth="2" fill="none">
             {COLUMNS.map((x, column) => (
@@ -102,37 +102,31 @@ export function TrafficMap({ fault, title, text }: { fault: Fault; title: string
               </g>
               <Box x={x} y={Y.leaf} w={92} h={36} text={`Leaf ${column}`} lit={lit(`Leaf switch ${column}`)} />
               <Box x={x} y={Y.nic} w={84} h={48} text={`NIC ${column}`} lit={lit(`NIC ${column}`)} faded={column === 3 && fault === 'dead'} />
-              <Box x={x} y={Y.pcie} w={84} h={32} text={`PCIe ${column}`} lit={lit(`PCIe switch ${column}`)} />
-              <Box x={x} y={Y.gpu} w={88} h={58} text={`GPU ${column}`} lit={lit(`GPU ${column}`)} />
+              <Box x={x} y={Y.gpu} w={88} h={58} text={`GPU ${column}`} lit={lit(`GPU ${column}`)} faded={column === 3 && fault === 'dead'} />
             </g>
           ))}
           <Box x={CPU_X} y={Y.cpu} w={80} h={40} text="CPU 0" lit={lit('CPU 0')} />
           <Box x={CPU_X} y={Y.nvswitch} w={408} h={40} text="NVSwitch chips" lit={lit('NVSwitch')} />
 
-          {fault === 'dead' ? (
-            <g transform={`translate(${COLUMNS[3]} ${Y.pcie - 50})`}>
+          {fault === 'dead' || fault === 'down' ? (
+            <g transform={fault === 'dead' ? `translate(${COLUMNS[3] - 24} ${Y.nic + 46})` : `translate(${COLUMNS[3]} ${Y.nic - 51})`}>
               <circle r="13" fill="var(--red)" />
               <path d="M-6 -6 l12 12 m0 -12 l-12 12" stroke="var(--svg-panel)" strokeWidth="3" />
             </g>
           ) : null}
           {COLUMNS.map((x, column) => {
-            // The labels sit on the side without a CPU wire.
-            const side = column < 2 ? -1 : 1
             const slow = column === 3 && fault === 'slow'
-            const label = { x: x + side * 10, textAnchor: side < 0 ? 'end' : 'start', fontSize: 16, fontFamily: 'IBM Plex Mono, monospace' } as const
+            if (column === 3 && fault === 'dead') return null
             return (
-              <g key={x} fill="var(--green)">
-                {column === 3 && fault === 'dead' ? null : (
-                  <text {...label} y={Y.pcie - 36} fill={slow ? 'var(--red)' : undefined} fontWeight={slow ? 700 : undefined}>{slow ? 'x8' : 'x16'}</text>
-                )}
-                <text {...label} y={Y.gpu - 43}>x16</text>
-              </g>
+              <text key={x} x={x + 10} y={Y.gpu - 44} fontSize="16" fontFamily="IBM Plex Mono, monospace" fill={slow ? 'var(--red)' : 'var(--green)'} fontWeight={slow ? 700 : undefined}>
+                {slow ? 'x8' : 'x16'}
+              </text>
             )
           })}
         </svg>
         <p className="traffic-key muted">
-          x16 is a PCIe link with all 16 lanes, the expected width. x8 is half of that. PCIe 0 to PCIe 3 are the
-            PCIe switches, numbered like the GPUs. The number is not the PCIe generation.
+          x16 is a PCIe link with all 16 lanes, the expected width. x8 is half of that. The NICs have the
+          numbers of their GPUs here. On a DGX H100, the real name of NIC 3 is mlx5_5.
         </p>
         <p className="traffic-now" aria-live={moving ? 'off' : 'polite'}>
           <strong>{route.stops[now].name}</strong>

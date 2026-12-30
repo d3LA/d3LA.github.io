@@ -10,39 +10,47 @@ const FAULTS: Record<Fault, Reading> = {
   healthy: {
     button: 'Nothing, it is healthy',
     title: 'GPU 3 has its own way out',
-    text: 'One GPU, one PCIe switch, one NIC and one leaf switch. This path is called a rail.',
-    label: 'PIX',
+    text: 'One GPU, one NIC and one leaf switch. This path is called a rail.',
+    label: 'PXB',
     width: '16',
     leaf: 'Leaf 3',
   },
   slow: {
-    button: 'Its PCIe link runs slow',
+    button: 'Its PCIe link to GPU 3 is slow',
     title: 'The same label, but slow',
     text: 'The path is the same, so the label is the same. Only the link width shows the problem.',
-    label: 'PIX',
+    label: 'PXB',
     width: '8',
     leaf: 'Leaf 3',
   },
   dead: {
-    button: 'Its PCIe link is dead',
-    title: 'Nothing in the server can reach NIC 3',
-    text: 'That link was its only connection to the server. GPU 3 can still use NIC 2, and there are two ways to get there.',
-    label: 'No PIX NIC for GPU 3',
-    width: 'Missing, or another NIC now has this name',
+    button: 'Its PCIe link to the CPU is dead',
+    title: 'Server 1 loses NIC 3 and GPU 3',
+    text: 'In a DGX H100, CPU 0 reaches GPU 3 only through NIC 3. When this link dies, both are lost and there is no detour. NVLink connects GPU 3 to the other GPUs, but the CPU cannot control it that way. If the link between NIC 3 and GPU 3 dies instead, only GPU 3 is lost.',
+    label: 'GPU 3 and NIC 3 are missing',
+    width: 'GPU 3 is missing',
     leaf: 'Not confirmed',
+  },
+  down: {
+    button: 'Its network link is down',
+    title: 'GPU 3 works, but its own way out is gone',
+    text: 'Inside the server nothing has changed. GPU 3 can still use NIC 2, and there are two ways to get there. A job that starts now leaves NIC 3 out, because NCCL only uses network ports with an active link.',
+    label: 'PXB',
+    width: '16',
+    leaf: 'The port on leaf 3 is down',
   },
   cable: {
     button: 'Its cable is in the wrong port',
     title: 'Everything inside the server looks healthy',
     text: 'The cables of NIC 2 and NIC 3 are swapped. The job runs, but the data of GPU 3 has to change rails in the spine. You only see it when you check which leaf switch is at the other end.',
-    label: 'PIX',
+    label: 'PXB',
     width: '16',
     leaf: 'Leaf 2',
   },
 }
 const CHECKS: { name: keyof Pick<Reading, 'label' | 'width' | 'leaf'>; title: string; command: string; note?: string }[] = [
   { name: 'label', title: 'GPU 3 to NIC 3', command: 'nvidia-smi topo -m' },
-  { name: 'width', title: 'PCIe link width', command: 'cat /sys/class/infiniband/mlx5_3/device/current_link_width' },
+  { name: 'width', title: 'PCIe link width of GPU 3', command: 'nvidia-smi --query-gpu=index,pcie.link.width.current --format=csv' },
   { name: 'leaf', title: 'Other end of the cable', command: 'iblinkinfo', note: ' (InfiniBand)' },
 ]
 
@@ -58,10 +66,10 @@ export function TrafficPaths() {
         </div>
       </div>
       <p className="muted">
-        GPU 3 in Server 1 sends data to GPU 3 in Server 2 through its own network card, NIC 3. Pick a
-        problem and see where the data goes, what the tools show and which jobs stop. A leaf switch is the first network
-        switch after the server. Spine switches connect the leaf switches. Two servers are only an example. The last
-        drawing shows four servers at once, and a real job can use many more.
+        GPU 3 in Server 1 sends data to GPU 3 in Server 2 through its own network card, NIC 3. Both servers are
+        NVIDIA DGX H100. Pick a problem and see where the data goes, what the tools show and which jobs stop. A leaf
+        switch is the first network switch after the server. Spine switches connect the leaf switches. Two servers are
+        only an example. The last drawing shows four servers at once, and a real job can use many more.
       </p>
       <div className="preset-row" role="group" aria-label="What is wrong with NIC 3">
         {(Object.keys(FAULTS) as Fault[]).map((id) => (
@@ -76,9 +84,10 @@ export function TrafficPaths() {
       <article className="card traffic-block">
         <h3>What the tools show</h3>
         <p className="muted">
-          In topo -m, a slow link and a wrong cable look the same as a healthy NIC 3. A dead link takes
-          the card out of the list. The other cards can then get new names, so mlx5_3 can be a healthy card.
-          Count the NICs first. None of these three problems turns PIX into another label.
+          In topo -m, only the dead PCIe link looks different, because GPU 3 and NIC 3 drop out of the list. The
+          other cards can then get new names and numbers, so count the GPUs and NICs first. PXB means that the data
+          passes more than one PCIe bridge and no CPU. In a server where GPU 3 and its NIC share one PCIe switch,
+          the healthy label is PIX.
         </p>
         <div className="table-scroll traffic-table" tabIndex={0} role="region" aria-label="Readings for each problem">
           <table>
@@ -114,7 +123,7 @@ export function TrafficPaths() {
         </ul>
         <p className="muted">
           <span className="evidence-label is-inferred">inferred</span> We worked these readings out from
-          how the tools work. We could not confirm what iblinkinfo shows when the PCIe link of a NIC is dead.
+          how the tools work. We could not confirm what iblinkinfo shows when the PCIe link of a NIC is dead. The label PXB comes from a real reading.
         </p>
       </article>
 
@@ -141,9 +150,20 @@ export function TrafficPaths() {
             <a href="https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/env.html">NCCL settings</a>
           </li>
           <li>
-            <span className="evidence-label is-documented">documented</span> Four NVSwitch chips connect the
-            eight GPUs of the server.{' '}
-            <a href="https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html">DGX H100 user guide</a>
+            <span className="evidence-label is-documented">documented</span> In a DGX H100, each CPU connects to four
+            NICs and each NIC connects to one GPU, with no separate PCIe switch between them. Four NVSwitch chips
+            connect the eight GPUs.{' '}
+            <a href="https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html">DGX H100 user guide, system topology</a>
+          </li>
+          <li>
+            <span className="evidence-label is-documented">documented</span> On a DGX H100, topo -m shows PXB between
+            each GPU and its own NIC, and GPU 3 belongs to mlx5_5. This is one reading from one lab.{' '}
+            <a href="https://www.juniper.net/documentation/us/en/software/jvd/jvd-ai-dc-apstra-nvidia-weka/nvidia_configuration.html">Juniper lab guide</a>
+          </li>
+          <li>
+            <span className="evidence-label is-documented">documented</span> When a job starts, NCCL skips every
+            network port without an active link.{' '}
+            <a href="https://github.com/NVIDIA/nccl/blob/master/src/transport/net_ib/init.cc">NCCL source code</a>
           </li>
           <li>
             <span className="evidence-label is-documented">documented</span> A cable in the wrong port is a
@@ -161,15 +181,16 @@ export function TrafficPaths() {
             <a href="https://github.com/NVIDIA/nccl/blob/master/src/transport/net.cc">NCCL source code</a>
           </li>
           <li>
-            <span className="evidence-label is-inferred">inferred</span> The readings for a slow, a dead and a
-            swapped link, that a dead PCIe link leads to the same 30 seconds, what each job does then and which
-            transfers in the rack are late. Nothing here was tested on a real server.
+            <span className="evidence-label is-inferred">inferred</span> That NIC 3 passes the PCIe data of GPU 3 on, so
+            the server loses GPU 3 with a dead PCIe link and keeps it when only the network link is down. Also the
+            readings for each problem, what each job does then and which transfers in the rack are late. Nothing here
+            was tested on a real server.
           </li>
           <li>
             <span className="evidence-label is-inferred">inferred</span> The drawing is simplified. It leaves
             out CPU 1 with GPU 4 to GPU 7, which are on the same NVSwitch chips, and it draws the four chips
             as one bar. Speeds are not to scale. Server 2 stands for any
-            server on the same leaf switches. Real servers can share one PCIe switch between several GPUs and NICs.
+            server on the same leaf switches. Servers from other makers can be wired differently.
             Which GPU takes over for GPU 3 is an example. The order in the rack, from each server to the next one, is an example too.
           </li>
         </ul>

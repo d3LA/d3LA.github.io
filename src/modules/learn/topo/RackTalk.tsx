@@ -12,13 +12,18 @@ const STORY: Record<Fault, { title: string; text: string; mark: string }> = {
   },
   slow: {
     title: 'One slow link, and 32 GPUs wait',
-    text: 'NIC 3 of Server 1 takes part in 2 of the 32 transfers. One comes in from Server 4 and one goes out to Server 2. Both of those servers are healthy. Both late transfers use leaf switch 3 and NIC 3 of Server 1 with its cable. Two other transfers on that leaf switch are on time, so the fault is on the side of Server 1.',
-    mark: 'The thick red frame is the NIC with the fault. A box with a thin red frame is healthy, but one of its transfers is late.',
+    text: 'The PCIe link between NIC 3 and GPU 3 of Server 1 is slow. It takes part in 2 of the 32 transfers. One comes in from Server 4 and one goes out to Server 2. Both of those servers are healthy. Two other transfers on leaf switch 3 are on time, so the fault is on the side of Server 1.',
+    mark: 'A box with a thin red frame is healthy, but one of its transfers is late.',
   },
   dead: {
+    title: 'GPU 3 of Server 1 is lost, and the job stops',
+    text: 'CPU 0 reaches GPU 3 only through NIC 3, so the server loses both. GPU 3 cannot send to Server 2, and the data from Server 4 cannot reach it. The other 30 transfers arrive, but the next step needs all 32. The job usually starts again without Server 1.',
+    mark: 'A dashed red frame is a lost part. A box with a thin red frame is healthy, but one of its transfers never arrives.',
+  },
+  down: {
     title: 'NIC 2 of Server 1 now works for two GPUs',
-    text: 'The job started again without NIC 3. To send, GPU 3 of Server 1 hands its data to GPU 2 over NVLink. To receive, it gets its data from NIC 2 through CPU 0. Server 2 and Server 4 still use their own NIC 3, so this data also has to change rails in the spine. GPU 2 and GPU 3 share NIC 2, and that makes 4 of the 32 transfers late.',
-    mark: 'The dashed red frame is the NIC with the fault. The thick red lines are the detour through the spine. A box with a thin red frame is healthy, but one of its transfers is late.',
+    text: 'The job started again without the network link of NIC 3. To send, GPU 3 of Server 1 hands its data to GPU 2 over NVLink. To receive, it gets its data from NIC 2 through CPU 0 and NIC 3, because NIC 3 still passes PCIe data on. Server 2 and Server 4 still use their own NIC 3, so this data also has to change rails in the spine. GPU 2 and GPU 3 share NIC 2, and that makes 4 of the 32 transfers late.',
+    mark: 'The dashed red line is the cable without a link. The thick red lines are the detour through the spine. A box with a thin red frame is healthy, but one of its transfers is late.',
   },
   cable: {
     title: 'Two swapped cables send 4 transfers through the spine',
@@ -33,9 +38,11 @@ const PARTS: { name: string; server: number; unit?: string; drawn: boolean }[] =
   { name: 'NVSwitch chips', server: 4, drawn: true },
   { name: 'CPUs with 56 cores each', server: 2, drawn: true },
   { name: 'NICs for the GPUs, 400 Gb/s each', server: 8, drawn: true },
-  { name: 'NICs for storage and management, two ports each', server: 2, drawn: false },
+  { name: 'PCIe switches', server: 3, drawn: true },
+  { name: 'NICs for storage and management, two ports each', server: 2, drawn: true },
+  { name: 'Network card for management, 100 Gb/s', server: 1, drawn: false },
   { name: 'Memory of the CPUs', server: 2, unit: 'TB', drawn: false },
-  { name: 'Flash drives for data', server: 8, drawn: false },
+  { name: 'Flash drives for data', server: 8, drawn: true },
   { name: 'Boot drives', server: 2, drawn: false },
   { name: 'Power supplies', server: 6, drawn: false },
   { name: 'Power at most', server: 10.2, unit: 'kW', drawn: false },
@@ -47,7 +54,7 @@ type PlayerProps = { fault: Fault; full: boolean; only: number | null; onFollow:
 /** The drawing with its own clock, so that a new frame redraws nothing else. */
 function RackPlayer({ fault, full, only, onFollow, title }: PlayerProps) {
   const [clock, setClock] = useState(0)
-  const layout = full ? FULL : fault === 'dead' ? SIMPLE_CPU : SIMPLE
+  const layout = full ? FULL : fault === 'down' ? SIMPLE_CPU : SIMPLE
   const transfers = useMemo(() => transfersFor(layout, fault), [layout, fault])
   const [lastTransfers, setLastTransfers] = useState(transfers)
   if (lastTransfers !== transfers) {
@@ -55,7 +62,8 @@ function RackPlayer({ fault, full, only, onFollow, title }: PlayerProps) {
     setClock(0)
   }
 
-  const end = Math.max(...transfers.map((transfer) => transfer.seconds))
+  const lost = transfers.filter((transfer) => transfer.seconds === Infinity).length
+  const end = Math.max(...transfers.map((transfer) => transfer.seconds).filter(Number.isFinite))
   const { watch, moving, still, play } = useDrawingClock((seconds) => setClock((old) => (old > HOLD + end + REST ? 0 : old + seconds)))
   // Without motion the step is shown at the moment when the late transfers are still on their way.
   const now = still ? layout.trip : clock - HOLD
@@ -64,12 +72,16 @@ function RackPlayer({ fault, full, only, onFollow, title }: PlayerProps) {
   const late = transfers.length - arrived
   const status =
     now <= 0
-      ? 'Every GPU has data for the next server.'
+      ? lost
+        ? 'GPU 3 of Server 1 is lost. The other 31 GPUs have data for the next server.'
+        : 'Every GPU has data for the next server.'
       : late === 0
         ? 'All 32 have arrived. The next step can start.'
         : arrived === 0
-          ? 'All 32 transfers are on their way.'
-          : `${arrived} have arrived. All 32 GPUs wait for the last ${late}.`
+          ? `${lost ? '31' : 'All 32'} transfers are on their way.`
+          : late === lost
+            ? `${arrived} have arrived. The other ${lost} never will, so the job stops.`
+            : `${arrived} have arrived. All 32 GPUs wait for the last ${late}.`
 
   function nextMoment() {
     const next = [0.2, 0.5, 0.8].map((part) => part * layout.trip).concat(layout.trip, end).find((moment) => moment > now + 0.01)
@@ -143,15 +155,19 @@ export function RackTalk({ fault, names, onPick }: { fault: Fault; names: Record
           </div>
           <RackPlayer fault={fault} full={full} only={only} onFollow={setOnly} title={STORY[fault].title} />
           <ul className="traffic-key rack-key muted">
-            <li>{full ? 'NIC, PCIe switch and GPU with the same number belong together. This is one rail.' : 'Each small box is one GPU with its own NIC.'}</li>
+            <li>{full ? 'Each NIC connects straight to the GPU with the same number. This is one rail.' : 'Each small box is one GPU with its own NIC.'}</li>
             <li>The number and the color of a dot show which server sent it. A GPU takes that color when the data has arrived.</li>
             <li>{full ? 'Green is NVLink. It connects every GPU to all four NVSwitch chips.' : 'The green line in each server is NVLink with the NVSwitch chips.'}</li>
-            {full ? <li>The dashed lines are the PCIe links to the CPUs. {fault === 'dead' ? 'Only the data that arrives for GPU 3 of Server 1 uses them.' : 'The data of this step does not use them.'}</li> : null}
-            {full ? <li>The short line between CPU 1 and CPU 0 is the link between the two processors.</li> : null}
-            {full && (fault === 'dead' || fault === 'cable') ? <li>Spine switch 2 is an example. The data can take any of the four spine switches.</li> : null}
-            {full && fault === 'dead' ? <li>NVLink spreads the data over all four NVSwitch chips. We draw only one of them on the way.</li> : null}
-            {fault === 'dead' && !full ? <li>The dashed lines are the PCIe links of CPU 0 in Server 1. Data that arrives for GPU 3 goes through this CPU. The other CPUs are not drawn in this view.</li> : null}
-            {fault === 'healthy' ? null : <li>A dot with a red ring around it arrives late. {STORY[fault].mark}</li>}
+            {full ? <li>The dashed lines are the PCIe links of the CPUs. A CPU reaches a GPU only through the NIC of that GPU. {fault === 'down' ? 'Only the data that arrives for GPU 3 of Server 1 uses them.' : 'The data of this step does not use them.'}</li> : null}
+            {full ? <li>A, B and C are PCIe switches. A and B connect four data drives (D) and a network card for storage and management (S). C connects CPU 0 to the NVSwitch chips.</li> : null}
+            {full && fault === 'slow' ? <li>The thick red line is the slow PCIe link.</li> : null}
+            {!full && fault === 'slow' ? <li>The thick red frame is the GPU with the slow PCIe link.</li> : null}
+            {full && fault === 'dead' ? <li>The red cross is the dead PCIe link.</li> : null}
+            {full ? <li>The short line between CPU 0 and CPU 1 is the link between the two processors.</li> : null}
+            {full && (fault === 'down' || fault === 'cable') ? <li>Spine switch 2 is an example. The data can take any of the four spine switches.</li> : null}
+            {full && fault === 'down' ? <li>NVLink spreads the data over all four NVSwitch chips. We draw only one of them on the way.</li> : null}
+            {fault === 'down' && !full ? <li>The dashed lines are the PCIe links of CPU 0 in Server 1. Data that arrives for GPU 3 goes through this CPU. The other CPUs are not drawn in this view.</li> : null}
+            {fault === 'healthy' ? null : <li>A dot with a red ring around it {fault === 'dead' ? 'never arrives' : 'arrives late'}. {STORY[fault].mark}</li>}
           </ul>
         </div>
         <aside className="card">
@@ -162,7 +178,7 @@ export function RackTalk({ fault, names, onPick }: { fault: Fault; names: Record
             clusters add more of these groups and connect them through the spine.
           </p>
           <p className="muted">
-            <span className="evidence-label is-inferred">inferred</span> Which transfers are late is our conclusion.
+            <span className="evidence-label is-inferred">inferred</span> Which transfers are late or lost is our conclusion.
           </p>
         </aside>
       </div>
@@ -199,12 +215,12 @@ export function RackTalk({ fault, names, onPick }: { fault: Fault; names: Record
             </li>
             <li>A group is made for 32 servers. NVIDIA leaves one out to make room for the cables of the network manager.</li>
             <li>
-              We draw one PCIe switch for each GPU and NIC. Real servers differ.
-              The one that Meta describes has four larger PCIe switches.
+              The wiring follows NVIDIA&apos;s drawing of the DGX H100. Servers from other makers can differ. The one that
+              Meta describes has four large PCIe switches.
             </li>
           </ul>
           <p className="muted">
-            <span className="evidence-label is-documented">documented</span> Parts of one server from the{' '}
+            <span className="evidence-label is-documented">documented</span> Parts and wiring of one server from the{' '}
             <a href="https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html">DGX H100 user guide</a>, switches and
             cables from <a href="https://docs.nvidia.com/dgx-superpod/reference-architecture-scalable-infrastructure-h100/latest/network-fabrics.html">DGX SuperPOD</a>, four
             PCIe switches from <a href="https://www.opencompute.org/documents/grand-teton-switch-tray-specification-v1-0-pdf/">Meta</a>. The rack column is four times one server.
