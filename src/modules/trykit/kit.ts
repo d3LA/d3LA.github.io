@@ -61,7 +61,8 @@ export function readVerdict({ code, report }: Run): Verdict {
   const word = report.match(/^(?:(?:NODE|NVLINK) \S+\s+TRIAGE|THROTTLE)\s+([A-Z]+)/)?.[1]
   if (!word) return { word: 'NOT READ', tone: 'watch', action: report.trim().split('\n').at(-1) ?? '' }
   const action = report.match(/^ACTION\s+(.+)$/m)?.[1] ?? ''
-  const watch = word === 'WARN' || action.startsWith('watch')
+  // UNKNOWN (exit 3) is a gap in the reading. It asks for another reading or a healthy copy.
+  const watch = word === 'WARN' || word === 'UNKNOWN' || action.startsWith('watch')
   return { word, tone: watch ? 'watch' : code === 0 ? 'good' : 'bad', action }
 }
 

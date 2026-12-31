@@ -58,7 +58,7 @@ export function NodeReadings() {
           onClick={() => setActive('faulted')}
         >
           <p className="module-tag">GPU 3 ↔ NIC 3 = {RAIL_LINK} · FAULTED RAIL</p>
-          <h3>Matched pair that must read PIX</h3>
+          <h3>Matched pair that should read PIX in this server</h3>
           <p className="muted">
             GPU 3 and NIC 3 should share one PCIe Gen5 switch. Here the card
             for NIC 3 was plugged into another slot on the same CPU.
