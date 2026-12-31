@@ -141,6 +141,13 @@ select {
   font: inherit;
 }
 
+/* Two quick taps press a button twice and do not zoom the page. */
+button,
+select,
+summary {
+  touch-action: manipulation;
+}
+
 .skip-link {
   position: absolute;
   left: 12px;
@@ -907,13 +914,39 @@ h2 {
 .tl-wait { background: var(--red); }
 .tl-sync { background: var(--accent-2); }
 
-.tl-playhead {
+/* As wide as the step, so that moving it by its own width moves the playhead from the start. */
+.tl-run {
   position: absolute;
-  top: -4px;
-  bottom: -4px;
-  width: 2px;
-  background: var(--text);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bg) 40%, transparent);
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-right: 2px solid var(--text);
+}
+
+/* One training step. It plays once, after the reader presses Play. */
+.step-bar {
+  transform-box: fill-box;
+  transform-origin: left;
+}
+
+.one-step:not(.done) .step-bar {
+  animation: step-grow linear both;
+}
+
+.one-step:not(.done) .step-run {
+  animation: step-run linear both;
+}
+
+.one-step.paused :is(.step-bar, .step-run) {
+  animation-play-state: paused;
+}
+
+@keyframes step-grow {
+  from { transform: scaleX(0); }
+}
+
+@keyframes step-run {
+  from { transform: translateX(var(--from, -100%)); }
 }
 
 .tl-barrier {

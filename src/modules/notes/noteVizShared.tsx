@@ -77,9 +77,9 @@ export function NoteFigure({
     <figure className="note-visual">
       <p className="kicker">{kicker}</p>
       <h3>{title}</h3>
-      {controls}
       <p className="viz-hint">{hint}</p>
       <div className="viz-wrap">{children}</div>
+      {controls}
       {caption ? <figcaption className="muted">{caption}</figcaption> : null}
     </figure>
   )
@@ -95,13 +95,12 @@ export function ModeToggle({
   onChange: (id: string) => void
 }) {
   return (
-    <div className="scenario-row" role="tablist" aria-label="Diagram mode">
+    <div className="scenario-row" role="group" aria-label="Diagram mode">
       {options.map((option) => (
         <button
           key={option.id}
           type="button"
-          role="tab"
-          aria-selected={value === option.id}
+          aria-pressed={value === option.id}
           className={value === option.id ? 'active' : undefined}
           onClick={() => onChange(option.id)}
         >

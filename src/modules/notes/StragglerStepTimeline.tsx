@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { EvidencePanel } from '../../components/EvidencePanel'
 import { FULL_CLOCK, HEALTHY, THERMAL, stepIncrease } from '../../data/faults'
-import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
+import { PLAY_TEXT, slowed, useOneStep } from '../../hooks/useOneStep'
 import { MONO, ModeToggle, NoteFigure } from './noteVizShared'
 
 const healthyMs = HEALTHY.step.total_ms
@@ -22,34 +22,12 @@ type Mode = 'healthy' | 'throttled'
 
 export function StragglerStepTimeline() {
   const [mode, setMode] = useState<Mode>('throttled')
-  const reduced = usePrefersReducedMotion()
-  const [playMs, setPlayMs] = useState(0)
-  const playRef = useRef(0)
+  const { run, toggle, reset, onAnimationEnd } = useOneStep()
   const throttled = mode === 'throttled'
   const stepMs = throttled ? slowMs : healthyMs
   const stragglerComputeEnd = throttled ? slowComputeMs : computeMs
   const syncStart = stragglerComputeEnd
   const syncEnd = stepMs
-  const shownMs = reduced ? stepMs : Math.min(playMs, stepMs)
-
-  useEffect(() => {
-    if (reduced) return
-    playRef.current = 0
-    let raf = 0
-    let last = performance.now()
-    const loopMs = stepMs + 18
-    const tick = (now: number) => {
-      const dt = now - last
-      last = now
-      playRef.current = (playRef.current + Math.max(0, dt) / 16) % loopMs
-      setPlayMs(Math.min(playRef.current, stepMs))
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [reduced, stepMs])
-
-  const headX = xAt(shownMs)
   const ticks = [0, computeMs, healthyMs, slowComputeMs, slowMs]
 
   return (
@@ -57,21 +35,27 @@ export function StragglerStepTimeline() {
       kicker="Visual 01 · Straggler step timeline"
       title={`Healthy ${healthyMs} ms step vs GPU 7 throttled at ${slowClock} MHz`}
       controls={
-        <ModeToggle
-          value={mode}
-          onChange={(id) => {
-            setMode(id as Mode)
-            playRef.current = 0
-            setPlayMs(0)
-          }}
-          options={[
-            { id: 'healthy', label: `Healthy (${healthyMs} ms step)` },
-            {
-              id: 'throttled',
-              label: `GPU 7 Throttled at ${slowClock} MHz (${slowMs} ms step)`,
-            },
-          ]}
-        />
+        <>
+          <ModeToggle
+            value={mode}
+            onChange={(id) => {
+              setMode(id as Mode)
+              reset()
+            }}
+            options={[
+              { id: 'healthy', label: `Healthy (${healthyMs} ms step)` },
+              {
+                id: 'throttled',
+                label: `GPU 7 Throttled at ${slowClock} MHz (${slowMs} ms step)`,
+              },
+            ]}
+          />
+          <div className="toolbar">
+            <button className="btn" type="button" onClick={toggle}>
+              {PLAY_TEXT[run]}
+            </button>
+          </div>
+        </>
       }
       caption={
         <>
@@ -90,6 +74,8 @@ export function StragglerStepTimeline() {
             ? `GPU 7 throttled timeline stretching the training step to ${slowMs} ms`
             : `Healthy ${healthyMs} ms training step with all eight GPUs finishing compute together`
         }
+        className={`one-step ${run}`}
+        onAnimationEnd={onAnimationEnd}
         style={{ width: '100%', height: 'auto', display: 'block' }}
       >
         <rect x="20" y="16" width="1040" height="328" rx="18" fill="var(--svg-panel)" stroke="var(--line)" />
@@ -98,9 +84,6 @@ export function StragglerStepTimeline() {
           {throttled
             ? `GPU 7 at ${slowClock} MHz · ${slowMs} ms step`
             : `All 8 GPUs at ${FULL_CLOCK} MHz · ${healthyMs} ms step`}
-        </text>
-        <text x="1040" y="48" textAnchor="end" fill="var(--muted)" fontSize="12" fontFamily={MONO}>
-          t = {shownMs.toFixed(0)} ms
         </text>
 
         {[
@@ -195,12 +178,15 @@ export function StragglerStepTimeline() {
         ))}
 
         <line
-          x1={headX}
+          x1={xAt(stepMs)}
           y1="70"
-          x2={headX}
+          x2={xAt(stepMs)}
           y2="214"
           stroke="var(--text)"
           strokeWidth="2"
+          className="step-run"
+          data-last
+          style={{ '--from': `${xAt(0) - xAt(stepMs)}px`, animationDuration: slowed(stepMs) } as CSSProperties}
         />
 
         <line x1={PLOT_X} y1="248" x2={PLOT_X + PLOT_W} y2="248" stroke="var(--line-strong)" />
