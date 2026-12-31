@@ -1,59 +1,38 @@
-import { useEffect, useRef, useState } from 'react'
-import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion'
+import type { CSSProperties } from 'react'
 
 type Props = {
   d: string
   color: string
-  duration?: number
+  /** How long one trip takes on the screen. Without it, every dot moves at the same speed. */
+  ms?: number
+  /** Set on the trip that ends the run when more than one dot moves. */
+  last?: boolean
 }
 
-export function PacketPath({ d, color, duration = 1600 }: Props) {
-  const pathRef = useRef<SVGPathElement>(null)
-  const reduced = usePrefersReducedMotion()
-  const [point, setPoint] = useState({ x: 0, y: 0 })
-  const [trail, setTrail] = useState({ x: 0, y: 0 })
+function lengthOf(d: string): number {
+  const at = d.match(/[\d.]+/g)?.map(Number) ?? []
+  let length = 0
+  for (let i = 2; i < at.length; i += 2) length += Math.hypot(at[i] - at[i - 2], at[i + 1] - at[i - 1])
+  return length
+}
 
-  useEffect(() => {
-    const path = pathRef.current
-    if (!path || !d) return
-    if (reduced) {
-      const mid = path.getPointAtLength(path.getTotalLength() * 0.5)
-      setPoint({ x: mid.x, y: mid.y })
-      setTrail({ x: mid.x, y: mid.y })
-      return
-    }
-
-    let raf = 0
-    const start = performance.now()
-
-    const tick = (now: number) => {
-      const length = path.getTotalLength()
-      const t = ((now - start) % duration) / duration
-      const head = path.getPointAtLength(t * length)
-      const tail = path.getPointAtLength(((t + 0.92) % 1) * length)
-      setPoint({ x: head.x, y: head.y })
-      setTrail({ x: tail.x, y: tail.y })
-      raf = requestAnimationFrame(tick)
-    }
-
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [d, duration, reduced])
-
+/**
+ * The way the data takes, with a dot that goes along it once. It waits at the end of the way until
+ * the drawing plays (see useOneStep). The dot is a very short dash with round ends, moved by CSS.
+ */
+export function PacketPath({ d, color, ms, last = true }: Props) {
+  const length = lengthOf(d)
+  // The speed is for the eye and is not a measurement. The dot stops just before the last part.
+  const style = {
+    '--end': 9 / length - 1,
+    animationDuration: `${ms ?? Math.max(900, Math.round(length * 1.6))}ms`,
+  } as CSSProperties
+  const dot = { d, pathLength: 1, fill: 'none', stroke: color, className: 'path-dot', style }
   return (
     <>
-      <path
-        ref={pathRef}
-        d={d}
-        fill="none"
-        stroke={color}
-        strokeWidth="3.4"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-      <circle cx={trail.x} cy={trail.y} r="4" fill={color} opacity="0.35" />
-      <circle cx={point.x} cy={point.y} r="6.5" fill={color} />
-      <circle cx={point.x} cy={point.y} r="11" fill={color} opacity="0.18" />
+      <path d={d} fill="none" stroke={color} strokeWidth="3.4" strokeLinejoin="round" strokeLinecap="round" />
+      <path {...dot} strokeWidth="22" opacity="0.18" />
+      <path {...dot} strokeWidth="13" data-last={last ? '' : undefined} />
     </>
   )
 }

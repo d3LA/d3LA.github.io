@@ -937,7 +937,31 @@ h2 {
   animation: step-run linear both;
 }
 
-.one-step.paused :is(.step-bar, .step-run) {
+/* A dash without length and with round ends is a dot. PacketPath.tsx says where it rests. */
+.path-dot {
+  stroke-dasharray: 0 2;
+  stroke-dashoffset: var(--end);
+  stroke-linecap: round;
+}
+
+.one-step:not(.done) .path-dot {
+  animation: path-dot linear both;
+}
+
+@keyframes path-dot {
+  from { stroke-dashoffset: 0; }
+}
+
+.play-row {
+  align-items: center;
+}
+
+/* The drawing and its buttons stay together when the steps move below them on a phone. */
+.viz-main {
+  min-width: 0;
+}
+
+.one-step.paused :is(.step-bar, .step-run, .path-dot) {
   animation-play-state: paused;
 }
 
@@ -1260,7 +1284,11 @@ select {
 }
 
 .fan-rotor.spin {
-  animation: spin 1.1s linear infinite;
+  animation: spin 1.1s linear infinite paused;
+}
+
+.one-step.playing .fan-rotor.spin {
+  animation-play-state: running;
 }
 
 @keyframes spin {
