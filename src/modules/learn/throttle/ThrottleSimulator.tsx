@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useState } from 'react'
 import { EvidencePanel } from '../../../components/EvidencePanel'
 import { FACTS, SMI_COMMAND, powerText, smiOutput } from '../../../data/faults'
-import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion'
+import { PLAY_TEXT, slowed, useOneStep } from '../../../hooks/useOneStep'
 import { DrainTriage } from './DrainTriage'
 import { FloorTriageTable, PowerCalculator } from './PowerCalculator'
 import { scenarios, type GpuState, type Scenario } from './scenarios'
@@ -29,42 +29,22 @@ function gpuFill(state: GpuState): string {
 
 export function ThrottleSimulator() {
   const [scenarioId, setScenarioId] = useState<Scenario['id']>('healthy')
-  const [playing, setPlaying] = useState(true)
-  const [playMs, setPlayMs] = useState(0)
-  const reduced = usePrefersReducedMotion()
+  const { run, atMs, toggle, reset, onAnimationEnd } = useOneStep()
   const scenario = scenarios.find((item) => item.id === scenarioId) ?? scenarios[0]
-  const playRef = useRef(0)
-
-  useEffect(() => {
-    if (!playing || reduced) return
-    let raf = 0
-    let last = performance.now()
-    const loopMs = scenario.step.total_ms + 16
-    const tick = (now: number) => {
-      const dt = now - last
-      last = now
-      const step = Math.max(0, dt) / 18
-      playRef.current = (playRef.current + step) % loopMs
-      setPlayMs(Math.max(0, playRef.current))
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [playing, reduced, scenario.step.total_ms])
 
   const maxCompute = Math.max(...scenario.computeMs)
   const sync = scenario.step.sync_ms
   const windowMs = maxCompute + sync + 8
-  const head = Math.min(playMs, windowMs)
-  const atBarrier = head >= maxCompute
-
-  const fanClass = useMemo(
-    () => (playing && !reduced ? 'fan-rotor spin' : 'fan-rotor'),
-    [playing, reduced],
+  const atBarrier = atMs >= maxCompute
+  const fanClass = run === 'playing' ? 'fan-rotor spin' : 'fan-rotor'
+  const playButton = (
+    <button className="btn" type="button" onClick={toggle}>
+      {PLAY_TEXT[run]}
+    </button>
   )
 
   return (
-    <section>
+    <section className={`one-step ${run}`} onAnimationEnd={onAnimationEnd}>
       <p className="kicker">Module 02</p>
       <h2>8-GPU H100/H200 power and thermal throttling tray</h2>
       <p className="muted">
@@ -72,31 +52,6 @@ export function ThrottleSimulator() {
         PSU shelf, PDB → 54V/12V rails → VRM, BMC/CPLD, Fleet Power Manager and
         a synchronized All-Reduce straggler barrier.
       </p>
-
-      <div className="toolbar">
-        <button className="btn" type="button" onClick={() => setPlaying((value) => !value)}>
-          {playing ? 'Pause' : 'Play'}
-        </button>
-        <span className="metric muted">
-          t = {head.toFixed(0)} ms · {atBarrier ? 'All-Reduce barrier' : 'compute'}
-        </span>
-      </div>
-      <div className="scenario-row">
-        {scenarios.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={scenarioId === item.id ? 'active' : undefined}
-            onClick={() => {
-              setScenarioId(item.id)
-              playRef.current = 0
-              setPlayMs(0)
-            }}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
 
       <p className="viz-hint">Swipe sideways to see the full HGX tray from the cold aisle to the hot aisle.</p>
       <div className="viz-wrap">
@@ -162,9 +117,7 @@ export function ThrottleSimulator() {
             const x = 32 + col * 232
             const y = 190 + row * 86
             const compute = scenario.computeMs[index]
-            const progress = Math.max(0, Math.min(1, compute > 0 ? head / compute : 0))
-            const waiting = head > compute && head < maxCompute
-            const syncing = head >= maxCompute
+            const waiting = atMs >= compute && atMs < maxCompute
             return (
               <g key={`tray-gpu-${index}`}>
                 <rect
@@ -189,10 +142,13 @@ export function ThrottleSimulator() {
                 <rect
                   x={x + 10}
                   y={y + 56}
-                  width={Math.max(0, 200 * (syncing ? 1 : progress))}
+                  width="200"
                   height="6"
                   rx="3"
-                  fill={waiting ? 'var(--red)' : syncing ? 'var(--accent-2)' : 'var(--accent)'}
+                  className="step-bar"
+                  data-ms={compute}
+                  style={{ animationDuration: slowed(compute) }}
+                  fill={waiting ? 'var(--red)' : atBarrier ? 'var(--accent-2)' : 'var(--accent)'}
                 />
               </g>
             )
@@ -278,6 +234,29 @@ export function ThrottleSimulator() {
         </svg>
       </div>
 
+      <div className="scenario-row">
+        {scenarios.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={scenarioId === item.id}
+            className={scenarioId === item.id ? 'active' : undefined}
+            onClick={() => {
+              setScenarioId(item.id)
+              reset()
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div className="toolbar">
+        {playButton}
+        <span className="metric muted" role="status" style={{ alignSelf: 'center' }}>
+          {run === 'done' ? `Step done after ${maxCompute + sync} ms` : atBarrier ? 'All-Reduce' : 'Compute'}
+        </span>
+      </div>
+
       <pre className="learn-log">{scenarioLog(scenario)}</pre>
 
       <article className="card" style={{ marginTop: 12 }}>
@@ -316,7 +295,11 @@ export function ThrottleSimulator() {
                     }}
                   />
                   <span className="tl-barrier" style={{ left: `${maxCompute * scale}%` }} />
-                  <span className="tl-playhead" style={{ left: `${head * scale}%` }} />
+                  <span
+                    className="tl-run step-run"
+                    data-last
+                    style={{ width: `${(maxCompute + sync) * scale}%`, animationDuration: slowed(maxCompute + sync) }}
+                  />
                 </div>
                 <span className="metric muted">{compute} ms</span>
               </div>
@@ -329,6 +312,7 @@ export function ThrottleSimulator() {
           <span><i className="swatch" style={{ background: 'var(--accent-2)' }} />All-Reduce</span>
           <span><i className="swatch" style={{ background: 'var(--amber)' }} />barrier</span>
         </div>
+        <div className="toolbar">{playButton}</div>
       </section>
 
       <PowerCalculator />
