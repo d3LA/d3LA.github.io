@@ -8,22 +8,28 @@ function visualIds(visual?: string | string[]): string[] {
   return Array.isArray(visual) ? visual : [visual]
 }
 
+/** The footnote mark, or a link written as [words](https://address). */
+const NOTE_MARKS = /(¹|\[[^\]]+\]\(https:[^)]+\))/
+
 function NoteProse({ text }: { text: string }) {
-  const parts = text.split('¹')
-  return (
-    <>
-      {parts.map((part, index) => (
-        <span key={`${index}-${part.slice(0, 24)}`}>
-          {part}
-          {index < parts.length - 1 ? (
-            <sup>
-              <a href="#note-footnote">1</a>
-            </sup>
-          ) : null}
-        </span>
-      ))}
-    </>
-  )
+  return text.split(NOTE_MARKS).map((part, index) => {
+    const key = `${index}-${part.slice(0, 24)}`
+    if (part === '¹') {
+      return (
+        <sup key={key}>
+          <a href="#note-footnote">1</a>
+        </sup>
+      )
+    }
+    const link = part.match(/^\[(.+)\]\((https:.+)\)$/)
+    return link ? (
+      <a key={key} href={link[2]}>
+        {link[1]}
+      </a>
+    ) : (
+      <span key={key}>{part}</span>
+    )
+  })
 }
 
 export function NotesIndex() {

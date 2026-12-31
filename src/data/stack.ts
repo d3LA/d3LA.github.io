@@ -168,7 +168,7 @@ const L1_SMI_PROOF: ProofCommand = {
 const L2_PROOF: ProofCommand = {
   command: 'nvidia-smi topo -m',
   output: HEALTHY.topology,
-  lookFor: 'Verify all-to-all NV18 and 1:1 PIX for GPU i ↔ NIC i.',
+  lookFor: 'Verify all-to-all NV18 and at least one PIX or PXB NIC for every GPU.',
 }
 
 const L3_PROOF: ProofCommand = {
@@ -270,7 +270,7 @@ export const STACK_LAYERS: StackLayer[] = [
       'The NVSwitch mesh inside the tray and the PCIe Gen5 rails connecting each GPU to its matched 400 Gb/s InfiniBand or RoCE NIC for GPUDirect RDMA.',
     specs: [
       { label: 'NV18', value: '4x 64-port NVSwitch · 900 GB/s' },
-      { label: 'Expected rail', value: 'PIX GPUDirect RDMA on GPU i ↔ NIC i' },
+      { label: 'Expected rail', value: 'At least one NIC at PIX or PXB for every GPU' },
       { label: 'Normal NUMA', value: 'GPU 0 ↔ NIC 4 = SYS' },
       { label: 'Faulted rail', value: `GPU 3 ↔ NIC 3 = ${RAIL_LINK}` },
       { label: 'Upcoming', value: 'Day 3 InfiniBand and RoCE' },
@@ -279,7 +279,7 @@ export const STACK_LAYERS: StackLayer[] = [
       {
         label: 'Day 1 note',
         to: '/notes/reading-nvidia-smi-topo-m',
-        detail: 'How to read NV18, PIX, NODE and SYS on an 8-GPU H100/H200 host.',
+        detail: 'How to read NV18, PIX, PXB, NODE and SYS on an 8-GPU H100/H200 host.',
       },
       {
         label: 'Learn Module 01',
@@ -385,7 +385,7 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
     ripple: {
       L0: `The GPU die and SXM5 package are holding NVLink 4.0 at 50 Gbaud PAM4. All 18 links stay up, so each GPU keeps 900 GB/s of mesh bandwidth. Package power stays inside the ${limitW} W envelope, which lets SM clocks sit at ${FULL_CLOCK} MHz.`,
       L1: `The tray reports ${HEALTHY_TEMP_TEXT}, ${HEALTHY_POWER_TEXT} and ${FULL_CLOCK} MHz with mask 0x0. Fans or cold plates, PSUs and VRMs are holding the compute node in a healthy window. Later layers can treat this as a clean step.`,
-      L2: `GPU-to-GPU traffic stays on the NV18 mesh. GPU i ↔ NIC i stays PIX, so GPUDirect RDMA uses the matched 400 Gb/s rail. Fabric delay stays inside the ${HEALTHY.step.sync_ms} ms All-Reduce budget.`,
+      L2: `GPU-to-GPU traffic stays on the NV18 mesh. GPU i ↔ NIC i stays PIX in this lab server, so GPUDirect RDMA uses the matched 400 Gb/s rail. Fabric delay stays inside the ${HEALTHY.step.sync_ms} ms All-Reduce budget.`,
       L3: `All eight GPUs finish compute in ${HEALTHY.step.compute_ms} ms and enter All-Reduce together. Every rank exchanges and averages gradients, then the ${HEALTHY.step.sync_ms} ms sync completes. The next training step starts at ${healthyStep}.`,
       L4: `Training step time holds at ${healthyStep}. Tokens/sec per rack kW stay on the healthy baseline because every rank arrives at the barrier together. Engineers and users see a stable tokens path.`,
     },
@@ -526,7 +526,7 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
     ripple: {
       L0: 'The NV18 mesh still delivers 900 GB/s GPU-to-GPU. Package clocks and thermals stay at the healthy baseline. The extra step time starts on the PCIe rail at L2.',
       L1: 'GPU 3 is present and nvidia-smi still shows healthy clocks and thermals. PSUs, VRMs and cooling stay inside the healthy window. The compute node hardware is up, so triage moves to the matched NIC rail.',
-      L2: `GPU 3 ↔ NIC 3 reads ${RAIL_LINK} where PIX is required, in both directions of the matrix. The card for NIC 3 sits in a slot that does not share a PCIe switch with GPU 3, so GPUDirect RDMA goes through the PCIe host bridges of CPU 0. GPU 0 ↔ NIC 1 also reads NODE and is normal, because those two are not a matched pair.`,
+      L2: `GPU 3 ↔ NIC 3 reads ${RAIL_LINK} where this lab server should read PIX, in both directions of the matrix. The card for NIC 3 sits in a slot that does not share a PCIe switch with GPU 3, so GPUDirect RDMA goes through the PCIe host bridges of CPU 0. GPU 0 ↔ NIC 1 also reads NODE and is normal, because those two are not a matched pair.`,
       L3: `All-Reduce between compute nodes waits longer because the path from GPU 3 to its NIC is longer. Sync stretches from ${HEALTHY.step.sync_ms} ms to ${RAIL.step.sync_ms} ms. The training step moves to ${RAIL.step.total_ms} ms.`,
       L4: `The ${RAIL.step.total_ms} ms step is ${stepIncrease(RAIL.step)} over the healthy ${healthyStep}. Step time and tokens/sec drop because the rank waits on the faulted rail. GPU clocks on this snapshot stay at the healthy baseline.`,
     },
@@ -540,7 +540,7 @@ export const TRACE_SCENARIOS: TraceScenario[] = [
         ...L2_PROOF,
         output: RAIL.topology,
         lookFor:
-          `Look for GPU 3 ↔ NIC 3 = ${RAIL_LINK} in both the GPU3 row and the NIC3 row. Every other matched pair still reads PIX. ${RAIL.expected.next_action}`,
+          `Look for GPU 3 ↔ NIC 3 = ${RAIL_LINK} in both the GPU3 row and the NIC3 row. Every other matched pair in this lab server still reads PIX. ${RAIL.expected.next_action}`,
       },
       L3: {
         ...L3_PROOF,

@@ -6,7 +6,7 @@
     "argv": [
       "triage",
       "--node", "gpu-h100-r04u12",
-      "--query", "fixtures/day1_h100_r04u12/nvidia_smi_q_thermal_ecc.txt",
+      "--query", "fixtures/day1_h100_r04u12/nvidia_smi_q_thermal_ecc_full.txt",
       "--topo", "fixtures/day1_h100_r04u12/nvidia_smi_topo.txt"
     ],
     "changes": [

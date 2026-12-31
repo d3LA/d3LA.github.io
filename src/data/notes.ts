@@ -71,7 +71,7 @@ export const notes: Note[] = [
     day: 'Day 1',
     title: 'Reading nvidia-smi topo -m Like a Data Center Engineer',
     summary:
-      'How to read NV18, PIX, NODE and SYS on an 8-GPU H100/H200 host and why GPU i to NIC i has to stay PIX for GPUDirect RDMA.',
+      'How to read NV18, PIX, PXB, NODE and SYS on an 8-GPU H100/H200 host and find which network cards are close enough to each GPU for GPUDirect RDMA.',
     layers: ['Node & Hardware', 'Fabric & Networking'],
     footnote:
       '¹ UPI (Ultra Path Interconnect) and xGMI (External Global Memory Interconnect) are high-speed, point-to-point chip interconnects developed by Intel and AMD, respectively, to link processors together in multi-socket servers.',
@@ -80,17 +80,17 @@ export const notes: Note[] = [
         paragraphs: [
           'nvidia-smi topo -m prints the full connection matrix between every GPU and NIC inside an 8-GPU H100/H200 SXM5 (Server PCI Express Module, 5th generation) host. It shows whether those devices communicate over NVLink or PCIe pathways.',
           'A connection entry is the box where a row and column meet, representing the physical signal path between those two devices. NV18 means that pair uses NVLink. PIX, NODE and SYS mean the pair uses PCIe with a different hop count.',
-          'On a healthy tray, GPU0 through GPU7 are NV18 to every other GPU and GPU i to NIC i is PIX. Same-socket GPU to a non-matching NIC is NODE. Cross-socket GPU to NIC is SYS.',
+          'In this Day 1 lab server, a healthy tray shows GPU0 through GPU7 as NV18 to every other GPU and GPU i to NIC i as PIX. Same-socket GPU to a non-matching NIC is NODE. Cross-socket GPU to NIC is SYS.',
         ],
         code: TOPO_MATRIX,
         callout: [
           {
             title: 'Compute Node vs. NUMA Node',
-            body: 'A compute node (host/server/tray) is one full physical 8-GPU server. A NUMA node is one CPU socket plus its local RAM and PCIe lanes inside that server. NUMA 0 is CPU Socket 0 for GPUs 0–3 and NICs 0–3, and NUMA 1 is CPU Socket 1 for GPUs 4–7 and NICs 4–7.',
+            body: 'A compute node (host/server/tray) is one full physical 8-GPU server. A NUMA node is one CPU socket plus its local RAM and PCIe lanes inside that server. In this lab server, NUMA 0 is CPU Socket 0 for GPUs 0–3 and NICs 0–3, and NUMA 1 is CPU Socket 1 for GPUs 4–7 and NICs 4–7.',
           },
           {
             title: 'H100 SXM5 vs. H200 SXM5',
-            body: 'H100 SXM5 and H200 SXM5 share the Hopper (GH100) compute die, 700 W TDP, 4× NVSwitch 900 GB/s (NV18) fabric and the same nvidia-smi topo -m matrix, so H200 is a drop-in tray upgrade. H100 SXM5 has 80 GB HBM3 at 3.35 TB/s. H200 SXM5 has 141 GB HBM3e (+76% capacity) at 4.8 TB/s (+43% bandwidth), which helps memory-bandwidth-bound LLM inference without changing rack power or cooling.',
+            body: 'H100 SXM5 and H200 SXM5 share the Hopper (GH100) compute die, 700 W TDP and 4× NVSwitch 900 GB/s (NV18) fabric, so H200 is a drop-in tray upgrade. H100 SXM5 has 80 GB HBM3 at 3.35 TB/s. H200 SXM5 has 141 GB HBM3e (+76% capacity) at 4.8 TB/s (+43% bandwidth), which helps memory-bandwidth-bound LLM inference without changing rack power or cooling.',
           },
         ],
       },
@@ -115,9 +115,11 @@ export const notes: Note[] = [
       {
         heading: 'PIX, NODE and SYS: Intra-NUMA, Inter-NUMA and Why NCCL Cares',
         paragraphs: [
-          'PIX is the intra-NUMA direct rail. GPU 0 and NIC 0 share a PCIe Gen5 switch, so GPUDirect RDMA can move data from HBM onto 400 Gb/s InfiniBand or RoCE without going through the CPU.',
+          'PIX is the intra-NUMA direct rail. In this lab server, GPU 0 and NIC 0 share a PCIe Gen5 switch, so GPUDirect RDMA can move data from HBM onto 400 Gb/s InfiniBand or RoCE without going through the CPU.',
+          'PXB crosses more than one PCIe bridge but stays off the CPU. It is the normal reading for a GPU\'s own NIC on a DGX H100.',
           'NODE is an intra-NUMA misaligned pair. GPU 0 and NIC 1 sit on the same CPU socket on different rails, so traffic goes through the CPU PCIe host bridges. That is expected for non-matching pairs.',
-          'SYS is the inter-NUMA cross-socket path. Traffic crosses from CPU Socket 0 to CPU Socket 1 over UPI or xGMI¹, which adds latency and costs bandwidth. GPU 0 to NIC 4 reading SYS is normal. GPU 3 to NIC 3 reading anything except PIX is a triage FAIL.',
+          'SYS is the inter-NUMA cross-socket path. Traffic crosses from CPU Socket 0 to CPU Socket 1 over UPI or xGMI¹, which adds latency and costs bandwidth. GPU 0 to NIC 4 reading SYS is normal.',
+          'In this lab server, GPU 3 to NIC 3 reading anything except PIX is a triage FAIL. On servers that connect GPUs and NICs through PCIe switches, such as the HGX H100 and DGX H100, a GPU passes when at least one NIC is PIX or PXB to it, whatever the NIC number. On the DGX H100 in NVIDIA\'s [DGX BasePOD guide](https://docs.nvidia.com/dgx-basepod/deployment-guide-dgx-basepod/latest/nvlink.html), GPU 3 is PXB to NIC 5 and NODE to NIC 3 (documented).',
           `NCCL moves tensors inside a compute node over NVLink and NVSwitch and across compute nodes over InfiniBand or RoCE NICs using GPUDirect RDMA. If the card for NIC 3 is plugged into another slot on the same CPU, away from the PCIe switch GPU 3 uses, the pair reads ${RAIL_LINK} and multi-node traffic for GPU 3 goes through the PCIe host bridges of CPU 0.`,
           'The label describes which switches and CPUs sit between two devices. It does not measure how well the link works. A slow link should still read PIX, and a dead link should remove the NIC from the matrix. Both are inferred from the NVIDIA label definitions. A changed label on a matched pair points to a card in another slot.',
         ],
@@ -126,9 +128,9 @@ export const notes: Note[] = [
       {
         heading: 'Floor & Bridge-Call Triage',
         steps: [
-          'Check nvidia-smi topo -m against the expected baseline: all-to-all NV18 for GPUs and 1:1 PIX for GPU i ↔ NIC i.',
+          'Check nvidia-smi topo -m against the healthy baseline for that server model: all-to-all NV18 for GPUs and at least one PIX or PXB NIC for every GPU.',
           'Isolate the affected GPU/NIC pair and run targeted health queries (nvidia-smi -q, PCIe link width and speed and NIC link status). A slow link should keep its PIX label, so the matrix alone does not clear it.',
-          'If a matched pair does not read PIX, drain the compute node and check which PCIe slot the NIC is in against the slot map for that server. Attach the matrix output to the ticket before changing NCCL config.',
+          'If a NIC is missing from the list, check whether lspci still sees the card. If it doesn\'t, or if every NIC is listed and a GPU has none at PIX or PXB, drain the compute node. Compare the matrix with a healthy copy from the same server, because a card can still be near the wrong GPU. Attach the matrix output to the ticket before changing NCCL config.',
         ],
       },
     ],
