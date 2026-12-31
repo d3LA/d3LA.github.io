@@ -1,19 +1,27 @@
+import { PlayRow } from '../../components/PlayRow'
+import { useOneStep } from '../../hooks/useOneStep'
 import { PacketPath } from '../learn/topo/PacketPath'
 import { Chip, MONO, NoteFigure } from './noteVizShared'
 
-const BYPASS_PATH = 'M 168 308 L 168 468 L 912 468 L 912 308'
+// Drawn before the NVSwitch box, so the line goes into the box on one side and out on the other.
+const BYPASS_PATH = 'M 168 308 L 168 420 L 912 420 L 912 308'
 
 export function GpuBypassDiagram() {
+  const step = useOneStep()
+
   return (
     <NoteFigure
       kicker="Visual 02 · Cross-socket GPU path"
       title="GPU 0 (Socket 0) ↔ GPU 7 (Socket 1) NVSwitch bypass"
+      controls={<PlayRow step={step} />}
       caption="GPU 0 to GPU 7 runs through the NVSwitch fabric at 900 GB/s. PCIe, both CPUs and UPI/xGMI stay idle."
     >
       <svg
         viewBox="0 0 1080 580"
         role="img"
         aria-label="GPU 0 to GPU 7 traffic bypassing PCIe and both CPUs over NVSwitch"
+        className={`one-step ${step.run}`}
+        onAnimationEnd={step.onAnimationEnd}
         style={{ width: '100%', height: 'auto', display: 'block' }}
       >
         <rect x="28" y="24" width="500" height="528" rx="18" fill="none" stroke="var(--accent)" opacity="0.35" />
@@ -58,6 +66,7 @@ export function GpuBypassDiagram() {
           stroke="var(--nv)"
         />
 
+        <PacketPath d={BYPASS_PATH} color="var(--nv)" />
         <rect x="250" y="392" width="580" height="56" rx="14" fill="color-mix(in srgb, var(--nv) 12%, var(--svg-chip))" stroke="var(--nv)" />
         <text x="540" y="416" textAnchor="middle" fill="var(--nv)" fontSize="13" fontFamily={MONO}>
           4× NVSwitch fabric
@@ -65,8 +74,6 @@ export function GpuBypassDiagram() {
         <text x="540" y="436" textAnchor="middle" fill="var(--text)" fontSize="14" fontFamily={MONO}>
           900 GB/s · NV18
         </text>
-
-        <PacketPath d={BYPASS_PATH} color="var(--nv)" duration={1500} />
 
         <rect x="300" y="500" width="480" height="36" rx="10" fill="var(--bg-inset)" stroke="var(--nv)" />
         <text x="540" y="523" textAnchor="middle" fill="var(--nv)" fontSize="12" fontFamily={MONO}>

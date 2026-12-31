@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { PlayRow } from '../../components/PlayRow'
+import { useOneStep } from '../../hooks/useOneStep'
 import { PacketPath } from '../learn/topo/PacketPath'
 import { Chip, MONO, ModeToggle, NoteFigure } from './noteVizShared'
 
@@ -12,7 +14,8 @@ const GPUS = [
   { name: 'GPU 0', numa: 'NUMA 0', x: 70 },
   { name: 'GPU 7', numa: 'NUMA 1', x: 640 },
 ]
-const TRAFFIC = 'M 250 176 L 250 328 L 820 328 L 820 176'
+// From GPU 0 to GPU 7 over link 8 of each GPU.
+const TRAFFIC = 'M 245 112 L 245 328 L 815 328 L 815 112'
 
 const VIEW: Record<Mode, { label: string; aria: string; sees: string; means: string }> = {
   healthy: {
@@ -37,6 +40,7 @@ const VIEW: Record<Mode, { label: string; aria: string; sees: string; means: str
 
 export function NvlinkFailureDiagram() {
   const [mode, setMode] = useState<Mode>('healthy')
+  const step = useOneStep()
   const view = VIEW[mode]
   const switchDown = mode === 'switch'
 
@@ -51,11 +55,19 @@ export function NvlinkFailureDiagram() {
       kicker="Visual 03 · When NVLink fails on an H100"
       title="What a failed NVLink or NVSwitch looks like"
       controls={
-        <ModeToggle
-          value={mode}
-          onChange={(id) => setMode(id as Mode)}
-          options={(Object.keys(VIEW) as Mode[]).map((id) => ({ id, label: VIEW[id].label }))}
-        />
+        <>
+          <ModeToggle
+            value={mode}
+            onChange={(id) => {
+              setMode(id as Mode)
+              step.reset()
+            }}
+            options={(Object.keys(VIEW) as Mode[]).map((id) => ({ id, label: VIEW[id].label }))}
+          />
+          <PlayRow step={step} disabled={mode !== 'healthy'}>
+            {mode === 'healthy' ? undefined : 'Nothing to play. This view shows what is broken.'}
+          </PlayRow>
+        </>
       }
       caption={
         mode === 'healthy' ? (
@@ -72,6 +84,8 @@ export function NvlinkFailureDiagram() {
         viewBox="0 0 1080 520"
         role="img"
         aria-label={view.aria}
+        className={`one-step ${step.run}`}
+        onAnimationEnd={step.onAnimationEnd}
         style={{ width: '100%', height: 'auto', display: 'block' }}
       >
         {GPUS.map((gpu, gpuIndex) => (
@@ -136,7 +150,7 @@ export function NvlinkFailureDiagram() {
           {switchDown ? 'NVSwitch unavailable' : '4× NVSwitch · 18 links per GPU'}
         </text>
 
-        {mode === 'healthy' ? <PacketPath d={TRAFFIC} color="var(--nv)" duration={1400} /> : null}
+        {mode === 'healthy' ? <PacketPath d={TRAFFIC} color="var(--nv)" /> : null}
 
         <rect
           x="70"

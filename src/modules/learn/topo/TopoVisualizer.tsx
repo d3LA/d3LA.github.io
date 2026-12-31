@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
+import { PlayRow } from '../../../components/PlayRow'
 import { TOPO_MATRIX } from '../../../data/notes'
+import { useOneStep } from '../../../hooks/useOneStep'
 import { PacketPath } from './PacketPath'
 import { RealServers } from './RealServers'
 import {
@@ -62,6 +64,7 @@ export function TopoVisualizer() {
   const [target, setTarget] = useState<Endpoint>({ kind: 'gpu', id: 7 })
   const [hover, setHover] = useState<Endpoint | null>(null)
   const [preset, setPreset] = useState('NV18')
+  const step = useOneStep()
 
   const active = hover ?? target
   const link = classifyLink(source, active.kind, active.id)
@@ -78,18 +81,21 @@ export function TopoVisualizer() {
     setSource(next.source)
     setTarget(next.target)
     setHover(null)
+    step.reset()
   }
 
   function chooseGpu(id: GpuId) {
     setPreset('')
     setHover(null)
     if (id === source) return
+    step.reset()
     setTarget({ kind: 'gpu', id })
   }
 
   function chooseNic(id: NicId) {
     setPreset('')
     setHover(null)
+    step.reset()
     setTarget({ kind: 'nic', id })
   }
 
@@ -105,200 +111,209 @@ export function TopoVisualizer() {
       </p>
       <pre className="learn-log">{TOPO_MATRIX}</pre>
 
-      <div className="preset-row">
-        {PRESETS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={preset === item.id ? 'active' : undefined}
-            onClick={() => applyPreset(item)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="controls-grid">
-        <label className="field">
-          Source GPU
-          <select
-            value={source}
-            onChange={(event) => {
-              setPreset('')
-              setSource(Number(event.target.value) as GpuId)
-            }}
-          >
-            {GPU_IDS.map((id) => (
-              <option key={id} value={id}>
-                GPU{id}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          Target
-          <select
-            value={`${target.kind}-${target.id}`}
-            onChange={(event) => {
-              const [kind, raw] = event.target.value.split('-')
-              setPreset('')
-              setTarget({ kind: kind as TargetKind, id: Number(raw) })
-            }}
-          >
-            {GPU_IDS.map((id) => (
-              <option key={`gpu-${id}`} value={`gpu-${id}`}>
-                GPU{id}
-              </option>
-            ))}
-            {NIC_IDS.map((id) => (
-              <option key={`nic-${id}`} value={`nic-${id}`}>
-                NIC{id} (mlx5_{id})
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
       <p className="viz-hint">Swipe sideways to see NUMA 1, NIC4–NIC7 and GPU4–GPU7.</p>
       <div className="viz-stage" style={{ marginTop: 12 }}>
-        <div className="viz-wrap">
-          <svg
-            viewBox="0 0 1080 562"
-            role="img"
-            aria-label="One server with eight GPUs. Each GPU shares a PCIe switch with its own NIC, and each CPU connects four PCIe switches."
-            style={{ width: '100%', height: 'auto', display: 'block' }}
-          >
-            <rect x="28" y="24" width="500" height="416" rx="18" fill="none" stroke="var(--accent)" opacity="0.4" />
-            <rect x="552" y="24" width="500" height="416" rx="18" fill="none" stroke="var(--accent-2)" opacity="0.4" />
-            <text x="46" y="50" fill="var(--accent)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
-              NUMA 0 · CPU 0 · GPUs 0–3
-            </text>
-            <text x="570" y="50" fill="var(--accent-2)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
-              NUMA 1 · CPU 1 · GPUs 4–7
-            </text>
-
-            <g fill="none" stroke="var(--line-strong)" strokeWidth="1.6">
-              {GPU_IDS.map((id) => (
-                <g key={id}>
-                  <path d={pointsToPath([gpuPoint(id), nicPoint(id)])} />
-                  <path d={pointsToPath(wireToCpu(id))} strokeDasharray="6 4" />
-                  <path d={pointsToPath([gpuPoint(id), { x: gpuPoint(id).x, y: NVSWITCH_Y }])} stroke="var(--nv)" />
-                </g>
-              ))}
-              <path d={pointsToPath(wireBetweenCpus())} strokeDasharray="6 4" />
-            </g>
-
-            {link !== 'X' ? <PacketPath d={d} color={color} /> : null}
-
-            {NIC_IDS.map((id) => {
-              const p = nicPoint(id)
-              const selected = active.kind === 'nic' && active.id === id
-              return (
-                <g
-                  key={`nic-${id}`}
-                  onMouseEnter={() => setHover({ kind: 'nic', id })}
-                  onMouseLeave={() => setHover(null)}
-                  onClick={() => chooseNic(id)}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <rect
-                    x={p.x - 38}
-                    y={p.y - 24}
-                    width="76"
-                    height="48"
-                    rx="9"
-                    fill={selected ? 'color-mix(in srgb, var(--accent) 20%, var(--svg-chip))' : 'var(--svg-chip)'}
-                    stroke={selected ? color : 'var(--line-strong)'}
-                  />
-                  <text x={p.x} y={p.y - 2} textAnchor="middle" fill="var(--text)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
-                    NIC{id}
-                  </text>
-                  <text x={p.x} y={p.y + 14} textAnchor="middle" fill="var(--muted)" fontSize="10" fontFamily="IBM Plex Mono, monospace">
-                    mlx5_{id}
-                  </text>
-                </g>
-              )
-            })}
-
-            {GPU_IDS.map((id) => {
-              const p = switchPoint(id)
-              return (
-                <g key={`sw-${id}`} textAnchor="middle" fontSize="12" fontFamily="IBM Plex Mono, monospace">
-                  <rect x={p.x - 38} y={p.y - 22} width="76" height="44" rx="9" fill="var(--svg-chip)" stroke="var(--line-strong)" />
-                  <text x={p.x} y={p.y - 3} fill="var(--muted)">PCIe</text>
-                  <text x={p.x} y={p.y + 13} fill="var(--text)">switch {id}</text>
-                </g>
-              )
-            })}
-
-            {GPU_IDS.map((id) => {
-              const p = gpuPoint(id)
-              const isSource = source === id
-              const isTarget = active.kind === 'gpu' && active.id === id
-              return (
-                <g
-                  key={`gpu-${id}`}
-                  onMouseEnter={() => setHover({ kind: 'gpu', id })}
-                  onMouseLeave={() => setHover(null)}
-                  onClick={() => chooseGpu(id)}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <rect
-                    x={p.x - 42}
-                    y={p.y - 30}
-                    width="84"
-                    height="60"
-                    rx="11"
-                    fill={
-                      isSource
-                        ? 'color-mix(in srgb, var(--nv) 22%, var(--svg-chip))'
-                        : isTarget
-                          ? 'color-mix(in srgb, var(--accent) 18%, var(--svg-chip))'
-                          : 'var(--svg-chip)'
-                    }
-                    stroke={isSource || isTarget ? color : 'var(--line-strong)'}
-                    strokeWidth={isSource ? 2.4 : 1.2}
-                  />
-                  <text x={p.x} y={p.y - 2} textAnchor="middle" fill="var(--text)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
-                    GPU{id}
-                  </text>
-                  <text x={p.x} y={p.y + 15} textAnchor="middle" fill="var(--muted)" fontSize="10">
-                    SXM5
-                  </text>
-                </g>
-              )
-            })}
-
-            <rect x="60" y={NVSWITCH_Y - 26} width="960" height="52" rx="12" fill="var(--svg-chip)" stroke="var(--nv)" />
-            <text x="540" y={NVSWITCH_Y + 5} textAnchor="middle" fill="var(--nv)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
-              4 NVSwitch chips · every GPU connects to all of them · NVLink 900 GB/s
-            </text>
-
-            {([0, 1] as const).map((numa) => {
-              const cpu = cpuPoint(numa)
-              return (
-                <g key={`cpu-${numa}`}>
-                  <rect x={cpu.x - 40} y={cpu.y - 28} width="80" height="56" rx="11" fill="var(--svg-chip)" stroke="var(--line-strong)" />
-                  <text x={cpu.x} y={cpu.y + 5} textAnchor="middle" fill="var(--text)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
-                    CPU {numa}
-                  </text>
-                </g>
-              )
-            })}
-            <text
-              x="540"
-              y={cpuPoint(0).y + 34}
-              textAnchor="middle"
-              fill="var(--muted)"
-              stroke="var(--svg-panel)"
-              strokeWidth="8"
-              paintOrder="stroke"
-              fontSize="12"
-              fontFamily="IBM Plex Mono, monospace"
+        <div className="viz-main">
+          <div className="viz-wrap">
+            <svg
+              viewBox="0 0 1080 562"
+              role="img"
+              aria-label="One server with eight GPUs. Each GPU shares a PCIe switch with its own NIC, and each CPU connects four PCIe switches."
+              className={`one-step ${step.run}`}
+              onAnimationEnd={step.onAnimationEnd}
+              style={{ width: '100%', height: 'auto', display: 'block' }}
             >
-              CPU to CPU link
-            </text>
-          </svg>
+              <rect x="28" y="24" width="500" height="416" rx="18" fill="none" stroke="var(--accent)" opacity="0.4" />
+              <rect x="552" y="24" width="500" height="416" rx="18" fill="none" stroke="var(--accent-2)" opacity="0.4" />
+              <text x="46" y="50" fill="var(--accent)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
+                NUMA 0 · CPU 0 · GPUs 0–3
+              </text>
+              <text x="570" y="50" fill="var(--accent-2)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
+                NUMA 1 · CPU 1 · GPUs 4–7
+              </text>
+
+              <g fill="none" stroke="var(--line-strong)" strokeWidth="1.6">
+                {GPU_IDS.map((id) => (
+                  <g key={id}>
+                    <path d={pointsToPath([gpuPoint(id), nicPoint(id)])} />
+                    <path d={pointsToPath(wireToCpu(id))} strokeDasharray="6 4" />
+                    <path d={pointsToPath([gpuPoint(id), { x: gpuPoint(id).x, y: NVSWITCH_Y }])} stroke="var(--nv)" />
+                  </g>
+                ))}
+                <path d={pointsToPath(wireBetweenCpus())} strokeDasharray="6 4" />
+              </g>
+
+              {link !== 'X' ? <PacketPath key={d} d={d} color={color} /> : null}
+
+              {NIC_IDS.map((id) => {
+                const p = nicPoint(id)
+                const selected = active.kind === 'nic' && active.id === id
+                return (
+                  <g
+                    key={`nic-${id}`}
+                    onMouseEnter={() => setHover({ kind: 'nic', id })}
+                    onMouseLeave={() => setHover(null)}
+                    onClick={() => chooseNic(id)}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <rect
+                      x={p.x - 38}
+                      y={p.y - 24}
+                      width="76"
+                      height="48"
+                      rx="9"
+                      fill={selected ? 'color-mix(in srgb, var(--accent) 20%, var(--svg-chip))' : 'var(--svg-chip)'}
+                      stroke={selected ? color : 'var(--line-strong)'}
+                    />
+                    <text x={p.x} y={p.y - 2} textAnchor="middle" fill="var(--text)" fontSize="12" fontFamily="IBM Plex Mono, monospace">
+                      NIC{id}
+                    </text>
+                    <text x={p.x} y={p.y + 14} textAnchor="middle" fill="var(--muted)" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+                      mlx5_{id}
+                    </text>
+                  </g>
+                )
+              })}
+
+              {GPU_IDS.map((id) => {
+                const p = switchPoint(id)
+                return (
+                  <g key={`sw-${id}`} textAnchor="middle" fontSize="12" fontFamily="IBM Plex Mono, monospace">
+                    <rect x={p.x - 38} y={p.y - 22} width="76" height="44" rx="9" fill="var(--svg-chip)" stroke="var(--line-strong)" />
+                    <text x={p.x} y={p.y - 3} fill="var(--muted)">PCIe</text>
+                    <text x={p.x} y={p.y + 13} fill="var(--text)">switch {id}</text>
+                  </g>
+                )
+              })}
+
+              {GPU_IDS.map((id) => {
+                const p = gpuPoint(id)
+                const isSource = source === id
+                const isTarget = active.kind === 'gpu' && active.id === id
+                return (
+                  <g
+                    key={`gpu-${id}`}
+                    onMouseEnter={() => setHover({ kind: 'gpu', id })}
+                    onMouseLeave={() => setHover(null)}
+                    onClick={() => chooseGpu(id)}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <rect
+                      x={p.x - 42}
+                      y={p.y - 30}
+                      width="84"
+                      height="60"
+                      rx="11"
+                      fill={
+                        isSource
+                          ? 'color-mix(in srgb, var(--nv) 22%, var(--svg-chip))'
+                          : isTarget
+                            ? 'color-mix(in srgb, var(--accent) 18%, var(--svg-chip))'
+                            : 'var(--svg-chip)'
+                      }
+                      stroke={isSource || isTarget ? color : 'var(--line-strong)'}
+                      strokeWidth={isSource ? 2.4 : 1.2}
+                    />
+                    <text x={p.x} y={p.y - 2} textAnchor="middle" fill="var(--text)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
+                      GPU{id}
+                    </text>
+                    <text x={p.x} y={p.y + 15} textAnchor="middle" fill="var(--muted)" fontSize="10">
+                      SXM5
+                    </text>
+                  </g>
+                )
+              })}
+
+              <rect x="60" y={NVSWITCH_Y - 26} width="960" height="52" rx="12" fill="var(--svg-chip)" stroke="var(--nv)" />
+              <text x="540" y={NVSWITCH_Y + 5} textAnchor="middle" fill="var(--nv)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
+                4 NVSwitch chips · every GPU connects to all of them · NVLink 900 GB/s
+              </text>
+
+              {([0, 1] as const).map((numa) => {
+                const cpu = cpuPoint(numa)
+                return (
+                  <g key={`cpu-${numa}`}>
+                    <rect x={cpu.x - 40} y={cpu.y - 28} width="80" height="56" rx="11" fill="var(--svg-chip)" stroke="var(--line-strong)" />
+                    <text x={cpu.x} y={cpu.y + 5} textAnchor="middle" fill="var(--text)" fontSize="13" fontFamily="IBM Plex Mono, monospace">
+                      CPU {numa}
+                    </text>
+                  </g>
+                )
+              })}
+              <text
+                x="540"
+                y={cpuPoint(0).y + 34}
+                textAnchor="middle"
+                fill="var(--muted)"
+                stroke="var(--svg-panel)"
+                strokeWidth="8"
+                paintOrder="stroke"
+                fontSize="12"
+                fontFamily="IBM Plex Mono, monospace"
+              >
+                CPU to CPU link
+              </text>
+            </svg>
+          </div>
+
+          <PlayRow step={step} disabled={link === 'X'} />
+
+          <div className="preset-row">
+            {PRESETS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={preset === item.id}
+                className={preset === item.id ? 'active' : undefined}
+                onClick={() => applyPreset(item)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="controls-grid">
+            <label className="field">
+              Source GPU
+              <select
+                value={source}
+                onChange={(event) => {
+                  setPreset('')
+                  step.reset()
+                  setSource(Number(event.target.value) as GpuId)
+                }}
+              >
+                {GPU_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    GPU{id}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Target
+              <select
+                value={`${target.kind}-${target.id}`}
+                onChange={(event) => {
+                  const [kind, raw] = event.target.value.split('-')
+                  setPreset('')
+                  step.reset()
+                  setTarget({ kind: kind as TargetKind, id: Number(raw) })
+                }}
+              >
+                {GPU_IDS.map((id) => (
+                  <option key={`gpu-${id}`} value={`gpu-${id}`}>
+                    GPU{id}
+                  </option>
+                ))}
+                {NIC_IDS.map((id) => (
+                  <option key={`nic-${id}`} value={`nic-${id}`}>
+                    NIC{id} (mlx5_{id})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
 
         <aside className="card">

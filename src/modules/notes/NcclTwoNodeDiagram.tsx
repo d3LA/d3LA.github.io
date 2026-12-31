@@ -1,18 +1,23 @@
 import { useState } from 'react'
 import { RAIL_LINK } from '../../data/faults'
+import { PlayRow } from '../../components/PlayRow'
+import { useOneStep } from '../../hooks/useOneStep'
 import { PacketPath } from '../learn/topo/PacketPath'
 import { Chip, MONO, ModeToggle, NoteFigure } from './noteVizShared'
 
-const INTRA_A = 'M 96 120 L 96 160 L 240 160 L 240 120'
-const INTRA_B = 'M 736 120 L 736 160 L 880 160 L 880 120'
-// Both routes enter the PCIe switch at its right edge, clear of the labels.
-const NODE_B =
-  'L 590 520 L 590 380 L 590 520 L 940 520 L 940 424 L 920 424 L 940 424 L 1060 424 L 1060 348 L 1100 348 L 1100 96 L 920 96'
-const INTER_HEALTHY = `M 280 96 L 470 96 L 470 348 L 430 348 L 430 424 L 280 424 L 300 424 L 300 520 ${NODE_B}`
-const INTER_BROKEN = `M 280 96 L 470 96 L 470 348 L 430 348 L 430 306 L 140 306 L 140 284 L 57 284 L 57 520 ${NODE_B}`
+// The lines are drawn before the parts, so each one goes into a part on one side and out on the other.
+const INTRA_A = 'M 96 120 L 96 186 L 240 186 L 240 120'
+const INTRA_B = 'M 736 120 L 736 186 L 880 186 L 880 120'
+const TO_SWITCH = 'M 280 96 L 520 96 L 520 348'
+const FABRIC_TO_GPU =
+  'L 565 520 L 565 340 L 615 340 L 615 520 L 880 520 L 880 348 L 1148 348 L 1148 96 L 920 96'
+const INTER_HEALTHY = `${TO_SWITCH} L 240 348 L 240 520 ${FABRIC_TO_GPU}`
+// The switch cannot reach NIC 3, so the data goes up to CPU 0 and down to the other slot.
+const INTER_BROKEN = `${TO_SWITCH} L 178 348 L 178 262 L 88 262 L 88 520 ${FABRIC_TO_GPU}`
 
 export function NcclTwoNodeDiagram() {
   const [mode, setMode] = useState<'healthy' | 'broken'>('healthy')
+  const step = useOneStep()
   const healthy = mode === 'healthy'
 
   return (
@@ -20,14 +25,20 @@ export function NcclTwoNodeDiagram() {
       kicker="Visual 04 · Two-node NCCL"
       title="Intra-node NVLink and inter-node PIX GPUDirect RDMA"
       controls={
-        <ModeToggle
-          value={mode}
-          onChange={(id) => setMode(id as 'healthy' | 'broken')}
-          options={[
-            { id: 'healthy', label: 'Healthy Rail: PIX' },
-            { id: 'broken', label: `Wrong Slot: GPU 3 ↔ NIC 3 = ${RAIL_LINK}` },
-          ]}
-        />
+        <>
+          <ModeToggle
+            value={mode}
+            onChange={(id) => {
+              setMode(id as 'healthy' | 'broken')
+              step.reset()
+            }}
+            options={[
+              { id: 'healthy', label: 'Healthy Rail: PIX' },
+              { id: 'broken', label: `Wrong Slot: GPU 3 ↔ NIC 3 = ${RAIL_LINK}` },
+            ]}
+          />
+          <PlayRow step={step}>The dots show the way, not the speed.</PlayRow>
+        </>
       }
       caption={
         healthy
@@ -43,6 +54,8 @@ export function NcclTwoNodeDiagram() {
             ? 'Healthy two-node NCCL over NVLink and PIX GPUDirect RDMA'
             : 'NIC 3 in the wrong slot, so NCCL traffic from GPU 3 goes through CPU 0 to reach it'
         }
+        className={`one-step ${step.run}`}
+        onAnimationEnd={step.onAnimationEnd}
         style={{ width: '100%', height: 'auto', display: 'block' }}
       >
         <rect x="16" y="28" width="520" height="560" rx="18" fill="none" stroke="var(--accent)" opacity="0.45" />
@@ -53,6 +66,14 @@ export function NcclTwoNodeDiagram() {
         <text x="662" y="54" fill="var(--accent-2)" fontSize="13" fontFamily={MONO}>
           Compute Node B
         </text>
+
+        <PacketPath d={INTRA_A} color="var(--nv)" last={false} />
+        <PacketPath d={INTRA_B} color="var(--nv)" last={false} />
+        <PacketPath
+          key={mode}
+          d={healthy ? INTER_HEALTHY : INTER_BROKEN}
+          color={healthy ? 'var(--accent)' : 'var(--amber)'}
+        />
 
         <Chip x={56} y={72} w={80} h={48} label="GPU 0" sub="NUMA 0" />
         <Chip
@@ -186,14 +207,6 @@ export function NcclTwoNodeDiagram() {
           <text x="140" y="478" fill="var(--red)" fontSize="12" fontFamily={MONO}>
             GPU 3 ↔ NIC 3 = {RAIL_LINK}
           </text>
-        )}
-
-        <PacketPath d={INTRA_A} color="var(--nv)" duration={1600} />
-        <PacketPath d={INTRA_B} color="var(--nv)" duration={1600} />
-        {healthy ? (
-          <PacketPath d={INTER_HEALTHY} color="var(--accent)" duration={2400} />
-        ) : (
-          <PacketPath d={INTER_BROKEN} color="var(--amber)" duration={4800} />
         )}
 
         {!healthy ? (

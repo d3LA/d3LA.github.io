@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { EvidencePanel } from '../../components/EvidencePanel'
+import { PlayRow } from '../../components/PlayRow'
 import {
   FULL_CLOCK,
   HEALTHY,
@@ -16,7 +17,7 @@ import {
   shortMask,
   type NodeState,
 } from '../../data/faults'
-import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
+import { useOneStep } from '../../hooks/useOneStep'
 import { PacketPath } from '../learn/topo/PacketPath'
 import { MONO, ModeToggle, NoteFigure } from './noteVizShared'
 
@@ -50,7 +51,8 @@ const MODES: Record<
   healthy: {
     label: 'Healthy (P0)',
     mask: HEALTHY.readings[0].mask,
-    path: 'M 114 500 L 114 476 L 156 476',
+    // PSU 1, PDB, VRM and one of the GPUs.
+    path: 'M 114 500 L 114 451 L 412 451 L 412 396',
     pathColor: 'var(--accent)',
     fansOk: FANS_OK,
     failedPsus: [],
@@ -72,7 +74,7 @@ const MODES: Record<
   cap: {
     label: `14:48 SW Cap (${shortMask(cap.mask)})`,
     mask: cap.mask,
-    path: 'M 796 426 L 796 408 L 540 408 L 540 396',
+    path: 'M 796 451 L 796 408 L 667 408 L 667 396',
     pathColor: 'var(--accent-2)',
     fansOk: FANS_OK,
     failedPsus: [],
@@ -136,12 +138,8 @@ function gpuBox(index: number): { x: number; y: number } {
 
 export function HgxTrayThrottleSim() {
   const [mode, setMode] = useState<NodeState>('healthy')
-  const reduced = usePrefersReducedMotion()
+  const step = useOneStep()
   const scene = MODES[mode]
-  const fanClass = useMemo(
-    () => (reduced ? 'fan-rotor' : 'fan-rotor spin'),
-    [reduced],
-  )
 
   return (
     <NoteFigure
@@ -149,11 +147,17 @@ export function HgxTrayThrottleSim() {
       title="H100/H200 tray: front intake, GPU 0–7 baseboard and rear power shelf"
       hint="Swipe sideways to see the full tray from the cold aisle to the hot aisle."
       controls={
-        <ModeToggle
-          value={mode}
-          onChange={(id) => setMode(id as NodeState)}
-          options={Object.entries(MODES).map(([id, { label }]) => ({ id, label }))}
-        />
+        <>
+          <ModeToggle
+            value={mode}
+            onChange={(id) => {
+              setMode(id as NodeState)
+              step.reset()
+            }}
+            options={Object.entries(MODES).map(([id, { label }]) => ({ id, label }))}
+          />
+          <PlayRow step={step}>The working fans turn while it plays.</PlayRow>
+        </>
       }
       caption={
         <>
@@ -166,6 +170,8 @@ export function HgxTrayThrottleSim() {
         viewBox="0 0 1080 588"
         role="img"
         aria-label={`HGX tray in ${scene.label} with mask ${scene.mask}`}
+        className={`one-step ${step.run}`}
+        onAnimationEnd={step.onAnimationEnd}
         style={{ width: '100%', height: 'auto', display: 'block' }}
       >
         <rect x="16" y="16" width="1048" height="556" rx="18" fill="var(--svg-panel)" stroke="var(--line)" />
@@ -199,7 +205,7 @@ export function HgxTrayThrottleSim() {
                 strokeWidth={feedsLane6 ? 2.2 : 1.2}
               />
               <g transform={`translate(${x} 96)`}>
-                <g className={ok ? fanClass : 'fan-rotor'}>
+                <g className={ok ? 'fan-rotor spin' : 'fan-rotor'}>
                   <path d="M0 -11 L4 0 L0 11 L-4 0 Z" fill={ok ? 'var(--accent)' : 'var(--red)'} />
                   <path d="M-11 0 L0 4 L11 0 L0 -4 Z" fill={ok ? 'var(--accent)' : 'var(--red)'} />
                 </g>
@@ -288,6 +294,11 @@ export function HgxTrayThrottleSim() {
           REAR OF CHASSIS · HOT AISLE
         </text>
 
+        <path d="M 276 451 L 292 451" fill="none" stroke="var(--line-strong)" strokeWidth="1.6" />
+        <path d="M 532 451 L 548 451" fill="none" stroke="var(--line-strong)" strokeWidth="1.6" />
+        <path d="M 114 500 L 114 476" fill="none" stroke="var(--line-strong)" strokeWidth="1.6" />
+        <PacketPath key={mode} d={scene.path} color={scene.pathColor} ms={3000} />
+
         <rect
           x="36"
           y="426"
@@ -368,11 +379,6 @@ export function HgxTrayThrottleSim() {
           )
         })}
 
-        <path d="M 276 451 L 292 451" fill="none" stroke="var(--line-strong)" strokeWidth="1.6" />
-        <path d="M 532 451 L 548 451" fill="none" stroke="var(--line-strong)" strokeWidth="1.6" />
-        <path d="M 114 500 L 114 476" fill="none" stroke="var(--line-strong)" strokeWidth="1.6" />
-
-        <PacketPath d={scene.path} color={scene.pathColor} duration={mode === 'brake' ? 900 : 1800} />
       </svg>
     </NoteFigure>
   )
