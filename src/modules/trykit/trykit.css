@@ -1,0 +1,120 @@
+.ff .btn { min-height: 44px; font: inherit; }
+/* The page puts the logs back in place itself. */
+.ff { overflow-anchor: none; }
+.ff .btn:disabled { opacity: 0.55; cursor: default; }
+.ff h2 { font-size: 1.25rem; }
+.ff h3 { font-size: 1.02rem; margin-bottom: 6px; }
+.ff p { margin: 0; }
+
+.ff-servers { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 22px 0 14px; padding: 0; border: 0; }
+.ff-servers legend { float: left; margin-right: 6px; padding: 0; }
+
+.ff-stage { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 26px; align-items: start; }
+.ff-board { display: grid; gap: 14px; }
+.ff-board:hover { background: var(--bg-card); }
+
+/* Room for the longest text, so the drawing stays where it is. */
+.ff-status { min-height: 5.6rem; }
+.ff-status h2 { margin-bottom: 6px; font-size: 1.45rem; }
+.ff-status.is-bad h2 { color: var(--red); }
+.ff-status.is-watch h2 { color: var(--amber); }
+.ff-status.is-good h2 { color: var(--green); }
+
+.ff-map { display: block; width: 100%; height: auto; }
+.ff-map text { fill: var(--text); font-size: 15px; text-anchor: middle; }
+.ff-part { cursor: pointer; }
+.ff-part rect { fill: var(--svg-chip); stroke: var(--line-strong); stroke-width: 1.3; }
+.ff-part.is-gpu > text:first-of-type { font-weight: 600; }
+.ff-part.is-switch text { font-size: 13.5px; }
+.ff-map .ff-word { font-size: 14px; }
+.ff-part.is-slow rect { fill: var(--amber-soft); stroke: var(--amber); stroke-width: 1.6; }
+.ff-part.is-wait rect { stroke: var(--amber); stroke-width: 1.6; stroke-dasharray: 4 4; }
+.ff-part.is-look rect { fill: var(--red-soft); stroke: var(--red); stroke-width: 2.8; }
+.ff-part.is-ask rect { fill: var(--amber-soft); stroke: var(--amber); stroke-width: 2.4; stroke-dasharray: 7 4; }
+.ff-part.is-gone rect { stroke-dasharray: 5 4; }
+.ff-part.is-picked rect { stroke: var(--accent-2); stroke-width: 3; }
+.ff-badge circle { fill: var(--red); }
+.is-ask .ff-badge circle { fill: var(--amber); }
+.ff-map .ff-badge text { fill: var(--bg-card); font-weight: 600; font-size: 14px; }
+.ff-wire { fill: none; stroke: var(--faint); stroke-width: 1.8; }
+.ff-wire.is-nvlink { stroke: var(--nv); stroke-width: 3; }
+.ff-wire.is-look { stroke: var(--red); stroke-width: 4; stroke-dasharray: 5 4; }
+.ff-wire.is-ask { stroke: var(--amber); stroke-width: 4; stroke-dasharray: 5 4; }
+
+.ff-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.ff-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 8px; }
+.ff-picks .btn { justify-content: flex-start; text-align: left; }
+
+.ff select { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 10px; background: var(--bg-inset); color: var(--text); font: inherit; font-size: 16px; }
+
+.ff-paste { display: grid; gap: 10px; }
+.ff-paste .toolbar { align-items: center; margin: 0; }
+.ff-paste textarea { width: 100%; height: 170px; margin: 0; color: var(--text); font-size: 16px; white-space: pre; resize: vertical; }
+.ff-progress { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.ff-progress progress { width: 120px; accent-color: var(--accent); }
+
+.ff-side { display: grid; gap: 22px; }
+.ff-call { padding: 14px 16px; border-radius: 12px; border: 1px solid var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--bg-card)); }
+.ff-call p { font-size: 1.1rem; }
+.ff-call.is-bad { --tone: var(--red); }
+.ff-call.is-watch { --tone: var(--amber); }
+.ff-call.is-good { --tone: var(--green); }
+.ff-side ol { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: place; }
+.ff-side ol { --place: var(--red); }
+.ff-side li.is-unsure { --place: var(--amber); }
+.ff-side li { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 10px; counter-increment: place; }
+.ff-side li::before { content: counter(place); grid-row: span 2; width: 24px; height: 24px; border-radius: 50%; background: var(--place); color: var(--bg-card); font-weight: 600; font-size: 0.88rem; line-height: 24px; text-align: center; }
+/* This place is not in the drawing. */
+.ff-side li.is-outside::before { width: 22px; height: 22px; border: 1.5px solid var(--place); background: none; color: var(--place); line-height: 20px; }
+.ff-side li span { color: var(--muted); }
+.ff-side table { width: 100%; border-collapse: collapse; }
+.ff-side th, .ff-side td { padding: 6px 8px 6px 0; text-align: left; font-weight: 400; vertical-align: top; }
+.ff-side thead th { color: var(--muted); font-size: 0.9rem; }
+.ff-side .is-changed td:last-child { font-weight: 600; }
+
+.ff-bars { display: grid; gap: 8px; margin: 12px 0 8px; }
+.ff-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; font-size: 0.94rem; }
+.ff-bar { grid-column: 1 / -1; grid-row: 2; display: flex; gap: 2px; }
+.ff-bar > span { height: 22px; border-radius: 4px; }
+.ff-bars .is-work { background: var(--accent); }
+.ff-bars .is-wait { border: 1.5px dashed var(--text); }
+.ff-bars .is-share { background: var(--accent-2); }
+.ff-key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 0.94rem; }
+.ff-key span { display: inline-flex; gap: 7px; align-items: center; }
+.ff-key i { width: 18px; height: 14px; border-radius: 3px; }
+.ff-side .ff-small { color: var(--muted); font-size: 0.9rem; }
+
+.ff-parts, .ff-raw { display: grid; gap: 12px; margin-top: 40px; }
+.ff-tapped { min-height: 3.1em; }
+.ff-parts dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px 30px; margin: 0; }
+.ff-parts dt { font-weight: 600; }
+.ff-parts dd { margin: 0; color: var(--muted); }
+.ff-parts .muted { max-width: 68ch; }
+.ff summary { padding: 10px 0; cursor: pointer; }
+.ff-raw .muted { max-width: 68ch; }
+.ff .kit-bench { margin-top: 4px; }
+.ff .kit-bench .toolbar { align-items: center; margin: 0; }
+.ff .kit-bench .kit-tabs + .kit-file { margin-top: 10px; }
+.ff .kit-bench .kit-tabs button { min-height: 44px; font-family: inherit; font-size: 0.92rem; }
+.ff .kit-bench .kit-file { height: 320px; font-size: 0.82rem; }
+.ff .kit-bench .kit-report { max-height: 420px; margin-top: 12px; }
+.ff .ff-read { margin-top: 12px; min-height: 46px; }
+.ff .is-old .kit-report { border-style: dashed; color: var(--muted); }
+.ff .kit-bench .kit-note { margin-top: 10px; }
+.ff .ff-try { margin: 18px 0 8px; }
+.ff .ff-result { margin: 0 0 14px; }
+.ff .ff-stale { margin: 14px 0; padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: 12px; }
+
+@media (pointer: coarse) {
+  .ff .kit-bench .kit-file { font-size: 16px; }
+}
+@media (max-width: 1100px) {
+  .ff-stage { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  /* The line under the button keeps its height while the kit loads and reads. */
+  .ff-read > :nth-child(2) { flex: 1 0 100%; min-height: 50px; }
+  .ff-board { margin-inline: -4px; padding: 14px 10px; }
+  .ff-status { min-height: 9.4rem; }
+  .ff-status h2 { font-size: 1.25rem; }
+}

@@ -1,40 +1,24 @@
-import sampleList from './samples.json'
-
 /** One text change in an input file. `file` is the position of the file in the command. */
 export type Edit = { file: number; after?: string; find: string; replace: string; all?: boolean }
 
 export type Change = { label: string; result: string; edits: Edit[] }
 
-export type Sample = {
-  id: string
-  title: string
-  summary: string
-  /** The files open at the first line with this text. */
-  look?: string
-  argv: string[]
-  changes: Change[]
-}
-
 /** What one run needs: the command and the text of every input file. */
 export type Job = { argv: string[]; files: Record<string, string> }
 
-export type Run = { code: number; report: string; json: string; ms: number }
+export type Run = { code: number; report: string; json: string }
 
+/** `read` is a pasted log. `look` is a command with the files it names. */
 export type ToWorker =
   | { type: 'start'; code: Record<string, string> }
-  | ({ type: 'run'; id: number } & Job)
+  | { type: 'read'; id: number; text: string }
+  | ({ type: 'look'; id: number } & Job)
 
 export type FromWorker =
   | { type: 'progress'; percent: number }
   | { type: 'ready' }
   | { type: 'failed'; message: string }
-  | ({ type: 'result'; id: number } & Run)
-
-export const samples: Sample[] = sampleList
-
-export function inputFiles(sample: Sample): string[] {
-  return sample.argv.filter((arg) => arg.startsWith('fixtures/'))
-}
+  | { type: 'answer'; id: number; json: string; run?: Run }
 
 /** The same rule as apply_edit in scripts/kit_bundle.py, which checks every change. */
 export function applyEdit(text: string, { after, find, replace, all }: Edit): string {
@@ -48,7 +32,7 @@ export function applyEdit(text: string, { after, find, replace, all }: Edit): st
 export function commandText(argv: string[], asJson: boolean): string {
   const words = asJson ? [...argv, '--json'] : argv
   const parts = words.map((word, at) => {
-    const isFile = at > 1 && word.startsWith('fixtures/') && !words[at - 1].startsWith('--')
+    const isFile = at > 1 && word.startsWith('logs/') && !words[at - 1].startsWith('--')
     return (isFile || word.startsWith('--') ? ' \\\n    ' : ' ') + word
   })
   return `$ gpu-triage${parts.join('')}`

@@ -1,0 +1,163 @@
+{
+  "too-hot": [
+    {
+      "label": "Damage the log",
+      "result": "The kit says what is missing. It does not guess.",
+      "edits": [
+        {
+          "file": 0,
+          "find": "clocks.sm [MHz], ",
+          "replace": ""
+        }
+      ]
+    }
+  ],
+  "lost-card": [
+    {
+      "label": "Let PCIe see the card again",
+      "result": "The drain turns into a watch. The card answers, so a tech should not pull it yet.",
+      "edits": [
+        {
+          "file": 2,
+          "find": "0000:61:00.0 3D controller: NVIDIA Corporation GH100 [H100 SXM5 80GB] (rev a1)",
+          "replace": "0000:5e:00.0 Infiniband controller: Mellanox Technologies MT2910 Family [ConnectX-7]\n0000:61:00.0 3D controller: NVIDIA Corporation GH100 [H100 SXM5 80GB] (rev a1)"
+        }
+      ]
+    }
+  ],
+  "lost-link": [
+    {
+      "label": "Bring the link back",
+      "result": "The link is up in the second reading. It dropped once and can drop again, so the kit says watch.",
+      "edits": [
+        {
+          "file": 1,
+          "find": "Link 7: <inactive>",
+          "replace": "Link 7: 26.562 GB/s"
+        },
+        {
+          "file": 1,
+          "find": "Link 6: CRC Errors: 0\n\n\t Link 8: Replay Errors: 0",
+          "replace": "Link 6: CRC Errors: 0\n\n\t Link 7: Replay Errors: 0\n\t Link 7: Recovery Errors: 0\n\t Link 7: CRC Errors: 0\n\n\t Link 8: Replay Errors: 0"
+        }
+      ]
+    },
+    {
+      "label": "Show it down only once",
+      "result": "The first reading is clean now. One bad reading is a watch, and the kit asks for another one.",
+      "edits": [
+        {
+          "file": 0,
+          "find": "Link 7: <inactive>",
+          "replace": "Link 7: 26.562 GB/s"
+        },
+        {
+          "file": 0,
+          "find": "Link 6: CRC Errors: 0\n\n\t Link 8: Replay Errors: 0",
+          "replace": "Link 6: CRC Errors: 0\n\n\t Link 7: Replay Errors: 0\n\t Link 7: Recovery Errors: 0\n\t Link 7: CRC Errors: 0\n\n\t Link 8: Replay Errors: 0"
+        }
+      ]
+    },
+    {
+      "label": "Keep it up with CRC errors",
+      "result": "The link is up in both readings and still fails. It gained 150 CRC errors per second and the limit is 100.",
+      "edits": [
+        {
+          "file": 1,
+          "find": "Link 7: <inactive>",
+          "replace": "Link 7: 26.562 GB/s"
+        },
+        {
+          "file": 1,
+          "find": "Link 6: CRC Errors: 0\n\n\t Link 8: Replay Errors: 0",
+          "replace": "Link 6: CRC Errors: 0\n\n\t Link 7: Replay Errors: 0\n\t Link 7: Recovery Errors: 0\n\t Link 7: CRC Errors: 9000\n\n\t Link 8: Replay Errors: 0"
+        },
+        {
+          "file": 0,
+          "find": "Link 7: <inactive>",
+          "replace": "Link 7: 26.562 GB/s"
+        },
+        {
+          "file": 0,
+          "find": "Link 6: CRC Errors: 0\n\n\t Link 8: Replay Errors: 0",
+          "replace": "Link 6: CRC Errors: 0\n\n\t Link 7: Replay Errors: 0\n\t Link 7: Recovery Errors: 0\n\t Link 7: CRC Errors: 0\n\n\t Link 8: Replay Errors: 0"
+        }
+      ]
+    }
+  ],
+  "bad-memory": [
+    {
+      "label": "Heat GPU 0 to 86 °C",
+      "result": "Now two GPUs need attention. The page lists both.",
+      "edits": [
+        {
+          "file": 0,
+          "find": "GPU Current Temp                  : 60 C",
+          "replace": "GPU Current Temp                  : 86 C"
+        }
+      ]
+    }
+  ],
+  "power-brake": [
+    {
+      "label": "Leave only HW Slowdown",
+      "result": "The cut is still there and nothing names the cause. Three readings in a row are enough for a drain.",
+      "edits": [
+        {
+          "file": 0,
+          "find": "0x0000000000000088",
+          "replace": "0x0000000000000008",
+          "all": true
+        }
+      ]
+    },
+    {
+      "label": "Clear every flag",
+      "result": "The clock is slow and no flag explains it. This file has no GPU load, so the kit asks for more readings.",
+      "edits": [
+        {
+          "file": 0,
+          "find": "0x0000000000000088",
+          "replace": "0x0000000000000000",
+          "all": true
+        }
+      ]
+    }
+  ],
+  "power-limit": [],
+  "healthy": [
+    {
+      "label": "Heat GPU 0 to 84 °C",
+      "result": "It is above the operating limit and below the slowdown limit, so the kit says watch.",
+      "edits": [
+        {
+          "file": 0,
+          "find": "GPU Current Temp                  : 60 C",
+          "replace": "GPU Current Temp                  : 84 C"
+        }
+      ]
+    },
+    {
+      "label": "Heat GPU 0 to 86 °C",
+      "result": "Two degrees more pass the slowdown limit. Now it is a drain.",
+      "edits": [
+        {
+          "file": 0,
+          "find": "GPU Current Temp                  : 60 C",
+          "replace": "GPU Current Temp                  : 86 C"
+        }
+      ]
+    },
+    {
+      "label": "Give GPU 0 memory errors",
+      "result": "Uncorrectable memory errors mean a drain and a replacement, whatever the temperature is.",
+      "edits": [
+        {
+          "file": 0,
+          "find": "DRAM Uncorrectable            : 0",
+          "replace": "DRAM Uncorrectable            : 3"
+        }
+      ]
+    }
+  ]
+}

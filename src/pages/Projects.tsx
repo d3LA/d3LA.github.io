@@ -77,21 +77,12 @@ function ProjectCard({ project }: { project: Project }) {
       </h2>
       <p className="muted">{project.summary}</p>
       {project.tryPath ? (
-        <p>
+        <p className="project-actions">
           <Link className="btn primary" to={project.tryPath}>
             Try it in your browser
           </Link>
+          {project.repo ? <a href={project.repo}>Code on GitHub</a> : null}
         </p>
-      ) : null}
-      {project.modules ? (
-        <div className="grid-2" style={{ marginTop: 14 }}>
-          {project.modules.map((mod) => (
-            <div className="card" key={mod.name} style={{ boxShadow: 'none' }}>
-              <h3>{mod.name}</h3>
-              <p className="muted">{mod.detail}</p>
-            </div>
-          ))}
-        </div>
       ) : null}
       <div className="hero-meta" style={{ marginTop: 12 }}>
         {project.tags.map((tag) => (

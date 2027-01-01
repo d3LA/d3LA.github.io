@@ -34,6 +34,8 @@ const page = globalThis as unknown as {
 
 type RunKit = (argv: string[]) => [number, string]
 let runKit: RunKit | undefined
+let readLog: ((text: string) => string) | undefined
+let lookAt: ((argv: string[]) => string) | undefined
 let writeFiles: (files: Record<string, string>) => void = () => {}
 
 /** Counts the bytes of every download that Pyodide starts. */
@@ -79,6 +81,8 @@ async function start(code: Record<string, string>) {
     answer.destroy()
     return [exit, text]
   }
+  readLog = python.runPython('from read_log import read_log; read_log')
+  lookAt = python.runPython('from read_log import look_json; look_json')
   page.postMessage({ type: 'ready' })
 }
 
@@ -92,13 +96,15 @@ function describe(error: unknown): string {
 page.onmessage = async ({ data }) => {
   try {
     if (data.type === 'start') return await start(data.code)
-    if (!runKit) return
+    if (data.type === 'read') {
+      if (readLog) page.postMessage({ type: 'answer', id: data.id, json: readLog(data.text) })
+      return
+    }
+    if (!runKit || !lookAt) return
     writeFiles(data.files)
-    const began = performance.now()
     const [code, report] = runKit(data.argv)
-    const ms = Math.max(1, Math.round(performance.now() - began))
     const [, json] = runKit([...data.argv, '--json'])
-    page.postMessage({ type: 'result', id: data.id, code, report, json, ms })
+    page.postMessage({ type: 'answer', id: data.id, json: lookAt(data.argv), run: { code, report, json } })
   } catch (error) {
     page.postMessage({ type: 'failed', message: describe(error) })
   }

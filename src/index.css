@@ -584,6 +584,13 @@ h2 {
   outline: none;
 }
 
+.project-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  align-items: center;
+}
+
 .project-grid .card h2 {
   font-size: 1.18rem;
 }
@@ -1295,35 +1302,6 @@ select {
   to { transform: rotate(360deg); }
 }
 
-.kit-samples {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
-  gap: 10px;
-}
-
-.kit-sample {
-  display: grid;
-  gap: 4px;
-  align-content: start;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--bg-inset);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.kit-sample .muted {
-  font-size: 0.9rem;
-}
-
-.kit-sample:hover {
-  border-color: var(--accent);
-}
-
-.kit-sample.active,
 .kit-tabs button.active,
 .btn.is-on {
   border-color: var(--accent);
@@ -1401,23 +1379,6 @@ select {
   font-size: 0.86rem;
 }
 
-.kit-start-box {
-  display: grid;
-  gap: 12px;
-  justify-items: start;
-  margin-top: 14px;
-}
-
-.kit-start-box p {
-  margin: 0;
-}
-
-.kit-start-box progress {
-  width: 100%;
-  height: 10px;
-  accent-color: var(--accent);
-}
-
 .kit-verdict {
   display: flex;
   flex-wrap: wrap;
@@ -1463,10 +1424,6 @@ select {
 }
 
 @media (max-width: 720px) {
-  .kit-sample:not(.active) .muted {
-    display: none;
-  }
-
   .scenario-row .scenario-step {
     width: 100%;
   }
