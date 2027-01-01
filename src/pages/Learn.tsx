@@ -16,11 +16,7 @@ export function Learn() {
       <div className="learn-hero">
         <p className="kicker">Educational visualizers</p>
         <h1>Learn</h1>
-        <p className="lede">
-          Interactive maps of NVLink versus PCIe topology, then thermal
-          slowdown, rack power caps and PWR_BRK#. The field scenarios let you make
-          the call yourself.
-        </p>
+        <p className="lede">Observe Physically, Probe Logically and Automate.</p>
       </div>
       <nav className="learn-nav" aria-label="Learn sections">
         {learnModules.map((mod) => (
