@@ -54,6 +54,8 @@ export function useKitReader() {
     waiting.current?.done(null)
     waiting.current = null
     try {
+      // Set at the press, so the log is locked before anything else can happen.
+      if (kit.current) setPhase((now) => (now === 'loading' ? now : 'reading'))
       kit.current ??= start()
       const worker = await kit.current
       if (id !== lastId.current) return null

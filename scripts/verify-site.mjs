@@ -470,9 +470,16 @@ async function useKitPage(expected, titles, pasted, notRead) {
     const box = find('.kit-file')
     fill(box, `${box.value}\n`)
     if (!(await until(() => find('.ff-stale'), 2))) problems.push(`${id}: the page does not say that the log changed`)
+    // The kit can answer in less time than one look takes, so the page writes down every change.
+    let locked = false
+    const lock = new MutationObserver(() => {
+      locked ||= box.readOnly
+    })
+    lock.observe(box, { attributes: true, attributeFilter: ['readonly'] })
     button('Read this log').click()
-    if (!(await until(() => box.readOnly, 2))) problems.push(`${id}: the log can change while the kit reads it`)
     await compare(id, `${id} read in the browser`)
+    lock.disconnect()
+    if (!locked) problems.push(`${id}: the log can change while the kit reads it`)
 
     // A visitor can type anything. An empty log has to give a message and no good news.
     fill(box, '')
