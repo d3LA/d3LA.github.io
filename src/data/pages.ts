@@ -30,7 +30,7 @@ export const pages: Page[] = [
     kicker: 'Open-source toolkit',
     title: 'Try the kit',
     summary:
-      'Run the GPU triage kit in your browser. Pick a server, change what the tools printed and see if it says keep, watch or drain.',
+      'See where a fault sits in a server with eight GPUs. Pick a problem, change a log or paste your own and get a keep, watch or drain call.',
   },
   {
     path: '/learn',

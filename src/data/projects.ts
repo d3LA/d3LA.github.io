@@ -5,9 +5,10 @@ export type Project = {
   href?: string
   /** A page on this site where a visitor can use the project. */
   tryPath?: string
+  /** The code, as a small link of its own. */
+  repo?: string
   featured?: boolean
   tags: string[]
-  modules?: { name: string; detail: string }[]
 }
 
 export const projects: Project[] = [
@@ -15,28 +16,12 @@ export const projects: Project[] = [
     id: 'gpu-node-triage-kit',
     title: 'gpu-node-triage-kit',
     featured: true,
-    href: 'https://github.com/d3LA/gpu-node-triage-kit',
+    href: '/try',
     tryPath: '/try',
+    repo: 'https://github.com/d3LA/gpu-node-triage-kit',
     summary:
       'Open-source Python CLI and runbooks for AI cluster diagnostics. Turns nvidia-smi dumps and 1-minute throttle telemetry into an on-call keep / watch / drain decision.',
     tags: ['Python', 'GPU triage', 'H100/H200', 'Runbooks'],
-    modules: [
-      {
-        name: 'Module 01 · 8-GPU H100 Node Triage',
-        detail:
-          'nvidia-smi + topo -m analysis, thermal slowdown and HBM3 ECC row-remapping failure triage.',
-      },
-      {
-        name: 'Module 02 · Power & Thermal Throttling',
-        detail:
-          'gpu-triage throttle reads one-minute telemetry and separates a power cap, thermal slowdown, power brake and two slowdowns with no named cause. Air-cooled H100/H200 and liquid-cooled GB200/GB300 triage steps.',
-      },
-      {
-        name: 'Fault library',
-        detail:
-          'Each fault is defined once with a source or label on every number. CI generates the sample output and checks it against documented NVIDIA behavior. This site reads the same file.',
-      },
-    ],
   },
   {
     id: 'systems-3d',

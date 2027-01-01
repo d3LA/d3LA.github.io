@@ -4,8 +4,9 @@
     python3 scripts/kit_bundle.py check <kit clone>
 
 `export` reads one commit of the kit, `origin/main` by default. It writes the
-code and the sample files to src/data/kit-bundle.json. It also runs every
-sample with normal Python and saves the output in scripts/kit-expected.json,
+code to src/data/kit-bundle.json. It runs every problem of scripts/fault_cases.py
+with normal Python and writes the logs and the answers to src/data/fault-cases.json.
+It also runs every one-press change and saves all output in scripts/kit-expected.json,
 so `npm run verify` can compare it with what the browser prints.
 
 `check` does the same for the commit named in the bundle and fails when a file
@@ -24,8 +25,11 @@ import tarfile
 import tempfile
 from pathlib import Path
 
+from fault_cases import drawing_answer, problems, use_kit
+
 SITE = Path(__file__).resolve().parent.parent
-SAMPLES = SITE / "src/modules/trykit/samples.json"
+CHANGES = SITE / "src/modules/trykit/changes.json"
+CASES = SITE / "src/data/fault-cases.json"
 BUNDLE = SITE / "src/data/kit-bundle.json"
 EXPECTED = SITE / "scripts/kit-expected.json"
 KIT = "https://github.com/d3LA/gpu-node-triage-kit"
@@ -35,12 +39,8 @@ def git(clone: Path, *args: str) -> bytes:
     return subprocess.run(["git", "-C", str(clone), *args], check=True, capture_output=True).stdout
 
 
-def input_files(argv: list[str]) -> list[str]:
-    return [arg for arg in argv if arg.startswith("fixtures/")]
-
-
 def apply_edit(text: str, edit: dict) -> str:
-    """The same rule as applyEdit in src/modules/trykit/edits.ts."""
+    """The same rule as applyEdit in src/modules/trykit/kit.ts."""
     start = text.find(edit["after"]) if "after" in edit else 0
     at = text.find(edit["find"], start) if start >= 0 else -1
     if at < 0:
@@ -52,6 +52,7 @@ def apply_edit(text: str, edit: dict) -> str:
 
 def run(kit: Path, argv: list[str], files: dict[str, str]) -> dict:
     for path, text in files.items():
+        (kit / path).parent.mkdir(exist_ok=True)
         (kit / path).write_text(text, encoding="utf-8")
 
     def once(*extra: str) -> subprocess.CompletedProcess[str]:
@@ -74,40 +75,42 @@ def run(kit: Path, argv: list[str], files: dict[str, str]) -> dict:
 
 
 def build(clone: Path, commit: str) -> dict[Path, str]:
-    samples = json.loads(SAMPLES.read_text(encoding="utf-8"))
+    changes = json.loads(CHANGES.read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory() as folder:
         kit = Path(folder)
         with tarfile.open(fileobj=io.BytesIO(git(clone, "archive", commit))) as archive:
             archive.extractall(kit, filter="data")
-
-        # The fault library builds sample output for tests. The command line does not use it.
+        # The fault library builds sample output. The command line does not use it.
         code = {
             path.relative_to(kit).as_posix(): path.read_text(encoding="utf-8")
             for path in sorted((kit / "src/gpu_triage").glob("*.py"))
         }
-        names = sorted({name for sample in samples for name in input_files(sample["argv"])})
-        files = {name: (kit / name).read_text(encoding="utf-8") for name in names}
 
+        use_kit(kit, SITE)
+        cases = problems(kit)
+        if list(cases) != list(changes):
+            raise SystemExit("FAIL  changes.json and fault_cases.py do not name the same problems")
         expected = {}
-        for sample in samples:
-            inputs = input_files(sample["argv"])
-            if any(sample.get("look", "") not in files[name] for name in inputs):
-                raise SystemExit(f"FAIL  {sample['id']} opens at text that is not in every file: {sample['look']!r}")
-            expected[sample["id"]] = run(kit, sample["argv"], {name: files[name] for name in inputs})
-            for index, change in enumerate(sample["changes"]):
-                changed = {name: files[name] for name in inputs}
+        for name, case in cases.items():
+            if "look" in case and not any(case["look"] in text for text in case["files"].values()):
+                raise SystemExit(f"FAIL  {name} opens at text that is in none of its logs: {case['look']!r}")
+            for index, change in enumerate(changes[name]):
+                files = dict(case["files"])
                 for edit in change["edits"]:
-                    name = inputs[edit["file"]]
-                    changed[name] = apply_edit(changed[name], edit)
-                expected[f"{sample['id']}/{index}"] = run(kit, sample["argv"], changed)
-                for name in inputs:
-                    (kit / name).write_text(files[name], encoding="utf-8")
+                    path = list(files)[edit["file"]]
+                    files[path] = apply_edit(files[path], edit)
+                expected[f"{name}/{index}"] = run(kit, case["argv"], files)
+            # Last, so the files on disk are the ones the drawing is about.
+            expected[name] = run(kit, case["argv"], case["files"])
+            case["answer"] = drawing_answer(kit, case["argv"])
+            case["run"] = expected[name]
 
     def text(data: dict) -> str:
         return json.dumps(data, indent=1, ensure_ascii=False) + "\n"
 
     return {
-        BUNDLE: text({"commit": commit, "url": f"{KIT}/tree/{commit}", "code": code, "files": files}),
+        BUNDLE: text({"commit": commit, "code": code}),
+        CASES: text({"commit": commit, "url": f"{KIT}/tree/{commit}", "cases": cases}),
         EXPECTED: text({"commit": commit, "runs": expected}),
     }
 

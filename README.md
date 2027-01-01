@@ -19,15 +19,15 @@ GitHub runs the same four checks on every pull request. `npm run verify` builds 
 
 ## Try the kit
 
-`/try` runs [gpu-node-triage-kit](https://github.com/d3LA/gpu-node-triage-kit) in the browser with [Pyodide](https://pyodide.org). The site serves its own copy of Pyodide, about 6 MB, and loads it after a button press.
+`/try` runs [gpu-node-triage-kit](https://github.com/d3LA/gpu-node-triage-kit) in the browser with [Pyodide](https://pyodide.org). The site serves its own copy of Pyodide, about 6 MB, and loads it the first time a visitor changes or pastes a log.
 
-The kit's code and sample files are copied from one commit into `src/data/kit-bundle.json`. Do not edit that file or `scripts/kit-expected.json` by hand. The servers and one-press changes are in `src/modules/trykit/samples.json`. After a change there, or to move to a newer kit, run this with a clone of the kit:
+The kit's code is copied from one commit into `src/data/kit-bundle.json`. The logs, and what the kit says about them, are in `src/data/fault-cases.json`. Do not edit those files or `scripts/kit-expected.json` by hand. The problems on the page are in `scripts/fault_cases.py` and the one-press changes are in `src/modules/trykit/changes.json`. After a change there, or to move to a newer kit, run this with a clone of the kit:
 
 ```bash
 python3 scripts/kit_bundle.py export ../gpu-node-triage-kit
 ```
 
-GitHub runs every sample with normal Python. `npm run verify` runs the same samples in Chrome and compares the output.
+GitHub runs every log and every change with normal Python. `npm run verify` does the same in Chrome and compares the output.
 
 ## Fault numbers
 

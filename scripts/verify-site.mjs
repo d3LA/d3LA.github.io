@@ -15,7 +15,8 @@ const WIDTHS = [360, 768, 1280]
 const THEMES = ['light', 'dark']
 // Half the processors, so the computer stays usable.
 const AT_ONCE = Math.max(2, Math.floor(availableParallelism() / 2))
-const TIME_LIMIT_MS = 120_000
+// Only stops a run that hangs. A normal run takes less than two minutes.
+const TIME_LIMIT_MS = 180_000
 const DIST = resolve('dist')
 const TYPES = {
   '.css': 'text/css',
@@ -32,9 +33,21 @@ const TYPES = {
 }
 
 /** Answers like GitHub Pages: no app fallback, a slash for folders and 404.html for the rest. */
+/** The page check asks this address to break or repair the download of Python. */
+const KIT_SWITCH = '/verify-kit-'
+
 function servePages() {
+  let kitWorks = true
   const server = createServer((request, response) => {
     const { pathname } = new URL(request.url, 'http://localhost')
+    if (pathname.startsWith(KIT_SWITCH)) {
+      kitWorks = pathname.endsWith('on')
+      return response.end()
+    }
+    if (!kitWorks && pathname.startsWith('/pyodide/')) {
+      response.writeHead(503)
+      return response.end()
+    }
     const file = join(DIST, pathname)
     const send = (status, path) => {
       response.writeHead(status, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' })
@@ -179,8 +192,8 @@ async function usePage() {
 
   const buttons = () =>
     [...main.querySelectorAll('button:not(:disabled)')].filter(
-      // checkKit presses the button that loads Python.
-      (button) => !button.matches('.scenario-group, .scenario-step, .scenario-choice, .kit-start'),
+      // checkKit presses the buttons that load Python.
+      (button) => !button.matches('.scenario-group, .scenario-step, .scenario-choice, .needs-kit'),
     )
   for (let index = 0; index < Math.min(buttons().length, 200); index += 1) {
     const button = buttons()[index]
@@ -348,11 +361,55 @@ async function checkReading(browser, site, pages) {
   return { problems, trips }
 }
 
-/** Runs inside the page. Loads Python, runs every sample and every change and compares the output. */
-async function useKitPage(expected) {
+/** What the page has to say above the drawing for every problem and every one-press change. */
+const KIT_TITLES = {
+  'too-hot': 'GPU 3 is too hot, so it slowed itself down',
+  'too-hot/0': 'The kit could not read this text',
+  'lost-card': 'The network card next to GPU 3 has disappeared',
+  'lost-card/0': 'The GPUs cannot reach the network card next to GPU 3',
+  'lost-link': 'GPU 3 lost a link to the other GPUs',
+  'lost-link/0': 'Check the links of GPU 3',
+  'lost-link/1': 'Check the links of GPU 3',
+  'lost-link/2': 'Check the links of GPU 3',
+  'bad-memory': 'The memory of GPU 5 is failing',
+  'bad-memory/0': 'GPU 0 is too hot, so it slowed itself down',
+  'power-brake': 'The power system told every GPU to brake',
+  'power-brake/0': 'GPU 3 is slow and does not say why',
+  'power-brake/1': 'GPU 3 is slow and does not say why',
+  'power-limit': 'A power limit is holding every GPU back',
+  healthy: 'No fault found',
+  'healthy/0': 'Keep an eye on GPU 0',
+  'healthy/1': 'GPU 0 is too hot, so it slowed itself down',
+  'healthy/2': 'The memory of GPU 0 is failing',
+}
+
+const NOT_READ = 'The kit could not read this text'
+
+/** Logs a visitor can paste: a sample, changes in its text and what the page has to say. */
+const PASTED = [
+  { sample: 'Too hot', title: 'One GPU is too hot, so it slowed itself down' },
+  { sample: 'Lost link', title: 'GPU 3 lost a link to the other GPUs' },
+  { sample: 'Bad memory', title: 'The memory of GPU 5 is failing' },
+  { sample: 'Healthy', title: 'No fault found' },
+  { sample: 'Lost link', edits: [{ find: 'Link 2: 26.562 GB/s', replace: 'Link 2: <inactive>' }], title: '8 GPUs lost links to each other' },
+  {
+    sample: 'Healthy',
+    edits: ['GPU3', 'NIC3'].map((row) => ({
+      after: `\n${row}`,
+      find: 'NODE    NODE    NODE    PIX ',
+      replace: 'NODE    NODE    NODE    NODE',
+    })),
+    title: 'GPU 3 and its network card are too far apart',
+  },
+  { text: 'hello', title: NOT_READ },
+]
+
+/** Runs inside the page. Uses every problem, every change and the paste box and compares what the kit prints. */
+async function useKitPage(expected, titles, pasted, notRead) {
   const problems = []
   let runs = 0
   const find = (selector) => document.querySelector(selector)
+  const all = (selector) => [...document.querySelectorAll(selector)]
   const until = async (test, seconds) => {
     const end = performance.now() + seconds * 1000
     while (!test()) {
@@ -361,60 +418,119 @@ async function useKitPage(expected) {
     }
     return true
   }
-  const button = (words) => [...document.querySelectorAll('main button')].find((item) => item.textContent.trim() === words)
+  const button = (words) => all('main button').find((item) => item.textContent.trim() === words)
+  const title = () => find('.ff-status h2')?.textContent
+  // Python starts at the first press, so the first answer can take a while.
+  const answered = () => until(() => !find('.ff-stale') && !button('Read this log')?.closest('.ff-read').querySelector('progress'), 60)
+  const fill = (box, text) => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, text)
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+  }
   const firstDifference = (got, wanted) => {
     const lines = wanted.split('\n')
     const row = got.split('\n').findIndex((line, index) => line !== lines[index])
     return `line ${row + 1} is "${got.split('\n')[row]}", expected "${lines[row]}"`
   }
-  async function compare(name) {
+  async function compare(name, step = name) {
     const wanted = expected[name]
     if (!wanted) return problems.push(`${name} is not in scripts/kit-expected.json`)
-    for (const [view, text] of [['Report', wanted.report], ['JSON for scripts', wanted.json]]) {
+    if (!(await answered())) return problems.push(`${step}: the kit gives no answer. ${find('.ff-read').textContent}`)
+    for (const [view, text] of [['JSON for scripts', wanted.json], ['Report', wanted.report]]) {
       button(view).click()
       if (!(await until(() => find('.kit-report')?.textContent === text, 6))) {
-        problems.push(`${name}, ${view}: ${firstDifference(find('.kit-report')?.textContent ?? '', text)}`)
+        problems.push(`${step}, ${view}: ${firstDifference(find('.kit-report')?.textContent ?? '', text)}`)
       }
     }
-    if (!find('.kit-report + .kit-note').textContent.startsWith(`Exit code ${wanted.code},`)) {
-      problems.push(`${name} does not show exit code ${wanted.code}`)
+    if (!find('.kit-report + .kit-note').textContent.startsWith(`Exit code ${wanted.code}.`)) {
+      problems.push(`${step} does not show exit code ${wanted.code}`)
     }
+    if (title() !== titles[name]) problems.push(`${step} says "${title()}", expected "${titles[name]}"`)
     const width = document.documentElement.clientWidth
-    if (document.documentElement.scrollWidth > width) problems.push(`${name}: the page scrolls sideways`)
+    if (document.documentElement.scrollWidth > width) problems.push(`${step}: the page scrolls sideways`)
     runs += 1
   }
 
-  if (!(await until(() => find('.kit-start'), 5))) return { problems: ['there is no button to load Python'], runs }
-  find('.kit-start').click()
-  await until(() => find('.kit-report') || find('[role="alert"]'), 60)
-  if (!find('.kit-report')) {
-    return { problems: [`Python did not start. ${find('.kit-start-box')?.textContent ?? ''}`], runs }
-  }
-  const servers = () => [...document.querySelectorAll('.kit-sample')]
-  const ids = Object.keys(expected).filter((name) => !name.includes('/'))
-  if (servers().length !== ids.length) problems.push(`${servers().length} servers on the page, expected ${ids.length}`)
+  if (!(await until(() => find('.ff-map'), 5))) return { problems: ['there is no drawing'], runs }
+  const ids = Object.keys(titles).filter((name) => !name.includes('/'))
+  const choices = () => all('#ff-problem option, .ff-picks button')
+  if (choices().length !== ids.length) problems.push(`${choices().length} problems on the page, expected ${ids.length}`)
+  const mapTop = () => Math.round(find('.ff-map').getBoundingClientRect().top + scrollY)
+  const start = mapTop()
   for (const [index, id] of ids.entries()) {
-    servers()[index].click()
-    await until(() => servers()[index].getAttribute('aria-pressed') === 'true', 2)
+    const list = find('#ff-problem')
+    if (list) {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(list, id)
+      list.dispatchEvent(new Event('change', { bubbles: true }))
+    } else choices()[index].click()
+    await until(() => title() === titles[id], 2)
+    if (mapTop() !== start) problems.push(`${id}: the drawing moved ${mapTop() - start} px`)
     await compare(id)
-    const changes = () => [...document.querySelectorAll('.kit-bench section:first-child .toolbar .btn')].slice(0, -1)
+
+    // The answer above came with the page. An empty line at the end makes Python read the same log here.
+    const box = find('.kit-file')
+    fill(box, `${box.value}\n`)
+    if (!(await until(() => find('.ff-stale'), 2))) problems.push(`${id}: the page does not say that the log changed`)
+    // The kit can answer in less time than one look takes, so the page writes down every change.
+    let locked = false
+    const lock = new MutationObserver(() => {
+      locked ||= box.readOnly
+    })
+    lock.observe(box, { attributes: true, attributeFilter: ['readonly'] })
+    button('Read this log').click()
+    await compare(id, `${id} read in the browser`)
+    lock.disconnect()
+    if (!locked) problems.push(`${id}: the log can change while the kit reads it`)
+
+    // A visitor can type anything. An empty log has to give a message and no good news.
+    fill(box, '')
+    button('Read this log').click()
+    await answered()
+    if (!find('.kit-verdict')?.textContent.startsWith('NOT READ') || title() !== notRead) {
+      problems.push(`${id}: an empty log says "${title()}", expected "${notRead}"`)
+    }
+    button('Undo changes').click()
+    await compare(id, `${id} after an empty log`)
+
+    const changes = () => all('.ff-changes .btn').slice(0, -1)
     const wanted = Object.keys(expected).filter((name) => name.startsWith(`${id}/`)).length
     if (changes().length !== wanted) problems.push(`${id} has ${changes().length} changes, expected ${wanted}`)
     for (let change = 0; change < changes().length; change += 1) {
+      // A visitor has the button on the screen, and the page has to keep it there.
+      changes()[change].scrollIntoView({ block: 'center', behavior: 'instant' })
+      const top = changes()[change].getBoundingClientRect().top
       changes()[change].click()
+      await until(() => changes()[change].classList.contains('is-on'), 2)
       await compare(`${id}/${change}`)
+      const moved = Math.round(changes()[change].getBoundingClientRect().top - top)
+      if (Math.abs(moved) > 2) problems.push(`${id}/${change}: the button moved ${moved} px`)
     }
     button('Undo changes').click()
-    await compare(id)
+    await compare(id, `${id} after Undo`)
   }
 
-  // A visitor can type anything. An empty file has to give a message.
-  const box = find('.kit-file')
-  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, '')
-  box.dispatchEvent(new Event('input', { bubbles: true }))
-  button('Report').click()
-  if (!(await until(() => find('.kit-verdict')?.textContent.startsWith('NOT READ'), 6))) {
-    problems.push('an empty file does not give a message')
+  button('Paste a log').click()
+  await until(() => find('#ff-log'), 2)
+  for (const { sample, edits = [], text, title: wanted } of pasted) {
+    const name = sample ? `${sample}${edits.length ? ' with changes' : ''}` : text
+    const box = find('#ff-log')
+    if (sample) button(sample).click()
+    else fill(box, text)
+    await until(() => box.value.trim(), 2)
+    for (const { after, find: old, replace } of edits) {
+      const at = after ? box.value.indexOf(after) : 0
+      const rest = box.value.slice(at)
+      if (at < 0 || !rest.includes(old)) problems.push(`pasting ${name}: the sample has no "${old}"`)
+      fill(box, box.value.slice(0, at) + (after ? rest.replace(old, replace) : rest.replaceAll(old, replace)))
+    }
+    await until(() => !button('Read this log').disabled, 2)
+    button('Read this log').click()
+    if (!(await until(() => title() === wanted, 20))) problems.push(`pasting ${name} says "${title()}", expected "${wanted}"`)
+    const more = all('.ff-side .ff-tabs .btn').length
+    if (more) problems.push(`pasting ${name} shows ${more} problems, expected 1`)
+    // An empty box in between, so the next answer cannot be the old one.
+    fill(box, ' ')
+    await until(() => title() !== wanted, 2)
+    runs += 1
   }
   return { problems, runs }
 }
@@ -454,7 +570,7 @@ async function checkKit(browser, site) {
       await send('Page.navigate', { url: `${site}/try/` })
       await loaded
       const { result, exceptionDetails } = await send('Runtime.evaluate', {
-        expression: `(${useKitPage})(${JSON.stringify(expected)})`,
+        expression: `(${useKitPage})(${[expected, KIT_TITLES, PASTED, NOT_READ].map((item) => JSON.stringify(item)).join()})`,
         awaitPromise: true,
         returnByValue: true,
       })
@@ -467,6 +583,48 @@ async function checkKit(browser, site) {
     }),
   )
   return { problems, runs }
+}
+
+/** Runs inside the page. Python does not load the first time, and it has to work at the next press. */
+async function retryKit(setKit) {
+  const until = async (test) => {
+    for (let tries = 0; tries < 1500; tries += 1) {
+      if (test()) return true
+      await new Promise((done) => setTimeout(done, 20))
+    }
+    return false
+  }
+  const read = () => document.querySelector('.ff-read .btn')
+  await until(() => document.querySelector('.ff-changes .btn'))
+  await fetch(setKit('off'))
+  document.querySelector('.ff-changes .btn').click()
+  const told = await until(() => document.querySelector('.ff-read [role="alert"]') && !read().disabled)
+  await fetch(setKit('on'))
+  if (!told) return ['the page does not say that the kit did not load']
+  read().click()
+  return (await until(() => document.querySelector('.kit-verdict') && !document.querySelector('.ff-stale')))
+    ? []
+    : ['the kit does not load after a second press']
+}
+
+/** Breaks the download of Python once. Runs alone, because the server is the same for every page. */
+async function checkKitRetry(browser, site) {
+  const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' })
+  const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true })
+  const loaded = new Promise((done) => {
+    browser.listeners.set(sessionId, ({ method }) => method === 'Page.loadEventFired' && done())
+  })
+  await browser.send('Page.enable', {}, sessionId)
+  await browser.send('Page.navigate', { url: `${site}/try/` }, sessionId)
+  await loaded
+  const { result, exceptionDetails } = await browser.send(
+    'Runtime.evaluate',
+    { expression: `(${retryKit})((state) => '${KIT_SWITCH}' + state)`, awaitPromise: true, returnByValue: true },
+    sessionId,
+  )
+  await browser.send('Target.closeTarget', { targetId })
+  const problems = exceptionDetails ? [exceptionDetails.exception?.description ?? exceptionDetails.text] : result.value
+  return problems.map((problem) => `/try: ${problem}`)
 }
 
 async function visitAll(browser, site, width, theme) {
@@ -612,6 +770,7 @@ try {
   const problems = [...new Set(results.flatMap((result) => result.problems))]
   const reading = await checkReading(browser, site, pages)
   const kit = await checkKit(browser, site)
+  kit.problems.push(...(await checkKitRetry(browser, site)))
   problems.push(...checkPreviews(pages), ...(await checkMoves(browser, site, moves)), ...reading.problems, ...kit.problems)
   browser.close()
   const sum = (name) => results.reduce((all, result) => all + result.total[name], 0)
